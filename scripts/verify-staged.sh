@@ -37,7 +37,9 @@ echo "== Verifying staged revision: $BASE =="
 # re-exposure), it must still report a patched version.
 HDRS="$(retry_curl -sSI "$BASE/")" || fail "no response from $BASE/"
 echo "$HDRS" | grep -i '^x-powered-by:' || true
-PHPV="$(printf '%s' "$HDRS" | grep -io 'PHP/[0-9.]*' | head -1 | cut -d/ -f2)"
+# `|| true`: with `set -e`+pipefail, grep exiting 1 on a missing header
+# would silently kill the script at this assignment before the check below.
+PHPV="$(printf '%s' "$HDRS" | grep -io 'PHP/[0-9.]*' | head -1 | cut -d/ -f2 || true)"
 if [ -z "$PHPV" ]; then
   echo "X-Powered-By absent (expose_php=Off) - expected"
 else
