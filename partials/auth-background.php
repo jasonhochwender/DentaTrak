@@ -74,7 +74,8 @@ function renderAuthBackground(PDO $pdo, string $fallback = 'login'): void {
             (float)$d['x'], (float)$d['y'], (int)$d['s'],
             (int)$d['dur'], (int)$d['del'], (float)$d['rot'], (float)$d['op']
         );
-        $anim = (($d['anim'] ?? 'float') === 'fall') ? ' seasonal-deco--fall' : '';
+        $animType = (string)($d['anim'] ?? 'float');
+        $anim = in_array($animType, ['fall', 'flyby'], true) ? ' seasonal-deco--' . $animType : '';
         $fx = (($d['fx'] ?? '') === 'lights') ? ' seasonal-deco--fx-lights' : '';
         echo '<img class="seasonal-deco' . $anim . $fx . '" src="' . htmlspecialchars($src, ENT_QUOTES)
             . '" alt="" loading="lazy" draggable="false" style="' . $style . '">';

@@ -194,7 +194,7 @@ function u($k, $params = []) { return t('admin_themes.' . $k, $params); }
         'deco_on' => u('deco_on'),
         'f_x' => u('f_x'), 'f_y' => u('f_y'), 'f_size' => u('f_size'),
         'f_dur' => u('f_dur'), 'f_del' => u('f_del'), 'f_rot' => u('f_rot'), 'f_op' => u('f_op'),
-        'f_anim' => u('f_anim'), 'anim_float' => u('anim_float'), 'anim_fall' => u('anim_fall'),
+        'f_anim' => u('f_anim'), 'anim_float' => u('anim_float'), 'anim_fall' => u('anim_fall'), 'anim_flyby' => u('anim_flyby'),
     ], JSON_UNESCAPED_UNICODE); ?>;
 
     var state = null;
@@ -343,6 +343,7 @@ function u($k, $params = []) { return t('admin_themes.' . $k, $params); }
             + '<label>' + esc(STR.f_anim) + '<select class="dc-anim">'
             + '<option value="float"' + ((d.anim || 'float') === 'float' ? ' selected' : '') + '>' + esc(STR.anim_float) + '</option>'
             + '<option value="fall"' + (d.anim === 'fall' ? ' selected' : '') + '>' + esc(STR.anim_fall) + '</option>'
+            + '<option value="flyby"' + (d.anim === 'flyby' ? ' selected' : '') + '>' + esc(STR.anim_flyby) + '</option>'
             + '</select></label>'
             + '<input type="file" accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp" class="st-file dc-file" data-asset="' + esc(d.asset) + '" style="font-size:.72rem;max-width:200px">'
             + (overridden ? '<button class="st-btn st-reset" data-key="' + esc(key) + '">' + esc(STR.reset_art) + '</button>' : '')

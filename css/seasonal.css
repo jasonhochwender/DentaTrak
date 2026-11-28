@@ -66,6 +66,35 @@
   }
 }
 
+/* Single continuous flyby: the decoration is anchored at its catalog x/y
+   (the trajectory midpoint) and the keyframes carry it from off-screen
+   lower-left to off-screen upper-right, so it never rests over the card
+   and never appears twice. */
+.seasonal-deco--flyby {
+  animation-name: seasonal-flyby;
+  animation-timing-function: linear;
+}
+
+@keyframes seasonal-flyby {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(-62vw, 46vh);
+  }
+  6% {
+    opacity: var(--op, 0.8);
+  }
+  50% {
+    transform: translate(-50%, -50%) translate(0vw, -3vh);
+  }
+  94% {
+    opacity: var(--op, 0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(62vw, -52vh);
+  }
+}
+
 /* Color-cycling twinkling effect for Christmas wreath light overlays:
    pulses brightness/opacity and shifts bulb hues on an independent rhythm
    while staying locked to the parent wreath's float trajectory. */
@@ -103,6 +132,17 @@
   .seasonal-deco--fall {
     max-width: min(58px, 12vw);
   }
+  .seasonal-deco--flyby {
+    max-width: min(240px, 36vw);
+  }
+}
+
+@media (max-width: 700px) {
+  /* the auth card fills nearly the whole viewport - hide the flyby rather
+     than let it sweep across the form */
+  .seasonal-deco--flyby {
+    display: none;
+  }
 }
 
 @media (max-width: 600px) {
@@ -124,5 +164,9 @@
   .seasonal-deco,
   .seasonal-deco--fx-lights {
     animation: none;
+  }
+  /* the flyby has no meaningful static rest position - omit it entirely */
+  .seasonal-deco--flyby {
+    display: none;
   }
 }

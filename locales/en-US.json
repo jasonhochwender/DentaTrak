@@ -7384,6 +7384,7 @@
     "f_anim": "Motion",
     "anim_float": "Float",
     "anim_fall": "Fall",
+    "anim_flyby": "Flyby",
     "themes_sub2": "Each theme is a set of floating decorations. Adjust position, size, and animation per decoration, upload your own artwork, or create a custom theme. Uploads accept SVG, PNG, or WebP up to 512KB."
   },
   "admin_ann": {

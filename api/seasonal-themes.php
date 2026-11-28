@@ -51,26 +51,32 @@ function seasonalThemeCatalog(): array {
             'decorations' => [
                 // Five minimalist evergreen wreaths replacing the classic circles; each pairs
                 // with a dedicated bulb-only overlay that twinkles and shifts color independently.
-                ['asset' => 'wreath1.png',        'x' => 8,  'y' => 15, 's' => 295, 'dur' => 32, 'del' => -5,  'rot' => 2,  'op' => 0.78],
-                ['asset' => 'wreath1-lights.png', 'x' => 8,  'y' => 15, 's' => 295, 'dur' => 32, 'del' => -5,  'rot' => 2,  'op' => 0.92, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 94, 'y' => 52, 's' => 255, 'dur' => 36, 'del' => -14, 'rot' => -2, 'op' => 0.74],
-                ['asset' => 'wreath1-lights.png', 'x' => 94, 'y' => 52, 's' => 255, 'dur' => 36, 'del' => -14, 'rot' => -2, 'op' => 0.88, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 13, 'y' => 93, 's' => 225, 'dur' => 30, 'del' => -21, 'rot' => 3,  'op' => 0.72],
-                ['asset' => 'wreath1-lights.png', 'x' => 13, 'y' => 93, 's' => 225, 'dur' => 30, 'del' => -21, 'rot' => 3,  'op' => 0.86, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 86, 'y' => 11, 's' => 205, 'dur' => 28, 'del' => -9,  'rot' => -2, 'op' => 0.68],
-                ['asset' => 'wreath1-lights.png', 'x' => 86, 'y' => 11, 's' => 205, 'dur' => 28, 'del' => -9,  'rot' => -2, 'op' => 0.84, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 74, 'y' => 93, 's' => 215, 'dur' => 34, 'del' => -25, 'rot' => 2,  'op' => 0.70],
-                ['asset' => 'wreath1-lights.png', 'x' => 74, 'y' => 93, 's' => 215, 'dur' => 34, 'del' => -25, 'rot' => 2,  'op' => 0.85, 'fx' => 'lights'],
+                ['asset' => 'wreath1.png',        'x' => 8,  'y' => 15, 's' => 242, 'dur' => 32, 'del' => -5,  'rot' => 2,  'op' => 0.78],
+                ['asset' => 'wreath1-lights.png', 'x' => 8,  'y' => 15, 's' => 242, 'dur' => 32, 'del' => -5,  'rot' => 2,  'op' => 0.92, 'fx' => 'lights'],
+                ['asset' => 'wreath1.png',        'x' => 94, 'y' => 52, 's' => 209, 'dur' => 36, 'del' => -14, 'rot' => -2, 'op' => 0.74],
+                ['asset' => 'wreath1-lights.png', 'x' => 94, 'y' => 52, 's' => 209, 'dur' => 36, 'del' => -14, 'rot' => -2, 'op' => 0.88, 'fx' => 'lights'],
+                ['asset' => 'wreath1.png',        'x' => 13, 'y' => 93, 's' => 185, 'dur' => 30, 'del' => -21, 'rot' => 3,  'op' => 0.72],
+                ['asset' => 'wreath1-lights.png', 'x' => 13, 'y' => 93, 's' => 185, 'dur' => 30, 'del' => -21, 'rot' => 3,  'op' => 0.86, 'fx' => 'lights'],
+                ['asset' => 'wreath1.png',        'x' => 86, 'y' => 11, 's' => 168, 'dur' => 28, 'del' => -9,  'rot' => -2, 'op' => 0.68],
+                ['asset' => 'wreath1-lights.png', 'x' => 86, 'y' => 11, 's' => 168, 'dur' => 28, 'del' => -9,  'rot' => -2, 'op' => 0.84, 'fx' => 'lights'],
+                ['asset' => 'wreath1.png',        'x' => 74, 'y' => 93, 's' => 176, 'dur' => 34, 'del' => -25, 'rot' => 2,  'op' => 0.70],
+                ['asset' => 'wreath1-lights.png', 'x' => 74, 'y' => 93, 's' => 176, 'dur' => 34, 'del' => -25, 'rot' => 2,  'op' => 0.85, 'fx' => 'lights'],
                 // Falling snowflakes in the outer margin lanes
-                ['asset' => 'snow1.png',          'x' => 4,  'y' => 46, 's' => 72,  'dur' => 26, 'del' => -6,  'rot' => 20, 'op' => 0.62, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 9,  'y' => 68, 's' => 58,  'dur' => 30, 'del' => -16, 'rot' => -18,'op' => 0.58, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 25, 'y' => 20, 's' => 64,  'dur' => 28, 'del' => -3,  'rot' => 16, 'op' => 0.60, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 48, 'y' => 16, 's' => 56,  'dur' => 25, 'del' => -2,  'rot' => -20,'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 68, 'y' => 20, 's' => 60,  'dur' => 31, 'del' => -4,  'rot' => 14, 'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 91, 'y' => 34, 's' => 68,  'dur' => 27, 'del' => -12, 'rot' => 18, 'op' => 0.60, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 96, 'y' => 76, 's' => 58,  'dur' => 29, 'del' => -21, 'rot' => -14,'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 38, 'y' => 86, 's' => 60,  'dur' => 32, 'del' => -15, 'rot' => 16, 'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 58, 'y' => 88, 's' => 54,  'dur' => 34, 'del' => -19, 'rot' => -16,'op' => 0.54, 'anim' => 'fall'],
+                ['asset' => 'snow1.png',          'x' => 4,  'y' => 46, 's' => 56,  'dur' => 26, 'del' => -6,  'rot' => 20, 'op' => 0.62, 'anim' => 'fall'],
+                ['asset' => 'snow2.png',          'x' => 9,  'y' => 68, 's' => 45,  'dur' => 30, 'del' => -16, 'rot' => -18,'op' => 0.58, 'anim' => 'fall'],
+                ['asset' => 'snow1.png',          'x' => 25, 'y' => 20, 's' => 50,  'dur' => 28, 'del' => -3,  'rot' => 16, 'op' => 0.60, 'anim' => 'fall'],
+                ['asset' => 'snow2.png',          'x' => 48, 'y' => 16, 's' => 44,  'dur' => 25, 'del' => -2,  'rot' => -20,'op' => 0.56, 'anim' => 'fall'],
+                ['asset' => 'snow1.png',          'x' => 68, 'y' => 20, 's' => 47,  'dur' => 31, 'del' => -4,  'rot' => 14, 'op' => 0.56, 'anim' => 'fall'],
+                ['asset' => 'snow2.png',          'x' => 91, 'y' => 34, 's' => 53,  'dur' => 27, 'del' => -12, 'rot' => 18, 'op' => 0.60, 'anim' => 'fall'],
+                ['asset' => 'snow1.png',          'x' => 96, 'y' => 76, 's' => 45,  'dur' => 29, 'del' => -21, 'rot' => -14,'op' => 0.56, 'anim' => 'fall'],
+                ['asset' => 'snow2.png',          'x' => 38, 'y' => 86, 's' => 47,  'dur' => 32, 'del' => -15, 'rot' => 16, 'op' => 0.56, 'anim' => 'fall'],
+                ['asset' => 'snow1.png',          'x' => 58, 'y' => 88, 's' => 42,  'dur' => 34, 'del' => -19, 'rot' => -16,'op' => 0.54, 'anim' => 'fall'],
+                // One Santa in one sleigh pulled by one reindeer team: a single
+                // continuous flyby crossing lower-left -> upper-right behind
+                // the card. x/y anchor the trajectory's midpoint; the keyframes
+                // keep it off-screen at both ends so it never duplicates or
+                // rests over the form. Hidden under reduced motion / mobile.
+                ['asset' => 'santa-sleigh.png',   'x' => 50, 'y' => 50, 's' => 380, 'dur' => 90, 'del' => 0,  'rot' => 0,  'op' => 0.8,  'anim' => 'flyby'],
             ],
         ],
         'new_year' => [
@@ -227,7 +233,7 @@ function seasonalSanitizeDecorations($list): ?array {
             'rot'     => max(-60, min(60, (float)($d['rot'] ?? 0))),
             'op'      => max(0.05, min(1, (float)($d['op'] ?? 0.75))),
             'enabled' => array_key_exists('enabled', $d) ? !empty($d['enabled']) : true,
-            'anim'    => in_array($d['anim'] ?? '', ['float', 'fall'], true) ? $d['anim'] : 'float',
+            'anim'    => in_array($d['anim'] ?? '', ['float', 'fall', 'flyby'], true) ? $d['anim'] : 'float',
             'fx'      => ($d['fx'] ?? '') === 'lights' ? 'lights' : '',
         ];
         if (count($out) >= 24) break;
