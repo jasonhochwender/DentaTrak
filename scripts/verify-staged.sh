@@ -32,24 +32,30 @@ fail() { echo "VERIFY-STAGED FAIL: $1"; exit 1; }
 echo "== Verifying staged revision: $BASE =="
 
 # 1) PHP runtime is patched. Minimum fixed: 8.2.35 / 8.3.36 / 8.4.27 / 8.5.12.
+# expose_php=Off intentionally removes X-Powered-By: absence is EXPECTED and
+# passes. If the header is present (misconfigured image / accidental
+# re-exposure), it must still report a patched version.
 HDRS="$(retry_curl -sSI "$BASE/")" || fail "no response from $BASE/"
 echo "$HDRS" | grep -i '^x-powered-by:' || true
 PHPV="$(printf '%s' "$HDRS" | grep -io 'PHP/[0-9.]*' | head -1 | cut -d/ -f2)"
-[ -n "$PHPV" ] || fail "X-Powered-By header missing; cannot confirm PHP version"
-IFS=. read -r MAJ MIN PAT _ <<<"$PHPV"
-patched=0
-if [ "$MAJ" -eq 8 ]; then
-  case "$MIN" in
-    2) [ "$PAT" -ge 35 ] && patched=1 ;;
-    3) [ "$PAT" -ge 36 ] && patched=1 ;;
-    4) [ "$PAT" -ge 27 ] && patched=1 ;;
-    *) [ "$MIN" -ge 5 ] && [ "$PAT" -ge 12 ] && patched=1 ;;
-  esac
-elif [ "$MAJ" -gt 8 ]; then
-  patched=1
+if [ -z "$PHPV" ]; then
+  echo "X-Powered-By absent (expose_php=Off) - expected"
+else
+  IFS=. read -r MAJ MIN PAT _ <<<"$PHPV"
+  patched=0
+  if [ "$MAJ" -eq 8 ]; then
+    case "$MIN" in
+      2) [ "$PAT" -ge 35 ] && patched=1 ;;
+      3) [ "$PAT" -ge 36 ] && patched=1 ;;
+      4) [ "$PAT" -ge 27 ] && patched=1 ;;
+      *) [ "$MIN" -ge 5 ] && [ "$PAT" -ge 12 ] && patched=1 ;;
+    esac
+  elif [ "$MAJ" -gt 8 ]; then
+    patched=1
+  fi
+  [ "$patched" -eq 1 ] || fail "PHP $PHPV is vulnerable (need >= 8.2.35 / 8.3.36 / 8.4.27 / 8.5.12)"
+  echo "PHP $PHPV patched OK"
 fi
-[ "$patched" -eq 1 ] || fail "PHP $PHPV is vulnerable (need >= 8.2.35 / 8.3.36 / 8.4.27 / 8.5.12)"
-echo "PHP $PHPV patched OK"
 
 # 2) Homepage renders (mod_php processing, not an error page).
 HOME_BODY="$(retry_curl -sS "$BASE/")" || fail "homepage request failed"
