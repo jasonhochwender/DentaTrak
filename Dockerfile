@@ -22,9 +22,10 @@ RUN apt-get update && apt-get install -y \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # ---------- Install Composer ----------
-RUN curl -sS https://getcomposer.org/installer | php -- \
-    --install-dir=/usr/local/bin \
-    --filename=composer
+# Copied from the pinned official image: the getcomposer.org installer
+# download is unreliable from Cloud Build egress, and a registry pull is
+# both deterministic and faster.
+COPY --from=composer:2.11.3 /usr/bin/composer /usr/local/bin/composer
 
 # ---------- Environment ----------
 ENV PORT=8080
