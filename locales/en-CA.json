@@ -3370,7 +3370,8 @@
                 "agreement_unavailable": "An approved agreement is not available for the selected country. Please use the early-access option instead.",
                 "agreement_exists": "A governing agreement is already available for this country. Please accept it on the agreement form.",
                 "failed": "We could not record your request. Please try again."
-            }
+            },
+            "quebec_notice": "DentaTrak is not yet available to practices located in Quebec. You can request early access and we will contact you when Quebec becomes available, or explore the demo with sample data only - no real patient information."
         },
         "consent": {
             "separation_note": "The privacy notices below are separate from, and in addition to, your acceptance of the agreement.",
@@ -8146,7 +8147,7 @@
             "feature2_body": "Measure turnaround and remake rates by lab so you can hold partners to your standards.",
             "feature3_title": "Made for your region",
             "feature3_body": "Canadian province and postal-code formats, English (Canada) and French (Canada) interfaces, and your local time zone.",
-            "terms_note": "Early access: the governing practice agreement for Canada is being finalized. You can request early access or explore a demo with sample data today. Once your agreement is available, a 90-day free trial applies; ongoing pricing is shown in USD."
+            "terms_note": "Practices outside Quebec can sign up today under the DentaTrak Canada SaaS Customer Agreement - a 90-day free trial applies, and ongoing pricing is shown in USD. DentaTrak is not yet available to practices located in Quebec; if your practice is in Quebec, you can request early access or explore a demo with sample data."
         },
         "mx": {
             "seo_title": "Dental case tracking for practices in Mexico",
@@ -8161,7 +8162,7 @@
             "feature2_body": "Measure turnaround and remake rates by lab so you can hold partners to your standards.",
             "feature3_title": "Made for your region",
             "feature3_body": "Mexican state and postal-code formats, a Spanish (Mexico) interface, and your local time zone.",
-            "terms_note": "Early access: the governing practice agreement for Mexico is being finalized. You can request early access or explore a demo with sample data today. Once your agreement is available, a 90-day free trial applies; ongoing pricing is shown in USD."
+            "terms_note": "Practices in Mexico can sign up today under the DentaTrak Service Agreement - a 90-day free trial applies, and ongoing pricing is shown in USD."
         }
     }
 }

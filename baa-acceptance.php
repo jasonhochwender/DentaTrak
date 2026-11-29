@@ -961,6 +961,8 @@ if ($nonUsAgreement !== null) {
             const EXISTING_REGION = <?php echo json_encode($existingRegion); ?>;
             const EXISTING_TIMEZONE = <?php echo json_encode($existingTimezone); ?>;
             const CONFIGURED_AGREEMENT_COUNTRY = <?php echo json_encode($nonUsAgreement ? $formCountry : null); ?>;
+            const EARLY_ACCESS_NOTICE = <?php echo json_encode(t('onboarding.early_access.notice', [], 'An approved practice agreement for the selected country is not available yet. Submit an early-access request and we will contact you as soon as it is ready.')); ?>;
+            const QUEBEC_NOTICE = <?php echo json_encode(t('onboarding.early_access.quebec_notice', [], 'DentaTrak is not yet available to practices located in Quebec. You can request early access and we will contact you when Quebec becomes available, or explore the demo with sample data only - no real patient information.')); ?>;
 
             const countrySelect = document.getElementById('practiceCountry');
             const regionSelect = document.getElementById('practiceRegion');
@@ -1095,6 +1097,15 @@ if ($nonUsAgreement !== null) {
                 usAgreementSection.style.display = isUs ? '' : 'none';
                 customAgreementSection.style.display = (!isUs && hasAgreement) ? '' : 'none';
                 earlyAccessSection.style.display = hasAgreement ? 'none' : '';
+                const earlyNotice = document.getElementById('earlyAccessNotice');
+                if (earlyNotice) {
+                    // Quebec is excluded from self-service launch: the
+                    // confirmed practice province drives this message, not
+                    // the visitor's IP or browser country.
+                    earlyNotice.textContent = (!hasAgreement && code === 'CA'
+                        && regionValue().toUpperCase() === 'QC')
+                        ? QUEBEC_NOTICE : EARLY_ACCESS_NOTICE;
+                }
 
                 // Consent notices: shown for every non-US configured
                 // agreement (consent stays separate from contract

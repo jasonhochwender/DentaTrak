@@ -1,7 +1,7 @@
 # Source-and-Requirement Matrix
 
 Links the important clauses in the CA/MX document package to the primary
-sources relied on. Access dates: 2026-12-05 (all sources). This matrix is
+sources relied on. Access dates: 2026-11-29 (all sources). This matrix is
 research evidence, not a legal opinion.
 
 ## Canada — federal

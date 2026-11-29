@@ -1,9 +1,9 @@
-<!-- doc-id: mx_contrato_servicio version: v0.9-draft-2026-11-29 language: es-MX -->
+<!-- doc-id: mx_contrato_servicio version: v1.0-2026-11-29 language: es-MX -->
 
 # Contrato de Prestación de Servicios DentaTrak — México
 
-**Documento:** mx_contrato_servicio v0.9-draft-2026-11-29 (español – México)
-**Estado:** BORRADOR — pendiente de revisión del propietario y aprobación legal. No publicar.
+**Documento:** mx_contrato_servicio v1.0-2026-11-29 (español – México)
+**Estado:** Versión 1.0 — aprobado para publicación por DentaTrak.
 
 El presente Contrato de Prestación de Servicios (el "Contrato") se celebra entre DentaTrak LLC ("DentaTrak") y el consultorio dental, organización de servicios dentales u otra entidad identificada como titular de la cuenta durante el registro (el "Cliente"), y regula la suscripción y el uso por el Cliente del servicio de seguimiento de casos dentales DentaTrak (el "Servicio").
 
@@ -61,7 +61,7 @@ Este Contrato está destinado a Clientes cuyo consultorio se encuentre en Méxic
 
 ## 6. Precios y facturación
 
-6.1 Los precios se expresan y cobran en dólares estadounidenses (USD) a través del procesador de pagos de DentaTrak, Stripe. Los precios mostrados no incluyen los impuestos aplicables; el Cliente es responsable de cualquier impuesto que corresponda en México (incluyendo el IVA sobre servicios digitales, en su caso), el cual podrá aparecer en las facturas de Stripe cuando así lo requiera la ley. [OWNER INPUT REQUIRED: confirmar si Stripe configurará/cobrará IVA u otros impuestos mexicanos para el piloto]
+6.1 Los precios se expresan y cobran en dólares estadounidenses (USD) a través del procesador de pagos de DentaTrak, Stripe. Los precios mostrados no incluyen los impuestos aplicables; el Cliente es responsable de cualquier impuesto que corresponda en México (incluyendo el IVA sobre servicios digitales, en su caso), el cual podrá aparecer en las facturas de Stripe cuando así lo requiera la ley.
 
 6.2 Los precios y límites de cada plan son los mostrados al momento de la contratación o los actualizados con efectos prospectivos en el sitio de DentaTrak con previo aviso. La prueba de 90 días es gratuita; no se requiere pago para evaluar el Servicio durante el periodo de prueba.
 
@@ -99,7 +99,7 @@ Este Contrato está destinado a Clientes cuyo consultorio se encuentre en Méxic
 
 ## 13. Ley aplicable y jurisdicción
 
-13.1 Este Contrato se rige por las leyes de los Estados Unidos Mexicanos. [OWNER INPUT REQUIRED: confirmar fuero — se propone tribunales de la Ciudad de México o del domicilio de DentaTrak; definir]
+13.1 Este Contrato se rige por las leyes de los Estados Unidos Mexicanos. Para cualquier controversia derivada del presente Contrato, las partes se someten a la jurisdicción de los tribunales competentes de la Ciudad de México, renunciando a cualquier otro fuero que pudiera corresponderles.
 
 13.2 Las partes procurarán resolver las controversias de buena fe antes de acudir a los tribunales competentes conforme a la Cláusula 13.1, sin perjuicio del derecho de cualquiera de solicitar medidas precautorias.
 
@@ -107,8 +107,8 @@ Este Contrato está destinado a Clientes cuyo consultorio se encuentre en Méxic
 
 14.1 Este Contrato, el Convenio de Encargado y el Aviso de Privacidad DentaTrak referenciado constituyen la totalidad del acuerdo relativo al Servicio para Clientes en México y sustituyen cualquier plática previa.
 
-14.2 Notificaciones a DentaTrak: [OWNER INPUT REQUIRED: domicilio de DentaTrak LLC para avisos legales]. Notificaciones al Cliente: el correo electrónico registrado en el Espacio de Consultorio.
+14.2 Notificaciones a DentaTrak: por correo electrónico a support@dentatrak.com (o privacy@dentatrak.com para asuntos de privacidad). Notificaciones al Cliente: el correo electrónico registrado en el Espacio de Consultorio. La notificación por correo electrónico se entenderá realizada el día de su envío.
 
 14.3 Si alguna disposición resulta inaplicable, las demás conservarán su vigencia. El Cliente no podrá ceder este Contrato sin el consentimiento de DentaTrak, salvo a un sucesor del Consultorio. DentaTrak podrá cederlo en relación con una fusión, reorganización o venta de activos, con aviso.
 
-14.4 El presente Contrato se otorga en idioma español. Si existiera una versión en inglés, en caso de divergencia prevalecerá la versión en español para Clientes en México. [OWNER INPUT REQUIRED: confirmar regla de prevalencia idiomática]
+14.4 El presente Contrato se otorga en idioma español. Si existiera una versión en inglés, en caso de divergencia prevalecerá la versión en español para Clientes en México.

@@ -3369,7 +3369,8 @@
                 "agreement_unavailable": "Aún no hay un acuerdo aprobado para el país seleccionado. Use la opción de acceso anticipado.",
                 "agreement_exists": "Ya existe un acuerdo para este país. Acéptelo en el formulario de acuerdo.",
                 "failed": "No pudimos registrar su solicitud. Inténtelo de nuevo."
-            }
+            },
+            "quebec_notice": "DentaTrak aún no está disponible para consultorios ubicados en Quebec. Puede solicitar acceso anticipado y le contactaremos cuando Quebec esté disponible, o explorar la demostración solo con datos de muestra - sin información real de pacientes."
         },
         "consent": {
             "separation_note": "Los avisos de privacidad siguientes son independientes de la aceptación del contrato y adicionales a ella.",
@@ -8044,7 +8045,7 @@
             "feature2_body": "Measure turnaround and remake rates by lab so you can hold partners to your standards.",
             "feature3_title": "Made for your region",
             "feature3_body": "Canadian province and postal-code formats, English (Canada) and French (Canada) interfaces, and your local time zone.",
-            "terms_note": "Early access: the governing practice agreement for Canada is being finalized. You can request early access or explore a demo with sample data today. Once your agreement is available, a 90-day free trial applies; ongoing pricing is shown in USD."
+            "terms_note": "Practices outside Quebec can sign up today under the DentaTrak Canada SaaS Customer Agreement - a 90-day free trial applies, and ongoing pricing is shown in USD. DentaTrak is not yet available to practices located in Quebec; if your practice is in Quebec, you can request early access or explore a demo with sample data."
         },
         "mx": {
             "seo_title": "Seguimiento de casos dentales para consultorios en México",
@@ -8059,7 +8060,7 @@
             "feature2_body": "Mida tiempos de entrega y tasas de retrabajo por laboratorio para exigir sus estándares.",
             "feature3_title": "Hecho para su región",
             "feature3_body": "Formatos de estado y código postal de México, interfaz en español (México) y su zona horaria local.",
-            "terms_note": "Acceso anticipado: el acuerdo aplicable para México está en preparación. Hoy puede solicitar acceso anticipado o explorar una demostración con datos de muestra. Cuando el acuerdo esté disponible, aplica una prueba gratis de 90 días; los precios se muestran en USD."
+            "terms_note": "Los consultorios en México pueden registrarse hoy conforme al Contrato de Prestación de Servicios DentaTrak - aplica una prueba gratis de 90 días y los precios se muestran en USD."
         }
     }
 }

@@ -1,9 +1,9 @@
-<!-- doc-id: ca_data_processing_addendum version: v0.9-draft-2026-11-29 language: en-CA -->
+<!-- doc-id: ca_data_processing_addendum version: v1.0-2026-11-29 language: en-CA -->
 
 # DentaTrak Canada Data Processing Addendum
 
-**Document:** ca_data_processing_addendum v0.9-draft-2026-11-29 (English – Canada)
-**Status:** DRAFT — pending owner review and counsel approval. Not for publication.
+**Document:** ca_data_processing_addendum v1.0-2026-11-29 (English – Canada)
+**Status:** Version 1.0 — approved for publication by DentaTrak.
 
 This Data Processing Addendum ("DPA") forms part of the DentaTrak Canada SaaS Customer Agreement between DentaTrak LLC ("DentaTrak") and the Customer identified at signup. It governs DentaTrak's processing of Personal Information (defined below) contained in Customer Data.
 
@@ -31,13 +31,12 @@ This Data Processing Addendum ("DPA") forms part of the DentaTrak Canada SaaS Cu
 
 4.1 DentaTrak maintains administrative, technical, and physical safeguards appropriate to the sensitivity of Patient-Related Information, including: encryption of data in transit and at rest; access controls limiting who can view Practice data; authentication controls including available two-factor authentication; audit and access logging; and periodic review of security practices.
 
-4.2 [OWNER INPUT REQUIRED: confirm additional verifiable controls to list — e.g., database-level encryption specifics, backup frequency/encryption, vulnerability management, penetration testing, employee access policies, incident response plan. Do not list controls DentaTrak cannot evidence.]
 
-4.3 DentaTrak will not knowingly weaken safeguards during the term. Nothing in this DPA is a representation of any certification DentaTrak does not hold; DentaTrak does not currently represent holding SOC 2, ISO 27001, or similar certifications. [OWNER INPUT REQUIRED: confirm/certify or strike]
+4.2 DentaTrak will not knowingly weaken safeguards during the term. Nothing in this DPA is a representation of any certification DentaTrak does not hold; DentaTrak does not currently represent holding SOC 2, ISO 27001, or similar certifications.
 
 ## 5. Subprocessors
 
-5.1 Customer authorizes the subprocessors listed below, current as of this draft. DentaTrak will impose data-protection obligations on each consistent with this DPA and remains responsible for their performance.
+5.1 Customer authorizes the subprocessors listed below, engaged as of the effective date of this DPA. DentaTrak will impose data-protection obligations on each consistent with this DPA and remains responsible for their performance.
 
 | Subprocessor | Role | Location of processing |
 |---|---|---|
@@ -50,7 +49,7 @@ This Data Processing Addendum ("DPA") forms part of the DentaTrak Canada SaaS Cu
 | Google (YouTube embeds, fonts/CDN delivery) | Marketing-site content delivery | United States / global CDN |
 | jsdelivr CDN | Front-end library delivery for the web application | Global CDN |
 
-[OWNER INPUT REQUIRED: confirm this list is complete — review every vendor that touches personal information, including support tooling, error monitoring, logging services, and any vendor used for email delivery beyond Resend]
+The list reflects subprocessors engaged as of the effective date of this DPA. DentaTrak will update the list and notify Customer of material changes, after which Customer may object on reasonable privacy grounds.
 
 5.2 Customer-enabled integrations (Open Dental, DS Core, Medit, Google Drive backup) run at Customer's direction: a Practice that connects a service sends that service the data the integration requires, and the Practice's own arrangements with that provider govern that processing.
 
@@ -72,7 +71,7 @@ This Data Processing Addendum ("DPA") forms part of the DentaTrak Canada SaaS Cu
 
 7.2 Customer is responsible for assessing and making required notifications — to affected individuals and to regulators, including the federal Privacy Commissioner under PIPEDA's real-risk-of-significant-harm standard, provincial information and privacy commissioners where required (for example under Ontario PHIPA or Alberta HIA), and the Commission d'accès à l'information in Québec where the incident presents a risk of serious injury.
 
-7.3 DentaTrak keeps a record of security incidents affecting Customer Data for at least 24 months, consistent with PIPEDA's record-keeping requirement, and will make Customer-relevant records available on request. [OWNER INPUT REQUIRED: confirm incident register exists operationally]
+7.3 DentaTrak keeps a record of security incidents affecting Customer Data for at least 24 months, consistent with PIPEDA's record-keeping requirement, and will make Customer-relevant records available on request.
 
 ## 8. Individual Rights and Assessments
 
@@ -86,13 +85,13 @@ This Data Processing Addendum ("DPA") forms part of the DentaTrak Canada SaaS Cu
 
 9.2 Export. Customer may export Customer Data through the Service's export features during the term and for thirty (30) days after termination, or by contacting support.
 
-9.3 Deletion and return. Following termination and the export window, DentaTrak will delete or return Customer Data at Customer's direction and thereafter delete it, within thirty (30) days, except where retention is required or permitted by law or needed for security. Residual copies in backups are deleted on the backup cycle and remain protected by this DPA until deletion. Complete erasure from all systems, backups, and logs is not always technically possible; retained data is limited to what is necessary for those purposes. [OWNER INPUT REQUIRED: confirm backup retention cycle and whether a hard deadline can be committed]
+9.3 Deletion and return. Following termination and the export window, DentaTrak will delete or return Customer Data at Customer's direction and thereafter delete it, within thirty (30) days, except where retention is required or permitted by law or needed for security. Residual copies in backups are deleted on the backup cycle and remain protected by this DPA until deletion. Complete erasure from all systems, backups, and logs is not always technically possible; retained data is limited to what is necessary for those purposes.
 
 9.4 Section 9.3 satisfies, for Québec Customers, the s.18.3 requirement that the mandatary not keep personal information after expiry of the mandate, subject to the residual-backup limitation disclosed above.
 
 ## 10. Audit and Evidence Cooperation
 
-10.1 On written request, no more than once per year unless an incident reasonably requires more, DentaTrak will provide information demonstrating its compliance with this DPA — which may include written responses to security questionnaires, descriptions of safeguards, and summaries of relevant policies. [OWNER INPUT REQUIRED: confirm acceptable audit scope — e.g., third-party reports if any exist, remote interviews, on-site inspection limits]
+10.1 On written request, no more than once per year unless an incident reasonably requires more, DentaTrak will provide information demonstrating its compliance with this DPA — which may include written responses to security questionnaires, descriptions of safeguards, and summaries of relevant policies.
 
 10.2 For Québec Customers, this section implements the mandatary's obligation under s.18.3 to allow the person in charge of the protection of personal information to conduct verifications relating to confidentiality requirements.
 

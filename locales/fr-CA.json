@@ -3332,6 +3332,9 @@
                 "sensitive_consent_required": "La déclaration relative aux renseignements sensibles est requise.",
                 "privacy_officer_required": "La désignation du responsable de la protection des renseignements personnels est requise."
             }
+        },
+        "early_access": {
+            "quebec_notice": "DentaTrak n\\u2019est pas encore offert aux cabinets situés au Québec. Vous pouvez demander un accès anticipé et nous vous contacterons lorsque le Québec sera disponible, ou explorer la démonstration avec des données fictives seulement - aucun renseignement réel sur les patients."
         }
     },
     "practice_selector": {

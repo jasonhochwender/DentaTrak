@@ -42,7 +42,7 @@ Existing fields (all paths, unchanged):
 - `users.terms_accepted_at`
 
 New evidence table `agreement_acceptances` (migration
-`2026_12_05_agreement_acceptances`), one row per accepted document:
+`2026_11_29_agreement_acceptances`), one row per accepted document:
 
 - `practice_id`, `user_id` (accepting user), `country_code`, `region`
 - `agreement_id` (package id), `document_id` (per-document id),

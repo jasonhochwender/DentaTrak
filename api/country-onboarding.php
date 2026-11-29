@@ -240,7 +240,7 @@ function usBaaAgreement(): array {
  *
  * US always returns the built-in BAA. Other countries resolve from env:
  *   AGREEMENT_{CC}_ID       e.g. "ca_pipeda_dpa"
- *   AGREEMENT_{CC}_VERSION  e.g. "v1.0-2026-12-04"
+ *   AGREEMENT_{CC}_VERSION  e.g. "v1.0-2026-11-29"
  *   AGREEMENT_{CC}_PARTIAL  file inside partials/agreements/ (basename
  *                           only; a .php extension is appended)
  *

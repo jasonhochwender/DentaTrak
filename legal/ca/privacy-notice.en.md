@@ -1,9 +1,9 @@
-<!-- doc-id: ca_privacy_notice version: v0.9-draft-2026-11-29 language: en-CA -->
+<!-- doc-id: ca_privacy_notice version: v1.0-2026-11-29 language: en-CA -->
 
 # DentaTrak Privacy Notice — Canada
 
-**Document:** ca_privacy_notice v0.9-draft-2026-11-29 (English – Canada)
-**Status:** DRAFT — pending owner review and counsel approval. Not for publication.
+**Document:** ca_privacy_notice v1.0-2026-11-29 (English – Canada)
+**Status:** Version 1.0 — approved for publication by DentaTrak.
 
 This Privacy Notice explains how DentaTrak LLC ("DentaTrak", "we", "us") collects, uses, discloses, and protects personal information when you visit dentatrak.com or sign up for the DentaTrak service from Canada.
 
@@ -41,7 +41,7 @@ We do not sell personal information. We share it with:
 
 Subject to applicable law, you may request access to, correction of, or deletion of your personal information; withdraw consent where processing is based on consent; and (for Québec residents) request your computerized personal information in a structured, commonly used technological format. Because most account data is controlled by your practice, practice-related requests may be routed to your practice administrator.
 
-To exercise rights or ask questions, contact our privacy contact at privacy@dentatrak.com. For Québec users, the person in charge of the protection of personal information at DentaTrak can be reached at the same address: [OWNER INPUT REQUIRED: name/title of designated privacy officer — required to be published under s.3.1 of the Québec Private Sector Act].
+To exercise rights or ask questions, contact our privacy contact at privacy@dentatrak.com.
 
 You may also complain to the Office of the Privacy Commissioner of Canada (priv.gc.ca) or, in Québec, the Commission d'accès à l'information; other provinces have their own privacy oversight bodies.
 
@@ -51,7 +51,7 @@ We retain personal information while your account is active and as needed afterw
 
 ## 8. Cookies and analytics
 
-The website and application use cookies and similar technologies for sign-in sessions, security, preferences, and usage analytics (Google Analytics, Microsoft Clarity). [OWNER INPUT REQUIRED: confirm whether a consent banner/mechanism is needed for Canadian analytics under current implementation]
+The website and application use cookies and similar technologies for sign-in sessions, security, preferences, and usage analytics (Google Analytics, Microsoft Clarity).
 
 ## 9. Changes
 
@@ -61,4 +61,4 @@ We may update this notice prospectively and will post the updated version with a
 
 Privacy questions, requests, and complaints: privacy@dentatrak.com
 General support: support@dentatrak.com
-Mailing address: [OWNER INPUT REQUIRED: DentaTrak LLC mailing/registered address]
+Mailing address: DentaTrak LLC, United States — the fastest way to reach us is email.

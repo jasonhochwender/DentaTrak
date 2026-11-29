@@ -2,7 +2,7 @@
 
 Every factual claim in the legal package is either verified here against the
 code/config or marked `[OWNER INPUT REQUIRED: ...]` in the document itself.
-Verified on 2026-12-05 against the working tree.
+Verified on 2026-11-29 against the working tree.
 
 ## Verified facts (with location)
 
@@ -19,7 +19,7 @@ Verified on 2026-12-05 against the working tree.
 | Service providers named | Google Cloud/Workspace (hosting, Drive backup integration), Stripe (billing), Resend (transactional email), Gmail API (marketing outreach), Google Analytics, Microsoft Clarity, YouTube embed, jsdelivr CDN, OpenAI/Google Gemini ("Ask DentaTrak" help) | CSP in `api/security-headers.php`, `api/send-email.php`, `api/ask-dentatrak-help.php`, billing code |
 | Export window | 30-day post-termination export | `partials/legal-terms.php`; export feature (`DATA_EXPORT_V2`) |
 | Deletion | Account/practice deletion honored within 30 days of request; backups may persist beyond live deletion | `partials/legal-privacy.php`; retention-warning logic in `admin-practices.php` (`data_deletion_eligible_at`) |
-| Acceptance evidence | `practices.baa_accepted/_at/_version/_accepted_by_user_id/_signer_name/_signer_title`; new `agreement_acceptances` table (per-document: id, version, language, HTML snapshot, consent flags, IP, UA, UTC timestamp) | `api/accept-baa.php`, `api/legal-docs.php::recordAgreementAcceptances`, `migrations/2026_12_05_agreement_acceptances.php` |
+| Acceptance evidence | `practices.baa_accepted/_at/_version/_accepted_by_user_id/_signer_name/_signer_title`; new `agreement_acceptances` table (per-document: id, version, language, HTML snapshot, consent flags, IP, UA, UTC timestamp) | `api/accept-baa.php`, `api/legal-docs.php::recordAgreementAcceptances`, `migrations/2026_11_29_agreement_acceptances.php` |
 | Pricing | USD-only ($99/$299/$799/mo tiers; shown in USD on all markets) | `api/appConfig.php` display_prices, `index.php`, `formatCurrency(..., 'USD')` |
 | Trial | 90-day trial terms unchanged | subscription/trial code paths |
 | Integrations | Open Dental (production); DS Core/Primescan and Medit Link (sandbox/staging, allowlist-gated) | `api/integrations/*`, AGENTS.md |

@@ -97,7 +97,7 @@ $userEmail = $_SESSION['user_email'] ?? ($_SESSION['user']['email'] ?? '');
 $userName = trim((string)($_SESSION['user_name'] ?? ''));
 
 try {
-    // Record the request (schema created by migration 2026_12_04).
+    // Record the request (schema created by migration 2026_11_29_practice_international_signup).
     $ins = $pdo->prepare("
         INSERT INTO early_access_requests
             (user_id, email, name, practice_name, country_code, state_province,

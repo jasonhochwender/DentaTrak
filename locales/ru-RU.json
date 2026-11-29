@@ -2013,6 +2013,9 @@
                 "sensitive_consent_required": "The sensitive-data declaration is required.",
                 "privacy_officer_required": "The designated privacy officer is required."
             }
+        },
+        "early_access": {
+            "quebec_notice": "DentaTrak is not yet available to practices located in Quebec. You can request early access and we will contact you when Quebec becomes available, or explore the demo with sample data only - no real patient information."
         }
     },
     "email": {

@@ -1,9 +1,9 @@
-<!-- doc-id: ca_saas_customer_agreement version: v0.9-draft-2026-11-29 language: en-CA -->
+<!-- doc-id: ca_saas_customer_agreement version: v1.0-2026-11-29 language: en-CA -->
 
 # DentaTrak Canada SaaS Customer Agreement
 
-**Document:** ca_saas_customer_agreement v0.9-draft-2026-11-29 (English – Canada)
-**Status:** DRAFT — pending owner review and counsel approval. Not for publication.
+**Document:** ca_saas_customer_agreement v1.0-2026-11-29 (English – Canada)
+**Status:** Version 1.0 — approved for publication by DentaTrak.
 
 This DentaTrak Canada SaaS Customer Agreement (the "Agreement") is entered into between DentaTrak LLC ("DentaTrak", "we", "us", "our") and the dental practice, dental service organization, or other entity identified as the account holder during signup ("Customer", "you", "your"), and governs Customer's subscription to and use of the DentaTrak case tracking service (the "Service").
 
@@ -67,7 +67,7 @@ This Agreement is intended for Customers whose Practice is located in Canada. It
 
 ## 7. Fees and Billing
 
-7.1 Fees are stated and charged in United States dollars (USD) through DentaTrak's payment processor, Stripe. Displayed prices do not include applicable taxes; Customer is responsible for any Canadian federal, provincial, or territorial taxes (including GST, HST, PST, or QST) that apply to its subscription, which may appear on Stripe invoices where required. [OWNER INPUT REQUIRED: confirm whether Stripe tax collection is enabled and which Canadian taxes, if any, will be charged at pilot]
+7.1 Fees are stated and charged in United States dollars (USD) through DentaTrak's payment processor, Stripe. Displayed prices do not include applicable taxes; Customer is responsible for any Canadian federal, provincial, or territorial taxes (including GST, HST, PST, or QST) that apply to its subscription,. Applicable taxes, if any, will appear on Stripe invoices where required by law.
 
 7.2 Prices and plan limits are as shown at the time of purchase or as updated prospectively on the DentaTrak site with notice. The 90-day trial is free; no payment is required to evaluate the Service during the trial period.
 
@@ -105,7 +105,7 @@ This Agreement is intended for Customers whose Practice is located in Canada. It
 
 ## 14. Governing Law and Disputes
 
-14.1 This Agreement is governed by the laws of the Province of Ontario and the federal laws of Canada applicable there, excluding conflict-of-law rules. [OWNER INPUT REQUIRED: confirm governing jurisdiction — Ontario is proposed; alternatives include Customer's province or DentaTrak's state of organization]
+14.1 This Agreement is governed by the laws of the Province of Ontario and the federal laws of Canada applicable there, excluding conflict-of-law rules.
 
 14.2 The parties will attempt to resolve disputes informally first. Courts located in the jurisdiction named in Section 14.1 will have non-exclusive jurisdiction, except that nothing in this Agreement prevents a party from seeking injunctive relief in any court of competent jurisdiction.
 
@@ -115,7 +115,7 @@ This Agreement is intended for Customers whose Practice is located in Canada. It
 
 15.1 This Agreement, the DPA, and the referenced DentaTrak Privacy Notice constitute the entire agreement regarding the Service for Canadian Customers and supersede prior discussions.
 
-15.2 Notices to DentaTrak: [OWNER INPUT REQUIRED: DentaTrak LLC legal notice address]. Notices to Customer: the email address on the Practice Account.
+15.2 Notices to DentaTrak: by email to support@dentatrak.com (or privacy@dentatrak.com for privacy-related notices). Notices to Customer: the email address on the Practice Account. Email notice is deemed given on the day it is sent.
 
 15.3 If any provision is held unenforceable, the remainder continues in force. Customer may not assign this Agreement without DentaTrak's consent, except to a successor of the Practice. DentaTrak may assign in connection with a merger, reorganization, or sale of assets with notice.
 

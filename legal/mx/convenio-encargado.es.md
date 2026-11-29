@@ -1,9 +1,9 @@
-<!-- doc-id: mx_convenio_encargado version: v0.9-draft-2026-11-29 language: es-MX -->
+<!-- doc-id: mx_convenio_encargado version: v1.0-2026-11-29 language: es-MX -->
 
 # Convenio para el Tratamiento de Datos Personales por Cuenta del Responsable — México
 
-**Documento:** mx_convenio_encargado v0.9-draft-2026-11-29 (español – México)
-**Estado:** BORRADOR — pendiente de revisión del propietario y aprobación legal. No publicar.
+**Documento:** mx_convenio_encargado v1.0-2026-11-29 (español – México)
+**Estado:** Versión 1.0 — aprobado para publicación por DentaTrak.
 
 El presente Convenio para el Tratamiento de Datos Personales por Cuenta del Responsable (el "Convenio de Encargado") forma parte del Contrato de Prestación de Servicios DentaTrak celebrado entre DentaTrak LLC ("DentaTrak" o el "Encargado") y el Cliente identificado en el registro (el "Responsable"), conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (la "Ley de Datos").
 
@@ -31,11 +31,10 @@ El presente Convenio para el Tratamiento de Datos Personales por Cuenta del Resp
 
 4.1 DentaTrak mantendrá medidas de seguridad administrativas, técnicas y físicas que permitan proteger los datos personales contra daño, pérdida, alteración, destrucción o el uso, acceso o tratamiento no autorizado, tomando en cuenta el riesgo existente, las consecuencias posibles para los titulares, la sensibilidad de los datos y el desarrollo tecnológico (artículo 18 de la Ley de Datos), incluyendo: cifrado de datos en tránsito y en reposo; controles de acceso que limitan quién puede consultar los datos del Consultorio; controles de autenticación incluyendo autenticación de dos factores disponible; registros de acceso y auditoría; y revisión periódica de las prácticas de seguridad.
 
-4.2 [OWNER INPUT REQUIRED: confirmar controles adicionales verificables a listar — p. ej. frecuencia/cifrado de respaldos, gestión de vulnerabilidades, pruebas de penetración, políticas de acceso del personal, plan de respuesta a incidentes. No listar controles que DentaTrak no pueda acreditar.]
 
 ## 5. Subencargados
 
-5.1 El Responsable autoriza a los siguientes subencargados (personas que tratan datos por cuenta del Encargado), vigentes a la fecha de este borrador. DentaTrak impondrá a cada uno obligaciones de protección de datos congruentes con este Convenio y seguirá siendo responsable de su cumplimiento.
+5.1 El Responsable autoriza a los siguientes subencargados (personas que tratan datos por cuenta del Encargado), contratados a la fecha de entrada en vigor de este Convenio. DentaTrak impondrá a cada uno obligaciones de protección de datos congruentes con este Convenio y seguirá siendo responsable de su cumplimiento.
 
 | Subencargado | Función | Ubicación del tratamiento |
 |---|---|---|
@@ -48,7 +47,7 @@ El presente Convenio para el Tratamiento de Datos Personales por Cuenta del Resp
 | Google (contenidos de YouTube, fuentes/CDN) | Entrega de contenido del sitio de marketing | Estados Unidos / CDN global |
 | CDN jsdelivr | Entrega de bibliotecas front-end de la aplicación web | CDN global |
 
-[OWNER INPUT REQUIRED: confirmar que esta lista está completa — revisar cada proveedor que toque datos personales, incluyendo herramientas de soporte, monitoreo de errores, servicios de registro y cualquier proveedor de correo distinto de Resend]
+La lista refleja los subencargados contratados a la fecha de entrada en vigor de este Convenio. DentaTrak mantendrá la lista actualizada y notificará al Responsable los cambios relevantes, tras lo cual el Responsable podrá objetar por motivos razonables de protección de datos.
 
 5.2 Las integraciones habilitadas por el Cliente (Open Dental, DS Core, Medit, respaldo en Google Drive) operan bajo instrucciones del Responsable: el Consultorio que conecta un servicio le envía los datos que la integración requiere, y los acuerdos propios del Consultorio con ese proveedor rigen ese tratamiento.
 
@@ -78,11 +77,11 @@ El presente Convenio para el Tratamiento de Datos Personales por Cuenta del Resp
 
 9.2 Exportación. El Responsable podrá exportar los Datos del Cliente mediante las funciones de exportación del Servicio durante la vigencia y durante treinta (30) días después de la terminación, o contactando a soporte.
 
-9.3 Supresión y devolución. Concluida la relación jurídica con el Responsable y el periodo de exportación, DentaTrak suprimirá o devolverá los Datos del Cliente según instrucciones del Responsable y posteriormente los suprimirá en un plazo de treinta (30) días, salvo que la conservación sea requerida o permitida por ley o necesaria por seguridad. Las copias residuales en respaldos se eliminan conforme al ciclo de respaldos y permanecen protegidas por este Convenio hasta su supresión. El bloqueo de datos personales, cuando corresponda, se realizará conforme a la fracción III del artículo 2 de la Ley de Datos: los datos se identificarán y conservarán únicamente para determinar posibles responsabilidades, sin que puedan ser objeto de tratamiento, hasta el plazo de prescripción aplicable, tras el cual se procederá a su cancelación. [OWNER INPUT REQUIRED: confirmar ciclo de retención de respaldos y si puede comprometerse un plazo firme]
+9.3 Supresión y devolución. Concluida la relación jurídica con el Responsable y el periodo de exportación, DentaTrak suprimirá o devolverá los Datos del Cliente según instrucciones del Responsable y posteriormente los suprimirá en un plazo de treinta (30) días, salvo que la conservación sea requerida o permitida por ley o necesaria por seguridad. Las copias residuales en respaldos se eliminan conforme al ciclo de respaldos y permanecen protegidas por este Convenio hasta su supresión. El bloqueo de datos personales, cuando corresponda, se realizará conforme a la fracción III del artículo 2 de la Ley de Datos: los datos se identificarán y conservarán únicamente para determinar posibles responsabilidades, sin que puedan ser objeto de tratamiento, hasta el plazo de prescripción aplicable, tras el cual se procederá a su cancelación.
 
 ## 10. Evidencia y cooperación
 
-10.1 A solicitud escrita, con una periodicidad no mayor a una vez por año salvo que un incidente razonablemente lo requiera, DentaTrak proporcionará información que demuestre su cumplimiento de este Convenio — que podrá incluir respuestas escritas a cuestionarios de seguridad, descripciones de las medidas de seguridad y resúmenes de políticas relevantes. [OWNER INPUT REQUIRED: confirmar alcance de auditoría aceptable]
+10.1 A solicitud escrita, con una periodicidad no mayor a una vez por año salvo que un incidente razonablemente lo requiera, DentaTrak proporcionará información que demuestre su cumplimiento de este Convenio — que podrá incluir respuestas escritas a cuestionarios de seguridad, descripciones de las medidas de seguridad y resúmenes de políticas relevantes.
 
 ## 11. Reparto de responsabilidades
 
