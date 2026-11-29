@@ -1,8 +1,8 @@
-<!-- doc-id: mx_contrato_servicio version: v1.0-2026-11-29 language: es-MX -->
+<!-- doc-id: mx_contrato_servicio version: v1.1-2026-11-29 language: es-MX -->
 
 # Contrato de Prestación de Servicios DentaTrak — México
 
-**Documento:** mx_contrato_servicio v1.0-2026-11-29 (español – México)
+**Documento:** mx_contrato_servicio v1.1-2026-11-29 (español – México)
 **Estado:** Versión 1.0 — aprobado para publicación por DentaTrak.
 
 El presente Contrato de Prestación de Servicios (el "Contrato") se celebra entre DentaTrak LLC ("DentaTrak") y el consultorio dental, organización de servicios dentales u otra entidad identificada como titular de la cuenta durante el registro (el "Cliente"), y regula la suscripción y el uso por el Cliente del servicio de seguimiento de casos dentales DentaTrak (el "Servicio").
@@ -107,7 +107,7 @@ Este Contrato está destinado a Clientes cuyo consultorio se encuentre en Méxic
 
 14.1 Este Contrato, el Convenio de Encargado y el Aviso de Privacidad DentaTrak referenciado constituyen la totalidad del acuerdo relativo al Servicio para Clientes en México y sustituyen cualquier plática previa.
 
-14.2 Notificaciones a DentaTrak: por correo electrónico a support@dentatrak.com (o privacy@dentatrak.com para asuntos de privacidad). Notificaciones al Cliente: el correo electrónico registrado en el Espacio de Consultorio. La notificación por correo electrónico se entenderá realizada el día de su envío.
+14.2 Notificaciones a DentaTrak: por correo electrónico a support@dentatrak.com (o privacy@dentatrak.com para asuntos de privacidad), o por correo postal a DentaTrak LLC, PO Box 1, Tryon, Carolina del Norte 28782, Estados Unidos de América. Notificaciones al Cliente: el correo electrónico registrado en el Espacio de Consultorio. La notificación por correo electrónico se entenderá realizada el día de su envío.
 
 14.3 Si alguna disposición resulta inaplicable, las demás conservarán su vigencia. El Cliente no podrá ceder este Contrato sin el consentimiento de DentaTrak, salvo a un sucesor del Consultorio. DentaTrak podrá cederlo en relación con una fusión, reorganización o venta de activos, con aviso.
 

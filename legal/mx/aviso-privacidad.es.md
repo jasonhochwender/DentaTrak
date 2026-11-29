@@ -1,17 +1,17 @@
-<!-- doc-id: mx_aviso_privacidad version: v1.0-2026-11-29 language: es-MX -->
+<!-- doc-id: mx_aviso_privacidad version: v1.1-2026-11-29 language: es-MX -->
 
 # Aviso de Privacidad Integral — DentaTrak (México)
 
-**Documento:** mx_aviso_privacidad v1.0-2026-11-29 (español – México)
+**Documento:** mx_aviso_privacidad v1.1-2026-11-29 (español – México)
 **Estado:** Versión 1.0 — aprobado para publicación por DentaTrak.
 **Última actualización:** 29 de noviembre de 2026
 
-DentaTrak LLC, con domicilio en los Estados Unidos de América y correo electrónico de contacto privacy@dentatrak.com, pone a su disposición el presente Aviso de Privacidad Integral, en cumplimiento de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (la "Ley de Datos").
+DentaTrak LLC, con domicilio en PO Box 1, Tryon, Carolina del Norte 28782, Estados Unidos de América, y correo electrónico de contacto privacy@dentatrak.com, pone a su disposición el presente Aviso de Privacidad Integral, en cumplimiento de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (la "Ley de Datos").
 
 ## 1. Identidad y domicilio del responsable
 
 Responsable del tratamiento de sus datos personales: **DentaTrak LLC**.
-Domicilio: Estados Unidos de América. Contacto: privacy@dentatrak.com.
+Domicilio: PO Box 1, Tryon, Carolina del Norte 28782, Estados Unidos de América. Contacto: privacy@dentatrak.com.
 Contacto del área o persona encargada de atender solicitudes en materia de datos personales: privacy@dentatrak.com.
 
 ## 2. Datos personales que serán sometidos a tratamiento
@@ -99,4 +99,4 @@ La autoridad encargada de garantizar la protección de datos personales en poses
 
 Solicitudes en materia de datos personales y derechos ARCO: privacy@dentatrak.com
 Soporte general: support@dentatrak.com
-Domicilio: Estados Unidos de América. Contacto: privacy@dentatrak.com.
+Domicilio: PO Box 1, Tryon, Carolina del Norte 28782, Estados Unidos de América. Contacto: privacy@dentatrak.com.

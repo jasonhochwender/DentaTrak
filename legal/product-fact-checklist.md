@@ -9,6 +9,7 @@ Verified on 2026-11-29 against the working tree.
 | Fact | Value used in documents | Where verified |
 |---|---|---|
 | Legal entity name | **DentaTrak LLC** | `api/marketing/MarketingFooter.php` (COPYRIGHT_HOLDER); asserted in brand-assets/marketing-eligibility tests |
+| Mailing address | **PO Box 1, Tryon, NC 28782, United States** | `api/marketing/MarketingFooter.php` (ADDRESS_HTML/ADDRESS_TEXT) — the postal address rendered in every marketing footer; asserted in `tests/brand-assets-test.php` |
 | Privacy contact | `privacy@dentatrak.com` | `partials/legal-privacy.php` |
 | General/support contact | `support@dentatrak.com` | `partials/legal-terms.php`, support flows |
 | Terms effective date | 2026-09-01 | `partials/legal-terms.php` |

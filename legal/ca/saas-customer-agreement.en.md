@@ -1,8 +1,8 @@
-<!-- doc-id: ca_saas_customer_agreement version: v1.0-2026-11-29 language: en-CA -->
+<!-- doc-id: ca_saas_customer_agreement version: v1.1-2026-11-29 language: en-CA -->
 
 # DentaTrak Canada SaaS Customer Agreement
 
-**Document:** ca_saas_customer_agreement v1.0-2026-11-29 (English – Canada)
+**Document:** ca_saas_customer_agreement v1.1-2026-11-29 (English – Canada)
 **Status:** Version 1.0 — approved for publication by DentaTrak.
 
 This DentaTrak Canada SaaS Customer Agreement (the "Agreement") is entered into between DentaTrak LLC ("DentaTrak", "we", "us", "our") and the dental practice, dental service organization, or other entity identified as the account holder during signup ("Customer", "you", "your"), and governs Customer's subscription to and use of the DentaTrak case tracking service (the "Service").
@@ -115,7 +115,7 @@ This Agreement is intended for Customers whose Practice is located in Canada. It
 
 15.1 This Agreement, the DPA, and the referenced DentaTrak Privacy Notice constitute the entire agreement regarding the Service for Canadian Customers and supersede prior discussions.
 
-15.2 Notices to DentaTrak: by email to support@dentatrak.com (or privacy@dentatrak.com for privacy-related notices). Notices to Customer: the email address on the Practice Account. Email notice is deemed given on the day it is sent.
+15.2 Notices to DentaTrak: by email to support@dentatrak.com (or privacy@dentatrak.com for privacy-related notices), or by mail to DentaTrak LLC, PO Box 1, Tryon, NC 28782, United States. Notices to Customer: the email address on the Practice Account. Email notice is deemed given on the day it is sent.
 
 15.3 If any provision is held unenforceable, the remainder continues in force. Customer may not assign this Agreement without DentaTrak's consent, except to a successor of the Practice. DentaTrak may assign in connection with a merger, reorganization, or sale of assets with notice.
 

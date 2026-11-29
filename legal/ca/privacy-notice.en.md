@@ -1,8 +1,8 @@
-<!-- doc-id: ca_privacy_notice version: v1.0-2026-11-29 language: en-CA -->
+<!-- doc-id: ca_privacy_notice version: v1.1-2026-11-29 language: en-CA -->
 
 # DentaTrak Privacy Notice — Canada
 
-**Document:** ca_privacy_notice v1.0-2026-11-29 (English – Canada)
+**Document:** ca_privacy_notice v1.1-2026-11-29 (English – Canada)
 **Status:** Version 1.0 — approved for publication by DentaTrak.
 
 This Privacy Notice explains how DentaTrak LLC ("DentaTrak", "we", "us") collects, uses, discloses, and protects personal information when you visit dentatrak.com or sign up for the DentaTrak service from Canada.
@@ -61,4 +61,4 @@ We may update this notice prospectively and will post the updated version with a
 
 Privacy questions, requests, and complaints: privacy@dentatrak.com
 General support: support@dentatrak.com
-Mailing address: DentaTrak LLC, United States — the fastest way to reach us is email.
+Mailing address: DentaTrak LLC, PO Box 1, Tryon, NC 28782, United States.
