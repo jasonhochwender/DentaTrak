@@ -22,6 +22,7 @@
  */
 require_once __DIR__ . '/ProspectDirectory.php';
 require_once __DIR__ . '/SuppressionService.php';
+require_once __DIR__ . '/../countries.php';
 
 final class ProspectSheetImporter
 {
@@ -330,12 +331,16 @@ final class ProspectSheetImporter
         $domain = $incDomain;
         $orgType = $this->guessOrgType($f);
         $this->pdo->prepare(
-            'INSERT INTO marketing_orgs (name, normalized_name, org_type, website, domain, location, phone, source, sheet_row, needs_review, review_reason)
-             VALUES (?,?,?,?,?,?,?,?,?, ?, ?)'
+            'INSERT INTO marketing_orgs (name, normalized_name, org_type, website, domain, location, country_code, phone, source, sheet_row, needs_review, review_reason)
+             VALUES (?,?,?,?,?,?,?,?,?,?, ?, ?)'
         )->execute([
             mb_substr($name, 0, 255), mb_substr($norm, 0, 255), $orgType,
             $website !== '' ? mb_substr($website, 0, 500) : null,
-            $domain, $this->nullStr($f['location']), $this->nullStr($f['phone']),
+            $domain, $this->nullStr($f['location']),
+            // Explicit source country wins; the US-focused sheet import
+            // defaults to US only when the source omits it.
+            countryNormalize($f['country'] ?? '') ?? 'US',
+            $this->nullStr($f['phone']),
             'sheet_import', $sheetRow,
             $candidates ? 1 : 0,
             $candidates ? 'duplicate_org_name' : null,
@@ -352,7 +357,7 @@ final class ProspectSheetImporter
 
     private function mergeOrgFields(int $orgId, array $f): void
     {
-        $row = $this->pdo->prepare('SELECT website, domain, location, phone, org_type FROM marketing_orgs WHERE id=?');
+        $row = $this->pdo->prepare('SELECT website, domain, location, country_code, phone, org_type FROM marketing_orgs WHERE id=?');
         $row->execute([$orgId]);
         $cur = $row->fetch(PDO::FETCH_ASSOC);
         if (!$cur) return;
@@ -365,6 +370,10 @@ final class ProspectSheetImporter
             } elseif ($inc !== '' && $cur[$col] !== '' && $this->norm((string)$cur[$col]) !== $this->norm($inc)) {
                 $this->addConflict('org', $orgId, $col, (string)$cur[$col], $inc);
             }
+        }
+        $incCountry = countryNormalize($f['country'] ?? '');
+        if ($incCountry !== null && ($cur['country_code'] === null || $cur['country_code'] === '')) {
+            $sets[] = 'country_code=?'; $params[] = $incCountry;
         }
         $incDomain = $this->domainFromWebsite(trim((string)$f['website']));
         if ($incDomain !== null && ($cur['domain'] === null || $cur['domain'] === '')) {

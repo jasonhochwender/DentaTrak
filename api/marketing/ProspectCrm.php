@@ -20,6 +20,7 @@
 require_once __DIR__ . '/ProspectDirectory.php';
 require_once __DIR__ . '/SuppressionService.php';
 require_once __DIR__ . '/OutreachEligibility.php';
+require_once __DIR__ . '/../countries.php';
 
 final class ProspectCrm
 {
@@ -341,6 +342,8 @@ final class ProspectCrm
             $where[] = "UPPER(JSON_UNQUOTE(JSON_EXTRACT(c.extra_fields,'$.State'))) = ?";
             $args[] = $state;
         }
+        $country = countryNormalize($o['country'] ?? '');
+        if ($country !== null) { $where[] = 'o.country_code = ?'; $args[] = $country; }
         if (!empty($o['review'])) { $where[] = 'c.needs_review = 1'; }
 
         // Computed filters resolve to contact-id sets from the shared

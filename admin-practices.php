@@ -30,6 +30,7 @@ require_once __DIR__ . '/api/feature-flags.php';
 require_once __DIR__ . '/admin-layout.php';
 
 require_once __DIR__ . '/api/asset-url.php';
+require_once __DIR__ . '/api/countries.php';
 
 // Check if current user can access admin pages. In production/UAT/Cloud Run
 // only configured super users are allowed. The 'development' exception applies
@@ -245,6 +246,34 @@ $userEmail = $_SESSION['user_email'] ?? '';
             color: #6b7280;
             font-size: 0.75rem;
             margin-top: 2px;
+        }
+
+        .practice-country {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            color: #6b7280;
+            font-size: 0.75rem;
+            margin-top: 2px;
+        }
+
+        .country-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.85rem;
+            color: #374151;
+        }
+
+        .country-chip--unset {
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        .country-flag {
+            flex-shrink: 0;
+            border-radius: 1.5px;
+            vertical-align: -1px;
         }
 
         .account-detail {
@@ -1189,6 +1218,53 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
 
         let practices = [];
+        const COUNTRIES = <?php echo json_encode(countryList(), JSON_UNESCAPED_UNICODE); ?>;
+
+        /* ISO code => display name; '' for missing/unrecognized codes. */
+        function countryDisplayName(code) {
+            if (!code) return '';
+            return COUNTRIES[String(code).toUpperCase()] || '';
+        }
+
+        /* Small inline flag beside a country name. For US a simplified
+         * stars-and-stripes; for other valid codes a flag-shaped badge
+         * carrying the ISO letters (always renders - never a broken
+         * flag). Accessible via role="img" + <title>; the adjacent
+         * country name keeps meaning independent of the graphic. */
+        function countryFlagSvg(code) {
+            const c = String(code || '').toUpperCase();
+            const name = countryDisplayName(c);
+            if (!name) return '';
+            const label = escapeHtml(name + ' flag');
+            if (c === 'US') {
+                return '<svg class="country-flag" role="img" aria-label="' + label + '" viewBox="0 0 19 10" width="19" height="10" focusable="false">' +
+                    '<title>' + label + '</title>' +
+                    '<rect width="19" height="10" rx="1.5" fill="#fff" stroke="#d1d5db" stroke-width="0.5"/>' +
+                    '<g fill="#b22234">' +
+                    '<rect x="0.5" y="0.5" width="18" height="1.1"/>' +
+                    '<rect x="0.5" y="2.7" width="18" height="1.1"/>' +
+                    '<rect x="0.5" y="4.9" width="18" height="1.1"/>' +
+                    '<rect x="0.5" y="7.1" width="18" height="1.1"/>' +
+                    '<rect x="0.5" y="9.3" width="18" height="0.7"/>' +
+                    '</g>' +
+                    '<rect x="0.5" y="0.5" width="8" height="4.9" fill="#3c3b6e"/>' +
+                    '</svg>';
+            }
+            return '<svg class="country-flag" role="img" aria-label="' + label + '" viewBox="0 0 19 10" width="19" height="10" focusable="false">' +
+                '<title>' + label + '</title>' +
+                '<rect width="19" height="10" rx="1.5" fill="#f3f4f6" stroke="#9ca3af" stroke-width="0.5"/>' +
+                '<text x="9.5" y="7.6" text-anchor="middle" font-size="5.5" font-weight="700" fill="#374151" font-family="system-ui,sans-serif">' + escapeHtml(c) + '</text>' +
+                '</svg>';
+        }
+
+        /* flag + name, or the localized 'Country not set' fallback. */
+        function countryChip(code) {
+            const name = countryDisplayName(code);
+            if (!name) {
+                return '<span class="country-chip country-chip--unset">' + escapeHtml(t('admin_practices.country_not_set')) + '</span>';
+            }
+            return '<span class="country-chip">' + countryFlagSvg(code) + '<span class="country-name">' + escapeHtml(name) + '</span></span>';
+        }
         let selectedPracticeId = null;
         let currentView = 'all';
         let practiceSearch = '';
@@ -1382,6 +1458,11 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 const legalNameRaw = practice.legal_name || '';
                 const legalName = legalNameRaw && legalNameRaw !== practiceNameRaw ? escapeHtml(legalNameRaw) : '';
                 const legalNameTitle = legalName ? escapeHtml(legalNameRaw).replace(/"/g, '&quot;') : '';
+                const countryCode = String(practice.country_code || '').toUpperCase();
+                const countryName = countryDisplayName(countryCode);
+                const countryLine = countryName
+                    ? '<small class="practice-country">' + countryFlagSvg(countryCode) + escapeHtml(countryName) + '</small>'
+                    : '';
                 const selectedClass = selectedPracticeId === practice.id ? 'selected' : '';
 
                 const reactivateItem = !isActive
@@ -1399,6 +1480,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                         '<strong class="practice-name" title="' + practiceTitle + '">' + escapeHtml(practiceNameRaw) + '</strong>' +
                         (practice.fabg_pilot ? ' <span class="fabg-badge" title="' + t('admin_practices.fabg_badge') + '">' + t('admin_practices.fabg_badge') + '</span>' : '') +
                         (legalName ? '<small class="practice-legal" title="' + legalNameTitle + '">' + legalName + '</small>' : '') +
+                        countryLine +
                     '</td>' +
                     '<td class="col-account">' +
                         '<span class="status-badge ' + statusClass + '">' + statusText + '</span>' +
@@ -1572,6 +1654,12 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 '<div class="compliance-detail" style="grid-column: 1 / -1;">' +
                     '<div class="label">BAA Practice Address</div>' +
                     '<div class="value">' + (compliance.practice_address ? escapeHtml(compliance.practice_address).replace(/\n/g, '<br>') : 'Not provided') + '</div>' +
+                '</div>' +
+                '<div class="compliance-detail">' +
+                    '<div class="label">' + escapeHtml(t('admin_practices.country_label')) + '</div>' +
+                    '<div class="value" id="complianceCountry">' + countryChip(compliance.country_code) +
+                        ' <button class="action-btn" style="padding: 2px 8px; font-size: 12px;" onclick="openCountryModal()">' + escapeHtml(t('admin_practices.country_change_button')) + '</button>' +
+                    '</div>' +
                 '</div>' +
                 '<div class="compliance-detail">' +
                     '<div class="label">Created</div>' +
@@ -2005,6 +2093,77 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 currentPlanOverrideState.sending = false;
                 if (btn) btn.textContent = t('admin_practices.plan_override_save');
                 alert(t('admin_practices.plan_override_failed') + ': ' + error.message);
+            });
+        }
+
+        let currentCountryState = { practiceId: null, sending: false };
+
+        /* Country edit modal: super-user way to record/correct an
+         * international practice. Options come from the bundled ISO map;
+         * '' clears the stored code. */
+        function openCountryModal() {
+            const practice = practices.find(p => p.id === selectedPracticeId);
+            if (!practice) return;
+
+            currentCountryState = { practiceId: selectedPracticeId, sending: false };
+            const current = String(practice.country_code || '').toUpperCase();
+
+            let opts = '<option value="">' + escapeHtml(t('admin_practices.country_not_set')) + '</option>';
+            Object.keys(COUNTRIES).sort(function (a, b) {
+                return COUNTRIES[a].localeCompare(COUNTRIES[b]);
+            }).forEach(function (code) {
+                opts += '<option value="' + code + '"' + (code === current ? ' selected' : '') + '>' +
+                    escapeHtml(COUNTRIES[code]) + ' (' + code + ')</option>';
+            });
+
+            document.getElementById('countryContent').innerHTML =
+                '<div class="modal-form">' +
+                '<div class="form-field" style="margin-bottom: 14px;">' +
+                '<label for="countrySelect">' + escapeHtml(t('admin_practices.country_select_label')) + '</label>' +
+                '<select id="countrySelect" class="form-control" style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px;">' +
+                opts + '</select>' +
+                '</div>' +
+                '<div class="modal-actions" style="display: flex; gap: 8px; justify-content: flex-end;">' +
+                '<button class="action-btn" onclick="closeModal(\'countryModal\')">' + escapeHtml(t('common.cancel')) + '</button>' +
+                '<button class="action-btn primary" id="confirmCountryBtn" onclick="confirmCountry()">' + escapeHtml(t('common.save')) + '</button>' +
+                '</div>' +
+                '</div>';
+            document.getElementById('countryModal').classList.add('active');
+        }
+
+        function confirmCountry() {
+            if (currentCountryState.sending) return;
+            const code = document.getElementById('countrySelect').value;
+
+            currentCountryState.sending = true;
+            const btn = document.getElementById('confirmCountryBtn');
+            if (btn) btn.textContent = t('common.saving');
+
+            postJson('api/admin-practices.php?action=set_country', {
+                practice_id: currentCountryState.practiceId,
+                country_code: code
+            })
+            .then(response => response.json().then(data => ({ response, data })))
+            .then(({ response, data }) => {
+                currentCountryState.sending = false;
+                if (btn) btn.textContent = t('common.save');
+                if (response.ok && data.success) {
+                    closeModal('countryModal');
+                    const practice = practices.find(p => p.id === currentCountryState.practiceId);
+                    if (practice) practice.country_code = data.country_code;
+                    renderPractices();
+                    loadComplianceTab(currentCountryState.practiceId);
+                    if (typeof showAdminToast === 'function') {
+                        showAdminToast(data.message);
+                    }
+                } else {
+                    alert(data.message || t('admin_practices.country_failed'));
+                }
+            })
+            .catch(error => {
+                currentCountryState.sending = false;
+                if (btn) btn.textContent = t('common.save');
+                alert(t('admin_practices.country_failed') + ': ' + error.message);
             });
         }
 
@@ -3518,6 +3677,19 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 <button class="modal-close" onclick="closeModal('planOverrideModal')">&times;</button>
             </div>
             <div id="planOverrideContent">
+                <div class="loading"><?php echo t('common.loading'); ?></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Country Modal -->
+    <div class="modal" id="countryModal">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3><?php echo t('admin_practices.country_modal_title'); ?></h3>
+                <button class="modal-close" onclick="closeModal('countryModal')">&times;</button>
+            </div>
+            <div id="countryContent">
                 <div class="loading"><?php echo t('common.loading'); ?></div>
             </div>
         </div>

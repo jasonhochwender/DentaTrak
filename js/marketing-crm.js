@@ -13,7 +13,7 @@
     var state = {
         page: 1, per: 50, sort: 'sheet_row', dir: 'asc',
         q: '', status: '', priority: '', org_type: '', eligible: '', review: 0,
-        flag: '', bucket: '', selected: {}, detail: null, orgs: []
+        country: '', flag: '', bucket: '', selected: {}, detail: null, orgs: []
     };
 
     function $(id) { return document.getElementById(id); }
@@ -72,7 +72,7 @@
         return {
             q: state.q, flag: state.flag, bucket: state.bucket,
             status: state.status, priority: state.priority, org_type: state.org_type,
-            eligible: state.eligible, review: state.review ? 1 : '',
+            eligible: state.eligible, review: state.review ? 1 : '', country: state.country,
             sort: state.sort, dir: state.dir, page: state.page, per: state.per
         };
     }
@@ -271,6 +271,8 @@
                 '<div class="mo-detail-item"><div class="k">' + esc(cfg.str.colType) + '</div><div class="v">' + esc(d.org.org_type || '—') + '</div></div>' +
                 '<div class="mo-detail-item"><div class="k">' + esc(cfg.str.colDomain) + '</div><div class="v">' + esc(d.org.domain || '—') + '</div></div>' +
                 '<div class="mo-detail-item"><div class="k">' + esc(cfg.str.colLocation) + '</div><div class="v">' + esc(d.org.location || '—') + '</div></div>' +
+                '<div class="mo-detail-item"><div class="k">' + esc(cfg.str.colCountry) + '</div><div class="v">' +
+                    esc((cfg.countries && cfg.countries[String(d.org.country_code || '').toUpperCase()]) || d.org.country_code || '—') + '</div></div>' +
                 '<div class="mo-detail-item"><div class="k">' + esc(cfg.str.colWebsite) + '</div><div class="v">' + esc(d.org.website || '—') + '</div></div>' +
                 '</div>';
             // Organization-level Do Not Contact: status, reason and action.
@@ -575,6 +577,14 @@
                 field(cfg.str.colWebsite, '<input id="ofWebsite" value="' + esc(o.website || '') + '">') +
                 field(cfg.str.colDomain, '<input id="ofDomain" value="' + esc(o.domain || '') + '">') +
                 field(cfg.str.colLocation, '<input id="ofLocation" value="' + esc(o.location || '') + '">') +
+                field(cfg.str.colCountry, '<select id="ofCountry">' +
+                    '<option value="">' + esc(cfg.str.countryNotSet) + '</option>' +
+                    Object.keys(cfg.countries || {}).sort(function (a, b) {
+                        return cfg.countries[a].localeCompare(cfg.countries[b]);
+                    }).map(function (c) {
+                        return '<option value="' + c + '"' + (c === String(o.country_code || '').toUpperCase() ? ' selected' : '') + '>' +
+                            esc(cfg.countries[c]) + ' (' + c + ')</option>';
+                    }).join('') + '</select>') +
                 field(cfg.str.colPhone, '<input id="ofPhone" value="' + esc(o.phone || '') + '">') +
                 field(cfg.str.colStatus, '<input id="ofStatus" value="' + esc(o.status || 'active') + '">') +
                 '</div><div id="ofWarnings"></div>';
@@ -599,7 +609,7 @@
                     name: $('ofName').value, org_type: $('ofType').value,
                     parent_org_id: parseInt($('ofParent').value || '0', 10) || null,
                     website: $('ofWebsite').value, domain: $('ofDomain').value,
-                    location: $('ofLocation').value, phone: $('ofPhone').value,
+                    location: $('ofLocation').value, country_code: $('ofCountry').value, phone: $('ofPhone').value,
                     status: $('ofStatus').value
                 };
                 var req = isEdit ? apiPost('org_update', Object.assign({ org_id: orgId }, payload))
@@ -1783,9 +1793,11 @@
             state.page = 1; state.selected = {};
             state.q = f.q || ''; state.status = f.status || ''; state.priority = f.priority || '';
             state.org_type = f.org_type || ''; state.eligible = f.eligible || '';
+            state.country = f.country || '';
             state.flag = f.flag || ''; state.bucket = f.bucket || ''; state.review = f.review ? 1 : 0;
             var map = { moCrmQ: 'q', moCrmStatus: 'status', moCrmPriority: 'priority',
-                moCrmOrgType: 'org_type', moCrmEligible: 'eligible', moCrmFlag: 'flag', moCrmBucket: 'bucket' };
+                moCrmOrgType: 'org_type', moCrmEligible: 'eligible', moCrmCountry: 'country',
+                moCrmFlag: 'flag', moCrmBucket: 'bucket' };
             Object.keys(map).forEach(function (id) {
                 var el = $(id); if (el) el.value = state[map[id]] || '';
             });
@@ -1812,7 +1824,7 @@
             var qt = $('moCrmQ');
             qt.addEventListener('input', debounce(function () { state.q = qt.value; state.page = 1; load(); }, 350));
             $('moCrmSearchBtn').onclick = function () { state.q = qt.value; state.page = 1; load(); };
-            ['moCrmStatus','moCrmPriority','moCrmOrgType','moCrmEligible'].forEach(function (id) {
+            ['moCrmStatus','moCrmPriority','moCrmOrgType','moCrmEligible','moCrmCountry'].forEach(function (id) {
                 $(id).addEventListener('change', function () {
                     state[id.replace('moCrm', '').toLowerCase()] = $(id).value;
                     state.page = 1; load();

@@ -23,6 +23,7 @@ require_once __DIR__ . '/ProspectCrm.php';
 require_once __DIR__ . '/ProspectDirectory.php';
 require_once __DIR__ . '/SuppressionService.php';
 require_once __DIR__ . '/OutreachEligibility.php';
+require_once __DIR__ . '/../countries.php';
 
 final class CrmConflict extends RuntimeException {}
 
@@ -152,6 +153,8 @@ final class ProspectCrmAdmin
             $like = '%' . $q . '%';
             $args[] = $like; $args[] = $like;
         }
+        $country = countryNormalize($o['country'] ?? '');
+        if ($country !== null) { $where[] = 'o.country_code = ?'; $args[] = $country; }
         $from = 'FROM marketing_orgs o WHERE ' . implode(' AND ', $where);
         $cnt = $this->pdo->prepare("SELECT COUNT(*) $from");
         $cnt->execute($args);
@@ -160,7 +163,7 @@ final class ProspectCrmAdmin
         $per = min(200, max(1, (int)($o['per'] ?? 50)));
         $st = $this->pdo->prepare(
             "SELECT o.id, o.name, o.normalized_name, o.parent_org_id, o.org_type, o.domain,
-                    o.location, o.website, o.phone, o.status, o.tags, o.needs_review, o.review_reason,
+                    o.location, o.country_code, o.website, o.phone, o.status, o.tags, o.needs_review, o.review_reason,
                     (SELECT COUNT(*) FROM marketing_contacts c WHERE c.org_id=o.id) AS contact_count,
                     (SELECT COUNT(*) FROM marketing_orgs ch WHERE ch.parent_org_id=o.id) AS child_count,
                     (SELECT COUNT(*) FROM marketing_orgs d WHERE d.normalized_name=o.normalized_name) AS name_dupes
@@ -178,6 +181,7 @@ final class ProspectCrmAdmin
             'website'       => $this->cleanString($d['website'] ?? '', 500),
             'domain'        => $this->cleanString($d['domain'] ?? '', 255),
             'location'      => $this->cleanString($d['location'] ?? '', 255),
+            'country_code'  => countryNormalize($d['country_code'] ?? $d['country'] ?? ''),
             'phone'         => $this->cleanString($d['phone'] ?? '', 60),
             'status'        => $this->cleanString($d['status'] ?? 'active', 40) ?: 'active',
             'parent_org_id' => isset($d['parent_org_id']) && (int)$d['parent_org_id'] > 0 ? (int)$d['parent_org_id'] : null,
@@ -223,12 +227,12 @@ final class ProspectCrmAdmin
             if (is_string($h) && $h !== '') $domain = mb_strtolower($h);
         }
         $this->pdo->prepare(
-            'INSERT INTO marketing_orgs (name, normalized_name, parent_org_id, org_type, website, domain, location, phone, status, source, tags)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+            'INSERT INTO marketing_orgs (name, normalized_name, parent_org_id, org_type, website, domain, location, country_code, phone, status, source, tags)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
         )->execute([
             $f['name'], mb_strtolower($f['name']), $f['parent_org_id'], $f['org_type'] ?: null,
-            $f['website'] ?: null, $domain ?: null, $f['location'] ?: null, $f['phone'] ?: null,
-            $f['status'], 'crm_ui', $f['tags'],
+            $f['website'] ?: null, $domain ?: null, $f['location'] ?: null, $f['country_code'],
+            $f['phone'] ?: null, $f['status'], 'crm_ui', $f['tags'],
         ]);
         $id = (int)$this->pdo->lastInsertId();
         $this->event(null, $id, 'org_created', ['name' => $f['name']]);
@@ -239,10 +243,14 @@ final class ProspectCrmAdmin
     {
         $cur = $this->orgRow($id);
         if (!$cur) throw new InvalidArgumentException('org not found');
+        // Accept the friendly 'country' key as an alias for 'country_code'.
+        if (!array_key_exists('country_code', $d) && array_key_exists('country', $d)) {
+            $d['country_code'] = $d['country'];
+        }
         // Partial-update semantics: keys absent from $d keep current values
         // so callers cannot accidentally clear parent/type/tags.
-        foreach (['name','org_type','website','domain','location','phone','status','parent_org_id'] as $k) {
-            if (!array_key_exists($k, $d)) $d[$k] = $cur[$k];
+        foreach (['name','org_type','website','domain','location','country_code','phone','status','parent_org_id'] as $k) {
+            if (!array_key_exists($k, $d)) $d[$k] = $cur[$k] ?? null;
         }
         if (!array_key_exists('tags', $d)) {
             $t = json_decode((string)($cur['tags'] ?? ''), true);
@@ -258,7 +266,7 @@ final class ProspectCrmAdmin
         }
         $changed = [];
         $sets = []; $params = [];
-        foreach (['name','org_type','website','domain','location','phone','status','parent_org_id','tags'] as $col) {
+        foreach (['name','org_type','website','domain','location','country_code','phone','status','parent_org_id','tags'] as $col) {
             $new = $col === 'domain' ? ($domain ?: null) : ($f[$col] === '' ? null : $f[$col]);
             if ($col === 'tags') $new = $f['tags'];
             $old = $cur[$col] ?? null;
@@ -1002,7 +1010,8 @@ final class ProspectCrmAdmin
             } else {
                 $newOrg = ['name' => $orgName, 'org_type' => (string)($rec['practice_type'] ?? ''),
                     'website' => (string)($rec['website'] ?? ''), 'domain' => (string)($rec['domain'] ?? ''),
-                    'location' => (string)($rec['location'] ?? ''), 'phone' => (string)($rec['phone'] ?? '')];
+                    'location' => (string)($rec['location'] ?? ''), 'country' => (string)($rec['country'] ?? ''),
+                    'phone' => (string)($rec['phone'] ?? '')];
                 $parentName = trim((string)($rec['parent_org'] ?? ''));
                 if ($parentName !== '') {
                     $ps = $this->pdo->prepare('SELECT id FROM marketing_orgs WHERE normalized_name=? ORDER BY id LIMIT 1');
@@ -1085,7 +1094,7 @@ final class ProspectCrmAdmin
             foreach (array_chunk($ids, 200) as $chunk) {
                 $ph = implode(',', array_fill(0, count($chunk), '?'));
                 $st = $this->pdo->prepare(
-                    "SELECT c.*, o.name AS org_name, o.org_type, po.name AS parent_name
+                    "SELECT c.*, o.name AS org_name, o.org_type, o.country_code AS org_country, po.name AS parent_name
                        FROM marketing_contacts c
                        LEFT JOIN marketing_orgs o ON o.id=c.org_id
                        LEFT JOIN marketing_orgs po ON po.id=o.parent_org_id
@@ -1412,6 +1421,7 @@ final class ProspectCrmAdmin
             'email' => $r['email_normalized'] ?? $r['email'] ?? '', 'title' => $r['title'] ?? '',
             'phone' => $r['phone'] ?? '', 'status' => $r['status'] ?? '', 'priority' => $r['priority'] ?? '',
             'fit' => $r['fit'] ?? '', 'practice_type' => $r['org_type'] ?? '',
+            'country' => $r['org_country'] ?? '',
             'last_contact' => $r['last_contact_date'] ?? '', 'first_contact' => $r['first_contact_date'] ?? '',
             'followup_date' => $r['followup_date'] ?? '', 'response' => $r['response'] ?? '',
             'campaign' => $r['campaign_ref'] ?? '', 'method' => $r['outreach_method'] ?? '',

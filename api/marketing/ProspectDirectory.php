@@ -69,6 +69,7 @@ final class ProspectDirectory
         'method'         => ['Outreach Method'],
         'dnc'            => ['Do Not Contact', 'DNC'],
         'location'       => ['Location', 'City', 'State', 'Address'],
+        'country'        => ['Country', 'Country Code', 'Country Code (ISO)'],
         'website'        => ['Website', 'URL', 'Web'],
         'phone'          => ['Phone', 'Phone Number'],
     ];

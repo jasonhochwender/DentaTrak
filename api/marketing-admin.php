@@ -567,7 +567,7 @@ if ($method === 'GET') {
                     'q' => $_GET['q'] ?? '', 'flag' => $_GET['flag'] ?? '', 'bucket' => $_GET['bucket'] ?? '',
                     'status' => $_GET['status'] ?? '', 'priority' => $_GET['priority'] ?? '',
                     'org_type' => $_GET['org_type'] ?? '', 'eligible' => $_GET['eligible'] ?? '',
-                    'review' => $_GET['review'] ?? '',
+                    'review' => $_GET['review'] ?? '', 'country' => $_GET['country'] ?? '',
                     'sort' => $_GET['sort'] ?? '', 'dir' => $_GET['dir'] ?? '',
                     'page' => $_GET['page'] ?? 1, 'per' => $_GET['per'] ?? 50,
                 ]);
@@ -702,7 +702,8 @@ if ($method === 'GET') {
             if ($crm === null) mo_fail('crm_disabled', 403);
             $admin = new ProspectCrmAdmin($pdo, $userEmail);
             $res = $admin->listOrgs([
-                'q' => $_GET['q'] ?? '', 'page' => $_GET['page'] ?? 1, 'per' => $_GET['per'] ?? 50,
+                'q' => $_GET['q'] ?? '', 'country' => $_GET['country'] ?? '',
+                'page' => $_GET['page'] ?? 1, 'per' => $_GET['per'] ?? 50,
             ]);
             mo_out(['success' => true, 'orgs' => $res['rows'], 'total' => $res['total'],
                 'page' => max(1, (int)($_GET['page'] ?? 1)), 'source' => 'crm']);

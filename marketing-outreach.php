@@ -27,6 +27,7 @@ if (empty($_SESSION['db_user_id'])) {
 require_once __DIR__ . '/api/dev-tools-access.php';
 require_once __DIR__ . '/api/feature-flags.php';
 require_once __DIR__ . '/api/asset-url.php';
+require_once __DIR__ . '/api/countries.php';
 require_once __DIR__ . '/admin-layout.php';
 
 $userEmail = $_SESSION['user_email'] ?? '';
@@ -326,6 +327,15 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
             <option>3 - Worth Contacting</option><option>B - Enrich Next</option>
         </select>
         <input type="text" id="moCrmOrgType" placeholder="<?php echo h(ma('org_type_ph')); ?>" style="width:150px;">
+        <select id="moCrmCountry">
+            <option value=""><?php echo h(ma('filter_all_country')); ?></option>
+            <?php
+            $__countries = countryList();
+            asort($__countries);
+            foreach ($__countries as $__cc => $__cn): ?>
+            <option value="<?php echo h($__cc); ?>"><?php echo h($__cn); ?> (<?php echo h($__cc); ?>)</option>
+            <?php endforeach; unset($__countries, $__cc, $__cn); ?>
+        </select>
         <select id="moCrmEligible">
             <option value=""><?php echo h(ma('filter_all_eligible')); ?></option>
             <option value="initial">initial</option>
@@ -2267,6 +2277,8 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
                 colTitle: <?php echo json_encode(ma('col_title')); ?>,
                 colPhone: <?php echo json_encode(ma('col_phone')); ?>,
                 colLocation: <?php echo json_encode(ma('col_location')); ?>,
+                colCountry: <?php echo json_encode(ma('col_country')); ?>,
+                countryNotSet: <?php echo json_encode(ma('country_not_set')); ?>,
                 colWebsite: <?php echo json_encode(ma('col_website')); ?>,
                 colDomain: <?php echo json_encode(ma('col_domain')); ?>,
                 colResponse: <?php echo json_encode(ma('col_response')); ?>,
@@ -2523,7 +2535,8 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
                 genScopeReplaceDesc: <?php echo json_encode(ma('gen_scope_replace_desc')); ?>,
                 prevRecipient: <?php echo json_encode(ma('prev_recipient')); ?>,
                 nextRecipient: <?php echo json_encode(ma('next_recipient')); ?>
-            }
+            },
+            countries: <?php echo json_encode(countryList(), JSON_UNESCAPED_UNICODE); ?>
         });
     }
 

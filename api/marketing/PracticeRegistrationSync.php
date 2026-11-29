@@ -21,6 +21,7 @@
  *    suppression meaning are preserved.
  */
 require_once __DIR__ . '/SuppressionService.php';
+require_once __DIR__ . '/../countries.php';
 
 final class PracticeRegistrationSync
 {
@@ -78,7 +79,7 @@ final class PracticeRegistrationSync
 
         $st = $this->pdo->prepare(
             'SELECT id, practice_id, legal_name, display_name, practice_name, practice_address,
-                    organization_type, created_at, created_by, is_active
+                    organization_type, created_at, created_by, is_active' . $this->practiceCountryCol() . '
                FROM practices WHERE id=?'
         );
         $st->execute([$practiceId]);
@@ -571,6 +572,22 @@ final class PracticeRegistrationSync
         } catch (Throwable $e) { return false; }
     }
 
+    /** ',country_code' when practices.country_code exists (post-migration),
+     *  else a NULL placeholder so $p['country_code'] is always defined. */
+    private function practiceCountryCol(): string
+    {
+        static $col = null;
+        if ($col !== null) return $col;
+        try {
+            $has = (bool)$this->pdo->query(
+                "SELECT 1 FROM information_schema.COLUMNS
+                  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='practices'
+                    AND COLUMN_NAME='country_code' LIMIT 1")->fetchColumn();
+        } catch (Throwable $e) { $has = false; }
+        $col = $has ? ', country_code' : ', NULL AS country_code';
+        return $col;
+    }
+
     /** Whether marketing_contacts.user_id exists (post-migration). */
     private function hasUserCol(): bool
     {
@@ -593,17 +610,19 @@ final class PracticeRegistrationSync
     {
         $location = trim((string)($p['practice_address'] ?? ''));
         $orgType = trim((string)($p['organization_type'] ?? ''));
+        $country = countryNormalize($p['country_code'] ?? '');
         $this->pdo->prepare(
             "INSERT INTO marketing_orgs
-             (name, normalized_name, org_type, domain, location, status, source,
+             (name, normalized_name, org_type, domain, location, country_code, status, source,
               practice_id, registered_at, needs_review, review_reason)
-             VALUES (?,?,?,?,?,'active','practice_registration',?,?,?,?)"
+             VALUES (?,?,?,?,?,?,'active','practice_registration',?,?,?,?)"
         )->execute([
             mb_substr($name !== '' ? $name : 'Practice #' . $p['id'], 0, 255),
             mb_strtolower(mb_substr($name !== '' ? $name : 'Practice #' . $p['id'], 0, 255)),
             $orgType !== '' ? mb_substr($orgType, 0, 60) : null,
             $domain !== '' ? $domain : null,
             $location !== '' ? mb_substr($location, 0, 255) : null,
+            $country,
             (int)$p['id'], $registeredAt,
             $ambiguous ? 1 : 0,
             $ambiguous ? 'possible_duplicate_registration' : null,
@@ -621,6 +640,10 @@ final class PracticeRegistrationSync
         if (($org['registered_at'] ?? null) === null) { $sets[] = 'registered_at=?'; $args[] = $registeredAt; }
         if (trim((string)($org['location'] ?? '')) === '' && trim((string)($p['practice_address'] ?? '')) !== '') {
             $sets[] = 'location=?'; $args[] = mb_substr((string)$p['practice_address'], 0, 255);
+        }
+        $incCountry = countryNormalize($p['country_code'] ?? '');
+        if ($incCountry !== null && trim((string)($org['country_code'] ?? '')) === '') {
+            $sets[] = 'country_code=?'; $args[] = $incCountry;
         }
         if (trim((string)($org['domain'] ?? '')) === '' && $domain !== '' && !in_array($domain, self::FREEMAIL, true)) {
             $sets[] = 'domain=?'; $args[] = $domain;

@@ -15,6 +15,7 @@ require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/subscription-owner.php';
 require_once __DIR__ . '/plan-entitlements.php';
 require_once __DIR__ . '/billing-bypass.php';
+require_once __DIR__ . '/countries.php';
 require_once __DIR__ . '/scale-subscription-addons.php';
 require_once __DIR__ . '/email-sender.php';
 require_once __DIR__ . '/welcome-email.php';
@@ -259,6 +260,17 @@ try {
 
             $practiceId = $pdo->lastInsertId();
 
+            // Conservative US detection on the free-text address; ambiguous
+            // or foreign stays NULL for Dev Tools review. Guarded so practice
+            // creation never fails if the column is not migrated yet.
+            $detectedCountry = countryFromUsAddress($practiceAddress);
+            if ($detectedCountry !== null) {
+                try {
+                    $pdo->prepare('UPDATE practices SET country_code=? WHERE id=?')
+                        ->execute([$detectedCountry, $practiceId]);
+                } catch (Throwable $e) { /* country_code column not present yet */ }
+            }
+
             // Add user to practice_users as admin/owner
             $stmt = $pdo->prepare("
                 INSERT INTO practice_users (practice_id, user_id, role, is_owner)
@@ -431,6 +443,16 @@ try {
             'signer_title' => $signerTitle,
             'practice_id' => $practiceId
         ]);
+
+        // Fill country_code only when still empty - never overwrite a
+        // value set by Dev Tools or an earlier detection.
+        $detectedCountry = countryFromUsAddress($practiceAddress);
+        if ($detectedCountry !== null) {
+            try {
+                $pdo->prepare("UPDATE practices SET country_code=? WHERE id=? AND (country_code IS NULL OR country_code='')")
+                    ->execute([$detectedCountry, $practiceId]);
+            } catch (Throwable $e) { /* country_code column not present yet */ }
+        }
 
         // Update session
         $_SESSION['practice_name'] = $legalName;

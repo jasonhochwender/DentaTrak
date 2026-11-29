@@ -537,9 +537,15 @@ function getAllPracticesWithComplianceStatus() {
     ensureHIPAASchema();
     
     try {
+        $hasCountry = (bool)$pdo->query(
+            "SELECT 1 FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='practices'
+                AND COLUMN_NAME='country_code' LIMIT 1")->fetchColumn();
+        $ccCol = $hasCountry ? 'p.country_code' : 'NULL AS country_code';
         $stmt = $pdo->query("
             SELECT 
                 p.id,
+                $ccCol,
                 p.practice_name,
                 p.legal_name,
                 p.display_name,
@@ -691,6 +697,7 @@ function getComplianceSummary($practiceId) {
             'practice_name' => $practice['practice_name'],
             'legal_name' => $practice['legal_name'],
             'practice_address' => $practice['practice_address'] ?? '',
+            'country_code' => $practice['country_code'] ?? null,
             'is_active' => (bool)($practice['is_active'] ?? true),
             'baa_accepted' => (bool)$practice['baa_accepted'],
             'baa_accepted_at' => $practice['baa_accepted_at'],

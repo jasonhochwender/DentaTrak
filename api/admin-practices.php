@@ -18,6 +18,7 @@ require_once __DIR__ . '/hipaa-compliance.php';
 require_once __DIR__ . '/practice-security.php';
 require_once __DIR__ . '/practice-display-settings.php';
 require_once __DIR__ . '/schema-helpers.php';
+require_once __DIR__ . '/countries.php';
 require_once __DIR__ . '/workflow-stages.php';
 require_once __DIR__ . '/lab-assignment-history.php';
 require_once __DIR__ . '/subscription-owner.php';
@@ -1282,6 +1283,10 @@ function handlePostRequest($action) {
             handleSetPlanOverride($input);
             break;
 
+        case 'set_country':
+            handleSetCountry($input);
+            break;
+
         default:
             http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Invalid action']);
@@ -1483,6 +1488,87 @@ function handleSetPlanOverride(array $input): void {
         'subscription' => $displaySub,
         'affected_practices' => $affectedPractices,
     ]);
+}
+
+/**
+ * Set or clear a practice's ISO 3166-1 alpha-2 country code.
+ * Super-user only (enforced by the file-level gate + CSRF + terms above);
+ * used to record or correct an international practice. NULL when the
+ * submitted value is empty or not a recognized code is rejected; empty
+ * string clears the stored code.
+ */
+function handleSetCountry(array $input): void {
+    global $pdo;
+
+    $practiceId = $input['practice_id'] ?? null;
+    $raw = $input['country_code'] ?? '';
+
+    if (!$practiceId || !is_numeric($practiceId)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Practice ID is required']);
+        return;
+    }
+
+    $clearing = ($raw === null || $raw === '');
+    $code = $clearing ? null : countryNormalize($raw);
+    if (!$clearing && $code === null) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Country must be a valid ISO 3166-1 alpha-2 code or country name']);
+        return;
+    }
+
+    if (!$pdo) {
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Database connection unavailable']);
+        return;
+    }
+
+    try {
+        $stmt = $pdo->prepare("SELECT id, practice_name, legal_name, country_code FROM practices WHERE id = ? LIMIT 1");
+        $stmt->execute([(int)$practiceId]);
+        $practice = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$practice) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'Practice not found']);
+            return;
+        }
+
+        $previous = $practice['country_code'] ?? null;
+        if ((string)$previous === (string)($code ?? '')) {
+            echo json_encode([
+                'success' => true,
+                'changed' => false,
+                'message' => 'Country is already set to ' . (countryName($code) ?? 'unset'),
+                'country_code' => $code,
+                'country_name' => countryName($code),
+            ]);
+            return;
+        }
+
+        $pdo->prepare("UPDATE practices SET country_code = ? WHERE id = ?")
+            ->execute([$code, (int)$practiceId]);
+
+        logAdminAction($clearing ? 'country_cleared' : 'country_changed', [
+            'practice_id' => (int)$practiceId,
+            'practice_name' => $practice['practice_name'],
+            'previous_country' => $previous,
+            'new_country' => $code,
+        ]);
+
+        echo json_encode([
+            'success' => true,
+            'changed' => true,
+            'message' => $clearing
+                ? 'Country cleared'
+                : 'Country set to ' . (countryName($code) ?? $code),
+            'country_code' => $code,
+            'country_name' => countryName($code),
+        ]);
+    } catch (PDOException $e) {
+        error_log('[admin-practices] Error setting country: ' . $e->getMessage());
+        http_response_code(500);
+        echo json_encode(['success' => false, 'message' => 'Failed to save the country']);
+    }
 }
 
 /**
