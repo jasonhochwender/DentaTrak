@@ -85,6 +85,13 @@
 - Images are served `immutable` for a year, so replace artwork by regenerating files in `images/brand/` (page URLs re-version automatically) rather than reusing an old filename elsewhere. Favicons sit on a white rounded tile so the navy strokes stay visible on dark browser tabs.
 - Verification: `php tests/brand-assets-test.php` (no database).
 
+# Organization country codes
+
+- `practices.country_code` and `marketing_orgs.country_code` (CHAR(2), ISO 3166-1 alpha-2, NULL = unset) — organization-level only, never on contacts/users. Canonical code in storage; names/flags derived via `api/countries.php` (`countryList`, `countryNormalize` — code or English name — `countryName`, `countryFromUsAddress` conservative US detector: USPS state code or full state name adjacent to a 5-digit ZIP, or explicit 'United States'/'USA').
+- Migration `2026_11_29_country_codes.php` (idempotent): all marketing_orgs -> US (confirmed US-only prospect list); practices -> US only where `practice_address` confirms it — prod left 15 unset (incl. id 38 Vancouver BC, test/garbage rows). Never overwrites non-empty values.
+- Write paths: `accept-baa.php` (create + BAA address update, guarded fill-only), `ProspectCrmAdmin::createOrg/updateOrg`, `ProspectSheetImporter` (explicit country wins, US default only when omitted), `PracticeRegistrationSync` (copies practice -> org), CSV `new_org` + `csvHeaderMap` ('Country'/'Country Code' headers). Filter `?country=` on `prospects` search + `orgs` list; UI select in `marketing-outreach.php` + `js/marketing-crm.js` org form.
+- Dev Tools (`admin-practices.php`): flag SVG + name in practice list and Compliance tab; super-user 'Change Country' modal -> `api/admin-practices.php?action=set_country` (CSRF + audit). 'Country not set' fallback; accessible flag (`role="img"`, country name in text). Tests: `php tests/country-codes-test.php`.
+
 # Marketing Outreach (pre-launch)
 
 - Two separate controls: `MARKETING_OUTREACH` gates the Platform Administration interface (`marketing-outreach.php` + `api/marketing-admin.php`, review/generate/edit/approve only); `MARKETING_SENDING` (env-only, no override) gates actual delivery, read solely by `api/marketing/MarketingSendingPolicy.php`. `MARKETING_SEND_ALLOWLIST` limits recipients while sending is on: unset/empty permits nobody, `*` permits real prospects. Both default false/unset; transactional email never passes through `MarketingMailer`.
