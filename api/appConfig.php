@@ -321,9 +321,19 @@ Here is the workflow data to analyze:
                 'nativeName' => 'English (United States)',
                 'enabled' => true,
             ],
+            'en-CA' => [
+                'name' => 'English (Canada)',
+                'nativeName' => 'English (Canada)',
+                'enabled' => true,
+            ],
             'es-ES' => [
                 'name' => 'Spanish (Spain)',
-                'nativeName' => 'Español',
+                'nativeName' => 'Español (España)',
+                'enabled' => true,
+            ],
+            'es-MX' => [
+                'name' => 'Spanish (Mexico)',
+                'nativeName' => 'Español (México)',
                 'enabled' => true,
             ],
             'fr-FR' => [

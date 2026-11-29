@@ -33,6 +33,14 @@ if (($_GET['source'] ?? '') === 'fabg') {
     $_SESSION['signup_source'] = 'fabg';
 }
 
+// Country preselection from a country-aware campaign link (/ca/, /mx/ or
+// ?country=XX). Only a default - the person confirms or changes it on the
+// agreement/onboarding form before the practice is created.
+$signupCountryParam = strtoupper(trim((string)($_GET['country'] ?? '')));
+if (preg_match('/^[A-Z]{2}$/', $signupCountryParam)) {
+    $_SESSION['signup_country'] = $signupCountryParam;
+}
+
 // ============================================
 // REDIRECT IF ALREADY LOGGED IN
 // ============================================

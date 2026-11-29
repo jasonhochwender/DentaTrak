@@ -16,6 +16,7 @@ require_once __DIR__ . '/subscription-owner.php';
 require_once __DIR__ . '/plan-entitlements.php';
 require_once __DIR__ . '/billing-bypass.php';
 require_once __DIR__ . '/countries.php';
+require_once __DIR__ . '/country-onboarding.php';
 require_once __DIR__ . '/scale-subscription-addons.php';
 require_once __DIR__ . '/email-sender.php';
 require_once __DIR__ . '/welcome-email.php';
@@ -125,6 +126,81 @@ $practiceAddress = trim($data['practiceAddress']);
 $signerName = trim($data['signerName']);
 $signerTitle = trim($data['signerTitle']);
 
+/* ------------------------------------------------------------------ */
+/* Country / location fields (country-aware onboarding)                 */
+/*                                                                      */
+/* The person must explicitly confirm the practice country - it drives  */
+/* which governing agreement applies. The US BAA only ever applies to   */
+/* country_code=US; every other country requires its own configured     */
+/* agreement, otherwise signup is refused and the early-access path is  */
+/* offered instead.                                                     */
+/* ------------------------------------------------------------------ */
+$countryCode = countryNormalize($data['countryCode'] ?? '');
+$stateProvince = trim((string)($data['stateProvince'] ?? ''));
+$postalCode = trim((string)($data['postalCode'] ?? ''));
+$timezone = trim((string)($data['timezone'] ?? ''));
+$preferredLocale = trim((string)($data['preferredLocale'] ?? ''));
+$submittedAgreementId = trim((string)($data['agreementId'] ?? ''));
+
+// New signups must supply the location block. The existing-practice BAA
+// update path predates these fields, so it tolerates absence there but
+// validates whatever is provided.
+if ($creatingNew && ($countryCode === null || $stateProvince === '' || $postalCode === '' || $timezone === '' || $preferredLocale === '')) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => t('onboarding.location.api.missing_location')]);
+    exit;
+}
+
+if ($countryCode !== null) {
+    if ($stateProvince !== '' && !onboardingRegionValid($countryCode, $stateProvince)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => t('onboarding.location.api.invalid_region')]);
+        exit;
+    }
+    if ($postalCode !== '' && !postalCodeValid($countryCode, $postalCode)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => t('onboarding.location.api.invalid_postal')]);
+        exit;
+    }
+}
+if ($timezone !== '' && !onboardingTimezoneValid($countryCode, $timezone)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => t('onboarding.location.api.invalid_timezone')]);
+    exit;
+}
+if ($preferredLocale !== '' && !isSupportedLocale($preferredLocale)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'message' => t('onboarding.location.api.invalid_locale')]);
+    exit;
+}
+
+// Resolve the governing agreement for the confirmed country. US resolves
+// to the built-in BAA. Non-US requires its configured agreement - when
+// none exists the request is refused so a practice is never silently
+// enrolled under the US HIPAA BAA.
+$agreement = null;
+if ($countryCode !== null) {
+    $agreement = agreementForCountry($countryCode);
+    if ($agreement === null) {
+        http_response_code(409);
+        echo json_encode([
+            'success' => false,
+            'error_code' => 'AGREEMENT_NOT_AVAILABLE',
+            'country' => $countryCode,
+            'message' => t('onboarding.early_access.api.agreement_unavailable'),
+        ]);
+        exit;
+    }
+    // A submitted agreement id must match what is configured - prevents a
+    // client from claiming acceptance of a different document.
+    if ($submittedAgreementId !== '' && $submittedAgreementId !== $agreement['id']) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => t('onboarding.location.api.agreement_mismatch')]);
+        exit;
+    }
+}
+$agreementType = $agreement['id'] ?? null;
+
 // Validate lengths
 if (strlen($legalName) > 255) {
     http_response_code(400);
@@ -138,8 +214,10 @@ if (strlen($signerName) > 255 || strlen($signerTitle) > 255) {
     exit;
 }
 
-// Current BAA version
-$baaVersion = 'v1.0-2026-08-07';
+// Agreement version recorded on the practice. For US this is the built-in
+// BAA version (unchanged); for a configured non-US agreement it is that
+// agreement's version string.
+$baaVersion = $agreement['version'] ?? 'v1.0-2026-08-07';
 
 try {
     // Verify that the legal/account-classification migration has been applied.
@@ -255,21 +333,27 @@ try {
                 'signer_name' => $signerName,
                 'signer_title' => $signerTitle,
                 'created_by' => $userId,
-                'default_locale' => 'en-US',
+                'default_locale' => $preferredLocale !== '' ? $preferredLocale : 'en-US',
             ]);
 
             $practiceId = $pdo->lastInsertId();
 
-            // Conservative US detection on the free-text address; ambiguous
-            // or foreign stays NULL for Dev Tools review. Guarded so practice
-            // creation never fails if the column is not migrated yet.
-            $detectedCountry = countryFromUsAddress($practiceAddress);
-            if ($detectedCountry !== null) {
-                try {
-                    $pdo->prepare('UPDATE practices SET country_code=? WHERE id=?')
-                        ->execute([$detectedCountry, $practiceId]);
-                } catch (Throwable $e) { /* country_code column not present yet */ }
-            }
+            // Persist the confirmed country + structured location fields.
+            // The person explicitly confirmed the country in the form, so it
+            // wins over the conservative address-derived guess. Guarded so
+            // practice creation never fails if a column is not migrated yet.
+            $detectedCountry = $countryCode ?? countryFromUsAddress($practiceAddress);
+            try {
+                $pdo->prepare("UPDATE practices SET country_code=?, state_province=?, postal_code=?, timezone=?, agreement_type=? WHERE id=?")
+                    ->execute([
+                        $detectedCountry,
+                        $stateProvince !== '' ? $stateProvince : null,
+                        $postalCode !== '' ? $postalCode : null,
+                        $timezone !== '' ? $timezone : null,
+                        $agreementType,
+                        $practiceId,
+                    ]);
+            } catch (Throwable $e) { /* location columns not present yet */ }
 
             // Add user to practice_users as admin/owner
             $stmt = $pdo->prepare("
@@ -390,6 +474,7 @@ try {
             }
         }
         unset($_SESSION['signup_source']);
+        unset($_SESSION['signup_country']);
 
         userLog("Created new practice with BAA acceptance: {$legalName} (ID: {$practiceId})", false);
 
@@ -445,8 +530,9 @@ try {
         ]);
 
         // Fill country_code only when still empty - never overwrite a
-        // value set by Dev Tools or an earlier detection.
-        $detectedCountry = countryFromUsAddress($practiceAddress);
+        // value set by Dev Tools or an earlier detection. An explicitly
+        // confirmed country from the form always wins.
+        $detectedCountry = $countryCode ?? countryFromUsAddress($practiceAddress);
         if ($detectedCountry !== null) {
             try {
                 $pdo->prepare("UPDATE practices SET country_code=? WHERE id=? AND (country_code IS NULL OR country_code='')")
@@ -454,11 +540,39 @@ try {
             } catch (Throwable $e) { /* country_code column not present yet */ }
         }
 
+        // Persist structured location + agreement fields when supplied
+        // (guarded for pre-migration schemas; only when the country-aware
+        // form submitted them).
+        if ($countryCode !== null) {
+            try {
+                $pdo->prepare("UPDATE practices SET state_province=?, postal_code=?, timezone=?, agreement_type=? WHERE id=?")
+                    ->execute([
+                        $stateProvince !== '' ? $stateProvince : null,
+                        $postalCode !== '' ? $postalCode : null,
+                        $timezone !== '' ? $timezone : null,
+                        $agreementType,
+                        $practiceId,
+                    ]);
+            } catch (Throwable $e) { /* location columns not present yet */ }
+        }
+
         // Update session
         $_SESSION['practice_name'] = $legalName;
         $_SESSION['needs_baa_acceptance'] = false;
 
         userLog("BAA accepted for existing practice: {$legalName} (ID: {$practiceId})", false);
+    }
+
+    // Persist the preferred language: practice default_locale (shared
+    // practice language) and the signing user's own locale.
+    if ($preferredLocale !== '' && !empty($practiceId)) {
+        try {
+            $pdo->prepare("UPDATE practices SET default_locale = ? WHERE id = ?")
+                ->execute([$preferredLocale, $practiceId]);
+            $pdo->prepare("UPDATE users SET locale = ? WHERE id = ?")
+                ->execute([$preferredLocale, $userId]);
+            $_SESSION['resolved_locale'] = $preferredLocale;
+        } catch (Throwable $e) { /* locale columns unavailable */ }
     }
 
     // Marketing CRM sync: every registered practice is represented in the

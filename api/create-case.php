@@ -48,6 +48,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST['caseId'])) {
     }
 }
 
+// Demo practices (early-access sample data) never accept real case writes.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST['caseId'])) {
+    try {
+        $demoCheck = $pdo->prepare("SELECT is_demo FROM practices WHERE id = ?");
+        $demoCheck->execute([(int)$currentPracticeId]);
+        if (!empty($demoCheck->fetchColumn())) {
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'message' => t('demo.create_blocked', [], 'This is a demo practice with sample data only. Real patient cases cannot be added until the practice agreement for your country is available.')
+            ]);
+            exit;
+        }
+    } catch (PDOException $e) {
+        // is_demo column absent (pre-migration): not a demo practice.
+    }
+}
+
 // Disable PHP error display for API - return only JSON
 ini_set('display_errors', '0');
 // Suppress deprecation notices

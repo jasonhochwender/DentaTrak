@@ -14,11 +14,24 @@ require_once __DIR__ . '/api/security-headers.php';
 require_once __DIR__ . '/api/plan-entitlements.php';
 require_once __DIR__ . '/api/billing-bypass.php';
 require_once __DIR__ . '/api/asset-url.php';
+require_once __DIR__ . '/api/country-onboarding.php';
 
 setSecurityHeaders();
 
 // Generate CSRF token
 $csrfToken = generateCsrfToken();
+
+// Country preselection for the country-aware agreement flow. An explicit
+// ?country=XX campaign parameter (from /ca/, /mx/ or a shared signup link)
+// is remembered for the session; absent that, the Google load balancer's
+// geo header may supply an estimate. Either way it only PRESELECTS the
+// form's country field - the person must confirm or change it before
+// submission.
+$requestCountry = signupCountryFromRequest();
+if ($requestCountry !== null) {
+    $_SESSION['signup_country'] = $requestCountry;
+}
+$signupCountry = $_SESSION['signup_country'] ?? signupCountryEstimate();
 
 // Check if user is logged in
 if (!isset($_SESSION['user']) || !isset($_SESSION['db_user_id'])) {
@@ -61,10 +74,14 @@ $hasBaaAccepted = false;
 $practiceId = $isCreatingNewPractice ? null : ($_SESSION['current_practice_id'] ?? null);
 $existingPracticeName = '';
 $existingPracticeAddress = '';
+$existingCountry = null;
+$existingRegion = '';
+$existingPostal = '';
+$existingTimezone = '';
 
 if ($practiceId) {
     try {
-        $stmt = $pdo->prepare("SELECT baa_accepted, practice_name, practice_address FROM practices WHERE id = :id");
+        $stmt = $pdo->prepare("SELECT baa_accepted, practice_name, practice_address, country_code, state_province, postal_code, timezone FROM practices WHERE id = :id");
         $stmt->execute(['id' => $practiceId]);
         $practice = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($practice) {
@@ -74,6 +91,10 @@ if ($practiceId) {
             // Pre-populate form with existing practice data
             $existingPracticeName = $practice['practice_name'] ?? '';
             $existingPracticeAddress = $practice['practice_address'] ?? '';
+            $existingCountry = countryNormalize($practice['country_code'] ?? '');
+            $existingRegion = $practice['state_province'] ?? '';
+            $existingPostal = $practice['postal_code'] ?? '';
+            $existingTimezone = $practice['timezone'] ?? '';
         }
     } catch (PDOException $e) {
         // Column might not exist yet - try without BAA columns
@@ -146,8 +167,60 @@ $envClass = ($envValue === 'production') ? 'env-prod' : 'env-dev';
 $appName = $appConfig['appName'] ?? 'Dental Case Manager';
 $loginUrl = rtrim($appConfig['baseUrl'] ?? '', '/') . '/login.php';
 
-// Current BAA version
-$baaVersion = 'v1.0-2026-08-07';
+// Current BAA version (the built-in US agreement - unchanged for US practices)
+$baaVersion = usBaaAgreement()['version'];
+
+// Country selection for the location section. The preselect comes from the
+// signup campaign parameter, then the load-balancer geo estimate, then the
+// practice's stored country; the person must still confirm it.
+$formCountry = $existingCountry ?? $signupCountry ?? 'US';
+
+// Per-country client configuration: region options + labels, postal labels
+// + examples, timezone choices, preferred-locale default, and whether a
+// governing agreement is configured. Built server-side so label strings
+// stay translatable and no client-side guesswork is needed.
+$allCountries = countryList();
+$enabledLocales = [];
+foreach (getSupportedLocales() as $locCode => $locMeta) {
+    if (!empty($locMeta['enabled'])) {
+        $enabledLocales[$locCode] = $locMeta['nativeName'] ?? $locMeta['name'] ?? $locCode;
+    }
+}
+
+$countryClientConfig = [
+    'locales' => $enabledLocales,
+    'countries' => [],
+];
+$locationCountryKeys = array_merge(['US', 'CA', 'MX'], array_keys($allCountries));
+$locationCountryKeys = array_values(array_unique($locationCountryKeys));
+foreach ($locationCountryKeys as $cc) {
+    $regions = onboardingRegions($cc)['options'];
+    $agreement = agreementForCountry($cc);
+    $countryClientConfig['countries'][$cc] = [
+        'regions'         => $regions,
+        'regionLabel'     => t('onboarding.location.region_' . strtolower($cc), [], t('onboarding.location.region_other')),
+        'postalLabel'     => t('onboarding.location.postal_' . strtolower($cc), [], t('onboarding.location.postal_other')),
+        'postalExample'   => t('onboarding.location.postal_example_' . strtolower($cc), [], t('onboarding.location.postal_example_other')),
+        'timezones'       => onboardingTimezones($cc),
+        'defaultLocale'   => onboardingDefaultLocale($cc),
+        'agreement'       => $agreement === null ? null : [
+            'id' => $agreement['id'], 'version' => $agreement['version'], 'builtin' => $agreement['builtin'],
+        ],
+    ];
+}
+// Generic fallback used for countries not enumerated above.
+$countryClientConfig['fallback'] = [
+    'regions'         => [],
+    'regionLabel'     => t('onboarding.location.region_other'),
+    'postalLabel'     => t('onboarding.location.postal_other'),
+    'postalExample'   => t('onboarding.location.postal_example_other'),
+    'timezones'       => onboardingTimezones(null),
+    'defaultLocale'   => 'en-US',
+    'agreement'       => null,
+];
+
+// Server-rendered agreement panel for a configured non-US agreement.
+$nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : null;
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo getHtmlLang(); ?>">
@@ -527,8 +600,14 @@ $baaVersion = 'v1.0-2026-08-07';
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                 </svg>
             </div>
-            <h1><?php echo t('onboarding.baa.title'); ?></h1>
-            <p><?php echo t('onboarding.baa.hipaa_compliance_requirement'); ?></p>
+            <h1 id="baaHeaderTitle"><?php
+                // Non-US practices never see the HIPAA BAA named as their
+                // agreement - the title follows the resolved agreement.
+                echo $formCountry === 'US'
+                    ? t('onboarding.baa.title')
+                    : t('onboarding.location.agreement_title', [], 'Practice setup');
+            ?></h1>
+            <p id="baaHeaderSub"><?php echo $formCountry === 'US' ? t('onboarding.baa.hipaa_compliance_requirement') : t('onboarding.location.agreement_subtitle', [], 'Practice setup'); ?></p>
         </div>
         
         <div class="baa-content">
@@ -555,9 +634,9 @@ $baaVersion = 'v1.0-2026-08-07';
             <?php endif; ?>
             <?php else: ?>
             <div class="baa-intro">
-                <p><?php echo t('onboarding.baa.welcome_user', ['name' => htmlspecialchars($userName ?: 'there')]); ?> <?php echo t('onboarding.baa.intro_text'); ?></p>
+                <p id="baaIntroText"><?php echo t('onboarding.baa.welcome_user', ['name' => htmlspecialchars($userName ?: 'there')]); ?> <?php echo $formCountry === 'US' ? t('onboarding.baa.intro_text') : t('onboarding.location.intro_text', [], t('onboarding.baa.intro_text')); ?></p>
                 <?php if ($isCreatingNewPractice): ?>
-                <p><?php echo t('onboarding.practice.create_practice_intro'); ?></p>
+                <p id="baaCreateIntro"><?php echo $formCountry === 'US' ? t('onboarding.practice.create_practice_intro') : t('onboarding.location.create_practice_intro', [], t('onboarding.practice.create_practice_intro')); ?></p>
                 <?php endif; ?>
             </div>
             
@@ -601,9 +680,50 @@ $baaVersion = 'v1.0-2026-08-07';
                     <div class="form-group">
                         <label for="practiceAddress"><?php echo t('onboarding.baa.practice_address_label'); ?> <span class="required">*</span></label>
                         <textarea id="practiceAddress" name="practiceAddress" placeholder="<?php echo t('onboarding.baa.practice_address_placeholder'); ?>"><?php echo htmlspecialchars($existingPracticeAddress); ?></textarea>
+                        <p class="help-text"><?php echo t('onboarding.location.address_help', [], 'Street address and city'); ?></p>
                     </div>
                 </div>
-                
+
+                <div class="form-section">
+                    <div class="form-section-title"><?php echo t('onboarding.location.section_title', [], 'Practice Location'); ?></div>
+
+                    <div class="form-group">
+                        <label for="practiceCountry"><?php echo t('onboarding.location.country_label', [], 'Country'); ?> <span class="required">*</span></label>
+                        <select id="practiceCountry" name="practiceCountry" style="width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem;">
+                            <?php foreach ($allCountries as $cc => $cname): ?>
+                            <option value="<?php echo $cc; ?>"<?php echo $cc === $formCountry ? ' selected' : ''; ?>><?php echo htmlspecialchars($cname); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="help-text"><?php echo t('onboarding.location.country_help', [], 'Confirm the country where this practice is located. It determines the governing agreement.'); ?></p>
+                    </div>
+
+                    <div class="form-group" id="regionSelectGroup">
+                        <label for="practiceRegion" id="practiceRegionLabel"><?php echo t('onboarding.location.region_us', [], 'State'); ?> <span class="required">*</span></label>
+                        <select id="practiceRegion" name="practiceRegion" style="width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem;"></select>
+                        <input type="text" id="practiceRegionText" name="practiceRegionText" style="display: none; width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem;" value="<?php echo htmlspecialchars($existingRegion); ?>">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="practicePostal" id="practicePostalLabel"><?php echo t('onboarding.location.postal_us', [], 'ZIP code'); ?> <span class="required">*</span></label>
+                        <input type="text" id="practicePostal" name="practicePostal" value="<?php echo htmlspecialchars($existingPostal); ?>" placeholder="">
+                        <p class="help-text" id="practicePostalHelp"></p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="practiceLocale"><?php echo t('onboarding.location.locale_label', [], 'Preferred language'); ?> <span class="required">*</span></label>
+                        <select id="practiceLocale" name="practiceLocale" style="width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem;">
+                            <?php foreach ($enabledLocales as $locCode => $locName): ?>
+                            <option value="<?php echo htmlspecialchars($locCode); ?>"><?php echo htmlspecialchars($locName); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="practiceTimezone"><?php echo t('onboarding.location.timezone_label', [], 'Time zone'); ?> <span class="required">*</span></label>
+                        <select id="practiceTimezone" name="practiceTimezone" style="width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem;"></select>
+                    </div>
+                </div>
+
                 <div class="form-section">
                     <div class="form-section-title"><?php echo t('onboarding.baa.authorized_signer_title', [], 'Authorized Signer'); ?></div>
                     
@@ -618,9 +738,9 @@ $baaVersion = 'v1.0-2026-08-07';
                     </div>
                 </div>
                 
-                <div class="form-section">
+                <div class="form-section" id="usAgreementSection">
                     <div class="form-section-title"><?php echo t('onboarding.baa.terms_title'); ?></div>
-                    
+
                     <div class="baa-terms">
                         <h3>1. Purpose</h3>
                         <p>This Business Associate Agreement ("Agreement") establishes the terms under which <?php echo htmlspecialchars($appName); ?> ("Business Associate") will handle Protected Health Information ("PHI") on behalf of your practice ("Covered Entity").</p>
@@ -662,7 +782,32 @@ $baaVersion = 'v1.0-2026-08-07';
                         <p>This Agreement shall be governed by the laws of the State of Georgia and interpreted to permit compliance with HIPAA.</p>
                     </div>
                 </div>
-                
+
+                <div class="form-section" id="customAgreementSection" style="display: none;">
+                    <div class="form-section-title"><?php echo t('onboarding.baa.terms_title'); ?></div>
+                    <div class="baa-terms" id="customAgreementBody">
+                        <?php
+                        // Configured non-US agreement document (env-provided
+                        // partial). Only rendered when one is configured for
+                        // the currently preselected country; JS re-selects the
+                        // correct panel if the person changes country.
+                        if ($nonUsAgreement !== null && !$nonUsAgreement['builtin']) {
+                            include $nonUsAgreement['partial_path'];
+                        }
+                        ?>
+                    </div>
+                </div>
+
+                <div class="form-section" id="earlyAccessSection" style="display: none;">
+                    <div class="form-section-title"><?php echo t('onboarding.early_access.section_title', [], 'Early access'); ?></div>
+                    <div class="baa-intro" style="background: #fef3c7; border-color: #fcd34d;">
+                        <p style="color: #92400e;" id="earlyAccessNotice"><?php echo t('onboarding.early_access.notice', [], 'An approved practice agreement for the selected country is not available yet. Submit an early-access request and we will contact you as soon as it is ready.'); ?></p>
+                    </div>
+                    <div class="baa-intro">
+                        <p><?php echo t('onboarding.early_access.demo_notice', [], 'You can also explore DentaTrak right away with a demo practice containing only sample data - no real patient cases.'); ?></p>
+                    </div>
+                </div>
+
                 <div class="checkbox-group">
                     <input type="checkbox" id="authorizedToBind" name="authorizedToBind">
                     <label for="authorizedToBind">
@@ -695,6 +840,8 @@ $baaVersion = 'v1.0-2026-08-07';
                 <?php endif; ?>
                 <?php if (!$entitlementBlocked): ?>
                 <button type="submit" form="baaForm" class="btn btn-primary" id="acceptBtn" disabled><?php echo t('onboarding.baa.accept_agreement'); ?></button>
+                <button type="button" class="btn btn-primary" id="demoBtn" style="display: none;"><?php echo t('onboarding.early_access.demo_button', [], 'Try the demo with sample data'); ?></button>
+                <button type="button" class="btn btn-secondary" id="earlyAccessBtn" style="display: none;"><?php echo t('onboarding.early_access.request_button', [], 'Request early access'); ?></button>
                 <?php endif; ?>
             </div>
         </div>
@@ -726,6 +873,180 @@ $baaVersion = 'v1.0-2026-08-07';
             const otherOrgGroup = document.getElementById('otherOrgGroup');
             const labNotice = document.getElementById('labNotice');
 
+            /* ---------------------------------------------------------- *
+             * Country-aware onboarding
+             * ---------------------------------------------------------- */
+            const COUNTRY_CONFIG = <?php echo json_encode($countryClientConfig, JSON_UNESCAPED_UNICODE); ?>;
+            const INITIAL_COUNTRY = <?php echo json_encode($formCountry); ?>;
+            const EXISTING_REGION = <?php echo json_encode($existingRegion); ?>;
+            const EXISTING_TIMEZONE = <?php echo json_encode($existingTimezone); ?>;
+            const CONFIGURED_AGREEMENT_COUNTRY = <?php echo json_encode($nonUsAgreement ? $formCountry : null); ?>;
+
+            const countrySelect = document.getElementById('practiceCountry');
+            const regionSelect = document.getElementById('practiceRegion');
+            const regionText = document.getElementById('practiceRegionText');
+            const regionLabel = document.getElementById('practiceRegionLabel');
+            const postalInput = document.getElementById('practicePostal');
+            const postalLabel = document.getElementById('practicePostalLabel');
+            const postalHelp = document.getElementById('practicePostalHelp');
+            const localeSelect = document.getElementById('practiceLocale');
+            const timezoneSelect = document.getElementById('practiceTimezone');
+            const usAgreementSection = document.getElementById('usAgreementSection');
+            const customAgreementSection = document.getElementById('customAgreementSection');
+            const earlyAccessSection = document.getElementById('earlyAccessSection');
+            const checkboxGroup = document.querySelector('.checkbox-group');
+            const demoBtn = document.getElementById('demoBtn');
+            const earlyAccessBtn = document.getElementById('earlyAccessBtn');
+            const versionLabel = document.querySelector('.baa-version');
+            const requiredMark = ' <span class="required">*</span>';
+
+            let localeDirty = false;
+            let timezoneDirty = false;
+
+            function countryConfig(code) {
+                return COUNTRY_CONFIG.countries[code] || COUNTRY_CONFIG.fallback;
+            }
+
+            function regionValue() {
+                return regionSelect.style.display === 'none' ? regionText.value.trim() : regionSelect.value;
+            }
+
+            function browserTimezone() {
+                try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+            }
+
+            function populateTimezoneSelect(cfg, preferred) {
+                const zones = cfg.timezones.slice();
+                const detected = browserTimezone();
+                if (detected && zones.indexOf(detected) === -1) {
+                    zones.unshift(detected);
+                }
+                timezoneSelect.innerHTML = '';
+                zones.forEach(function (tz) {
+                    const opt = document.createElement('option');
+                    opt.value = tz;
+                    opt.textContent = tz.replace(/_/g, ' ');
+                    timezoneSelect.appendChild(opt);
+                });
+                const target = preferred || detected || cfg.timezones[0];
+                if (zones.indexOf(target) !== -1) {
+                    timezoneSelect.value = target;
+                }
+            }
+
+            function applyCountry(code, opts) {
+                opts = opts || {};
+                const cfg = countryConfig(code);
+                const agreement = cfg.agreement;
+
+                // Region: select when the country has a bundled list, free text otherwise.
+                regionLabel.innerHTML = cfg.regionLabel + requiredMark;
+                if (cfg.regions && Object.keys(cfg.regions).length) {
+                    regionSelect.innerHTML = '';
+                    Object.keys(cfg.regions).forEach(function (rc) {
+                        const opt = document.createElement('option');
+                        opt.value = rc;
+                        opt.textContent = cfg.regions[rc];
+                        regionSelect.appendChild(opt);
+                    });
+                    regionSelect.style.display = '';
+                    regionText.style.display = 'none';
+                    if (opts.region && cfg.regions[opts.region]) {
+                        regionSelect.value = opts.region;
+                    }
+                } else {
+                    regionSelect.style.display = 'none';
+                    regionText.style.display = '';
+                    if (opts.region) {
+                        regionText.value = opts.region;
+                    }
+                }
+
+                // Postal code label + format example.
+                postalLabel.innerHTML = cfg.postalLabel + requiredMark;
+                postalHelp.textContent = cfg.postalExample || '';
+
+                // Time zone + language defaults (only while untouched).
+                if (!timezoneDirty || opts.timezone) {
+                    populateTimezoneSelect(cfg, opts.timezone);
+                }
+                if (!localeDirty) {
+                    // The country's locale default wins over the session
+                    // fallback - a fresh session's en-US is not a real
+                    // choice. A manually selected locale (localeDirty) is
+                    // preserved across country changes.
+                    localeSelect.value = cfg.defaultLocale;
+                }
+
+                // Agreement panels: the US BAA never appears for non-US
+                // practices; countries without a configured agreement get
+                // the early-access panel instead of an accept button.
+                const isUs = !!agreement && agreement.builtin === true;
+                const hasAgreement = !!agreement;
+
+                // Header + intro never present the US HIPAA BAA as the
+                // governing agreement for a non-US practice.
+                const headerTitle = document.getElementById('baaHeaderTitle');
+                const headerSub = document.getElementById('baaHeaderSub');
+                const introText = document.getElementById('baaIntroText');
+                if (headerTitle) {
+                    headerTitle.textContent = isUs
+                        ? <?php echo json_encode(t('onboarding.baa.title')); ?>
+                        : <?php echo json_encode(t('onboarding.location.agreement_title', [], 'Practice setup')); ?>;
+                }
+                if (headerSub) {
+                    headerSub.textContent = isUs
+                        ? <?php echo json_encode(t('onboarding.baa.hipaa_compliance_requirement')); ?>
+                        : <?php echo json_encode(t('onboarding.location.agreement_subtitle', [], 'Practice setup')); ?>;
+                }
+                if (introText) {
+                    const welcomePrefix = <?php echo json_encode(t('onboarding.baa.welcome_user', ['name' => htmlspecialchars($userName ?: 'there')])); ?> + ' ';
+                    introText.textContent = welcomePrefix + (isUs
+                        ? <?php echo json_encode(t('onboarding.baa.intro_text')); ?>
+                        : <?php echo json_encode(t('onboarding.location.intro_text', [], t('onboarding.baa.intro_text'))); ?>);
+                }
+                const createIntro = document.getElementById('baaCreateIntro');
+                if (createIntro) {
+                    createIntro.textContent = isUs
+                        ? <?php echo json_encode(t('onboarding.practice.create_practice_intro')); ?>
+                        : <?php echo json_encode(t('onboarding.location.create_practice_intro', [], t('onboarding.practice.create_practice_intro'))); ?>;
+                }
+
+                usAgreementSection.style.display = isUs ? '' : 'none';
+                customAgreementSection.style.display = (!isUs && hasAgreement) ? '' : 'none';
+                earlyAccessSection.style.display = hasAgreement ? 'none' : '';
+                if (checkboxGroup) {
+                    checkboxGroup.style.display = hasAgreement ? '' : 'none';
+                }
+                acceptBtn.style.display = hasAgreement ? '' : 'none';
+                if (demoBtn) demoBtn.style.display = hasAgreement ? 'none' : '';
+                if (earlyAccessBtn) earlyAccessBtn.style.display = hasAgreement ? 'none' : '';
+                if (versionLabel) {
+                    versionLabel.textContent = hasAgreement
+                        ? <?php echo json_encode(t('onboarding.location.agreement_version', [], t('onboarding.baa.version_label'))); ?>.replace('{version}', agreement.version)
+                        : '';
+                }
+                updateAcceptButton();
+            }
+
+            countrySelect.addEventListener('change', function () {
+                const code = this.value;
+                const cfg = countryConfig(code);
+                // A configured non-US agreement is server-rendered for one
+                // specific country - reload so the correct document renders.
+                if (cfg.agreement && !cfg.agreement.builtin && code !== CONFIGURED_AGREEMENT_COUNTRY) {
+                    const params = new URLSearchParams(window.location.search);
+                    params.set('country', code);
+                    window.location.search = params.toString();
+                    return;
+                }
+                applyCountry(code, {});
+            });
+
+            localeSelect.addEventListener('change', function () { localeDirty = true; });
+            timezoneSelect.addEventListener('change', function () { timezoneDirty = true; });
+            regionText.addEventListener('input', function () { this.style.borderColor = ''; this.style.boxShadow = ''; });
+
             function updateAcceptButton() {
                 const orgOk = !IS_CREATING_NEW_PRACTICE || (organizationType.value && (organizationType.value !== 'other' || organizationTypeOther.value.trim()));
                 acceptBtn.disabled = !(authorizedCheckbox.checked && orgOk);
@@ -746,8 +1067,16 @@ $baaVersion = 'v1.0-2026-08-07';
             // Enable/disable accept button based on checkboxes and organization type
             authorizedCheckbox.addEventListener('change', updateAcceptButton);
 
+            // Initial render for the resolved preselection (campaign URL
+            // country > load-balancer estimate > stored/US default). The
+            // person still confirms or changes it before submitting.
+            applyCountry(INITIAL_COUNTRY, {
+                region: EXISTING_REGION,
+                timezone: EXISTING_TIMEZONE
+            });
+
             // Clear error highlighting when users interact with fields
-            const fieldIds = ['legalName', 'practiceAddress', 'signerName', 'signerTitle', 'organizationType', 'organizationTypeOther'];
+            const fieldIds = ['legalName', 'practiceAddress', 'signerName', 'signerTitle', 'organizationType', 'organizationTypeOther', 'practiceCountry', 'practiceRegion', 'practiceRegionText', 'practicePostal', 'practiceTimezone', 'practiceLocale'];
             fieldIds.forEach(fieldId => {
                 const field = document.getElementById(fieldId);
                 if (!field) return;
@@ -770,6 +1099,11 @@ $baaVersion = 'v1.0-2026-08-07';
                 const fields = [
                     { id: 'legalName', name: t('onboarding.baa.practice_name_label'), value: document.getElementById('legalName').value.trim() },
                     { id: 'practiceAddress', name: t('onboarding.baa.practice_address_label'), value: document.getElementById('practiceAddress').value.trim() },
+                    { id: 'practiceCountry', name: t('onboarding.location.country_label'), value: countrySelect.value },
+                    { id: (regionSelect.style.display === 'none' ? 'practiceRegionText' : 'practiceRegion'), name: countryConfig(countrySelect.value).regionLabel, value: regionValue() },
+                    { id: 'practicePostal', name: countryConfig(countrySelect.value).postalLabel, value: postalInput.value.trim() },
+                    { id: 'practiceTimezone', name: t('onboarding.location.timezone_label'), value: timezoneSelect.value },
+                    { id: 'practiceLocale', name: t('onboarding.location.locale_label'), value: localeSelect.value },
                     { id: 'signerName', name: t('onboarding.baa.signer_name_label'), value: document.getElementById('signerName').value.trim() },
                     { id: 'signerTitle', name: t('onboarding.baa.signer_title_label'), value: document.getElementById('signerTitle').value.trim() }
                 ];
@@ -804,8 +1138,9 @@ $baaVersion = 'v1.0-2026-08-07';
                     }
                 }
 
-                // Check authorization checkbox
-                if (!authorizedCheckbox.checked) {
+                // Check authorization checkbox (only when an agreement is
+                // being accepted - the early-access panel has none)
+                if (checkboxGroup.style.display !== 'none' && !authorizedCheckbox.checked) {
                     return {
                         title: t('onboarding.baa.authorization_required_title'),
                         message: t('onboarding.baa.authorization_required_message')
@@ -814,6 +1149,94 @@ $baaVersion = 'v1.0-2026-08-07';
 
                 return null;
             }
+
+            function collectLocationData() {
+                const cfg = countryConfig(countrySelect.value);
+                return {
+                    legalName: document.getElementById('legalName').value.trim(),
+                    practiceAddress: document.getElementById('practiceAddress').value.trim(),
+                    signerName: document.getElementById('signerName').value.trim(),
+                    signerTitle: document.getElementById('signerTitle').value.trim(),
+                    countryCode: countrySelect.value,
+                    stateProvince: regionValue(),
+                    postalCode: postalInput.value.trim(),
+                    timezone: timezoneSelect.value,
+                    preferredLocale: localeSelect.value,
+                    agreementId: cfg.agreement ? cfg.agreement.id : null,
+                    agreementVersion: cfg.agreement ? cfg.agreement.version : null
+                };
+            }
+
+            function collectOrgTypeData() {
+                if (!IS_CREATING_NEW_PRACTICE) return {};
+                return {
+                    organizationType: organizationType.value,
+                    organizationTypeOther: organizationType.value === 'other' ? organizationTypeOther.value.trim() : null
+                };
+            }
+
+            // Early-access request / sample-data demo for countries without
+            // a configured agreement. Never creates a practice under the US
+            // BAA - it only records the request and optionally seeds a
+            // clearly-flagged demo practice.
+            async function submitEarlyAccess(wantDemo) {
+                const validationError = validateForm();
+                if (validationError) {
+                    if (typeof Toast !== 'undefined') {
+                        Toast.error(validationError.title, validationError.message);
+                    } else {
+                        errorMessage.textContent = validationError.message;
+                        errorMessage.style.display = 'block';
+                    }
+                    return;
+                }
+                errorMessage.style.display = 'none';
+                loadingOverlay.style.display = 'flex';
+                const data = collectLocationData();
+                Object.assign(data, collectOrgTypeData());
+                data.wantDemo = !!wantDemo;
+                data.new = IS_CREATING_NEW_PRACTICE;
+                try {
+                    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                    const response = await fetch('api/early-access.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                        body: JSON.stringify(data)
+                    });
+                    const result = await response.json();
+                    loadingOverlay.style.display = 'none';
+                    if (result.success && result.demo_created) {
+                        if (typeof Toast !== 'undefined') {
+                            Toast.success(t('onboarding.early_access.demo_ready_title'), t('onboarding.early_access.demo_ready_message'));
+                        }
+                        setTimeout(function () { window.location.href = 'main.php'; }, 1200);
+                    } else if (result.success) {
+                        if (typeof Toast !== 'undefined') {
+                            Toast.success(t('onboarding.early_access.received_title'), t('onboarding.early_access.received_message'));
+                        } else {
+                            successMessage.textContent = t('onboarding.early_access.received_message');
+                            successMessage.style.display = 'block';
+                        }
+                        if (demoBtn) demoBtn.disabled = true;
+                        if (earlyAccessBtn) earlyAccessBtn.disabled = true;
+                    } else {
+                        if (typeof Toast !== 'undefined') {
+                            Toast.error(t('common.error'), result.message || t('common.unknown_error'));
+                        } else {
+                            errorMessage.textContent = result.message || t('common.unknown_error');
+                            errorMessage.style.display = 'block';
+                        }
+                    }
+                } catch (err) {
+                    loadingOverlay.style.display = 'none';
+                    if (typeof Toast !== 'undefined') {
+                        Toast.error(t('common.error'), t('common.unknown_error'));
+                    }
+                }
+            }
+
+            if (demoBtn) demoBtn.addEventListener('click', function () { submitEarlyAccess(true); });
+            if (earlyAccessBtn) earlyAccessBtn.addEventListener('click', function () { submitEarlyAccess(false); });
 
             // Form submission
             form.addEventListener('submit', async function(e) {
@@ -835,14 +1258,9 @@ $baaVersion = 'v1.0-2026-08-07';
                 loadingOverlay.style.display = 'flex';
                 acceptBtn.disabled = true;
 
-                const data = {
-                    legalName: document.getElementById('legalName').value.trim(),
-                    practiceAddress: document.getElementById('practiceAddress').value.trim(),
-                    signerName: document.getElementById('signerName').value.trim(),
-                    signerTitle: document.getElementById('signerTitle').value.trim(),
-                    authorizedToBind: authorizedCheckbox.checked,
-                    new: IS_CREATING_NEW_PRACTICE
-                };
+                const data = collectLocationData();
+                data.authorizedToBind = authorizedCheckbox.checked;
+                data.new = IS_CREATING_NEW_PRACTICE;
 
                 if (IS_CREATING_NEW_PRACTICE) {
                     data.organizationType = organizationType.value;

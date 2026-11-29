@@ -44,6 +44,11 @@ ErrorDocument 404 /404.php
   # Keeps pilot links such as /signup?source=fabg working.
   RewriteRule ^signup$ login.php [L,QSA]
 
+  # Country-campaign landing pages: /ca/ and /mx/ share the same signup
+  # backend; the market parameter selects copy + country preselection.
+  RewriteRule ^ca/?$ market-landing.php?market=ca [L,QSA]
+  RewriteRule ^mx/?$ market-landing.php?market=mx [L,QSA]
+
   # Pass the Authorization header through to PHP for the MCP endpoint.
   SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 

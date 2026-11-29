@@ -404,18 +404,24 @@ foreach ($workflowColumnsArchived as $column) {
 // BAA ACCESS CONTROL GATE
 // Block access to PHI until BAA is accepted
 $baaAccepted = false;
+$practiceIsDemo = false;
 
 try {
     // Check if BAA columns exist and if BAA is accepted
-    $stmt = $pdo->prepare("SELECT baa_accepted FROM practices WHERE id = :id");
+    $stmt = $pdo->prepare("SELECT baa_accepted, is_demo FROM practices WHERE id = :id");
     $stmt->execute(['id' => $currentPracticeId]);
     $practiceData = $stmt->fetch(PDO::FETCH_ASSOC);
-    
+
     if ($practiceData) {
         $baaAccepted = (bool)$practiceData['baa_accepted'];
+        $practiceIsDemo = !empty($practiceData['is_demo']);
     }
-    
-    if (!$baaAccepted) {
+
+    // Demo practices (early-access countries without a configured
+    // agreement) enter without a BAA - they hold sample data only and
+    // case creation is blocked at the API. Real practices still require
+    // the agreement.
+    if (!$baaAccepted && !$practiceIsDemo) {
         // Redirect to BAA acceptance page
         header('Location: baa-acceptance.php');
         exit;
@@ -1217,6 +1223,12 @@ endif;
               </button>
             </div>
           </div>
+
+          <?php if ($practiceIsDemo): ?>
+          <div class="od-patient-banner demo-practice-banner" role="status">
+            <span class="od-patient-banner-text"><?php echo t('demo.banner', [], 'Demo practice - sample data only. Real patient cases cannot be added until the practice agreement for your country is available.'); ?></span>
+          </div>
+          <?php endif; ?>
 
           <div id="odPatientBanner" class="od-patient-banner" hidden>
             <span id="odPatientBannerText" class="od-patient-banner-text"></span>
