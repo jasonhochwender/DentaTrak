@@ -249,7 +249,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
 
         .practice-country {
-            display: inline-flex;
+            display: flex;
             align-items: center;
             gap: 4px;
             color: #6b7280;
@@ -1458,11 +1458,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 const legalNameRaw = practice.legal_name || '';
                 const legalName = legalNameRaw && legalNameRaw !== practiceNameRaw ? escapeHtml(legalNameRaw) : '';
                 const legalNameTitle = legalName ? escapeHtml(legalNameRaw).replace(/"/g, '&quot;') : '';
-                const countryCode = String(practice.country_code || '').toUpperCase();
-                const countryName = countryDisplayName(countryCode);
-                const countryLine = countryName
-                    ? '<small class="practice-country">' + countryFlagSvg(countryCode) + escapeHtml(countryName) + '</small>'
-                    : '';
+                const countryLine = '<small class="practice-country">' + countryChip(practice.country_code) + '</small>';
                 const selectedClass = selectedPracticeId === practice.id ? 'selected' : '';
 
                 const reactivateItem = !isActive
