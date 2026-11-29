@@ -3317,6 +3317,21 @@
             "invited_email": "{email}(으)로 초대되었습니다",
             "accept_invitation": "초대 수락",
             "decline": "거절"
+        },
+        "consent": {
+            "separation_note": "The privacy notices below are separate from, and in addition to, your acceptance of the agreement.",
+            "privacy_ack": "I acknowledge that I have reviewed the privacy notice and I consent to the collection, use, and disclosure of personal information as described in it.",
+            "sensitive_data": "I expressly consent to the processing of sensitive personal data (including health-related information) as described in the privacy notice.",
+            "quebec_language": "The parties confirm that they have requested that this agreement and all related documents be drawn up in the language selected above.",
+            "officer_name_label": "Person responsible for the protection of personal information (name)",
+            "officer_email_label": "Person responsible\\u2019s business email"
+        },
+        "location": {
+            "api": {
+                "privacy_consent_required": "Privacy notice acknowledgment is required.",
+                "sensitive_consent_required": "The sensitive-data declaration is required.",
+                "privacy_officer_required": "The designated privacy officer is required."
+            }
         }
     },
     "practice_selector": {
@@ -3648,7 +3663,10 @@
         "storage_scope_note": "케이스 첨부 파일, 댓글 이미지, 스캐너 수신함 파일, 보관된 스캔 리비전, 치과 로고가 포함됩니다. 보관된 케이스는 파일이 저장되어 있는 동안 계산됩니다. 임시 미연결 업로드는 제외됩니다.",
         "search_placeholder": "치과 검색…",
         "no_recorded_login": "기록된 로그인 없음",
-        "last_login_member_hint": "이 치과의 구성원 중 가장 최근 로그인(계정 수준이며 치과별 접속이 아님)"
+        "last_login_member_hint": "이 치과의 구성원 중 가장 최근 로그인(계정 수준이며 치과별 접속이 아님)",
+        "tabs_agreements": "Agreements",
+        "agreement_doc_title": "Accepted document",
+        "agreements_none": "No agreement acceptances recorded for this practice."
     },
     "case_types": {
         "crown": "크라운",

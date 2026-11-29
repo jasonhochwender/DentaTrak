@@ -1998,6 +1998,21 @@
             "invited_email": "Вас пригласили по адресу {email}",
             "accept_invitation": "Принять приглашение",
             "decline": "Отклонить"
+        },
+        "consent": {
+            "separation_note": "The privacy notices below are separate from, and in addition to, your acceptance of the agreement.",
+            "privacy_ack": "I acknowledge that I have reviewed the privacy notice and I consent to the collection, use, and disclosure of personal information as described in it.",
+            "sensitive_data": "I expressly consent to the processing of sensitive personal data (including health-related information) as described in the privacy notice.",
+            "quebec_language": "The parties confirm that they have requested that this agreement and all related documents be drawn up in the language selected above.",
+            "officer_name_label": "Person responsible for the protection of personal information (name)",
+            "officer_email_label": "Person responsible\\u2019s business email"
+        },
+        "location": {
+            "api": {
+                "privacy_consent_required": "Privacy notice acknowledgment is required.",
+                "sensitive_consent_required": "The sensitive-data declaration is required.",
+                "privacy_officer_required": "The designated privacy officer is required."
+            }
         }
     },
     "email": {
@@ -2531,7 +2546,10 @@
         "storage_scope_note": "Учитываются вложения кейсов, изображения комментариев, файлы из входящих сканера, сохранённые ревизии сканов и логотип клиники. Архивные кейсы учитываются, пока их файлы хранятся. Временные несвязанные загрузки исключены.",
         "search_placeholder": "Поиск клиник…",
         "no_recorded_login": "Нет записанных входов",
-        "last_login_member_hint": "Последний вход среди участников этой практики (на уровне аккаунта, а не доступа к конкретной практике)"
+        "last_login_member_hint": "Последний вход среди участников этой практики (на уровне аккаунта, а не доступа к конкретной практике)",
+        "tabs_agreements": "Agreements",
+        "agreement_doc_title": "Accepted document",
+        "agreements_none": "No agreement acceptances recorded for this practice."
     },
     "settings": {
         "settings": "Настройки",

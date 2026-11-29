@@ -698,6 +698,50 @@ function handleGetRequest($action) {
                 'offset' => $offset
             ]);
             break;
+
+        case 'agreement_acceptances':
+            // Acceptance evidence for a practice's legal documents: one row
+            // per presented document (agreement, DPA, privacy notice,
+            // addenda), with version, language, signer, consent flags and
+            // the rendered-document hash recorded at acceptance time.
+            $practiceId = $_GET['practice_id'] ?? null;
+            if (!$practiceId || !is_numeric($practiceId)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Valid practice ID required']);
+                return;
+            }
+
+            $hasTable = false;
+            try {
+                $t = $pdo->query("SHOW TABLES LIKE 'agreement_acceptances'");
+                $hasTable = $t && $t->fetch();
+            } catch (Exception $e) {
+                $hasTable = false;
+            }
+
+            $acceptances = [];
+            if ($hasTable) {
+                $stmt = $pdo->prepare("
+                    SELECT aa.*, u.email AS user_email, u.full_name AS user_name
+                    FROM agreement_acceptances aa
+                    LEFT JOIN users u ON u.id = aa.user_id
+                    WHERE aa.practice_id = :practice_id
+                    ORDER BY aa.accepted_at DESC, aa.id DESC
+                ");
+                $stmt->execute(['practice_id' => (int)$practiceId]);
+                $acceptances = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($acceptances as &$row) {
+                    $row['document_url'] = 'api/agreement-document.php?acceptance_id=' . (int)$row['id'];
+                }
+                unset($row);
+            }
+
+            echo json_encode([
+                'success' => true,
+                'acceptances' => $acceptances,
+                'evidence_table_present' => $hasTable
+            ]);
+            break;
             
         case 'users':
             // Get users for a practice

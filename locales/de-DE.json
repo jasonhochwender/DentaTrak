@@ -2354,6 +2354,21 @@
             "invited_email": "Sie wurden mit {email} eingeladen",
             "accept_invitation": "Einladung annehmen",
             "decline": "Ablehnen"
+        },
+        "consent": {
+            "separation_note": "The privacy notices below are separate from, and in addition to, your acceptance of the agreement.",
+            "privacy_ack": "I acknowledge that I have reviewed the privacy notice and I consent to the collection, use, and disclosure of personal information as described in it.",
+            "sensitive_data": "I expressly consent to the processing of sensitive personal data (including health-related information) as described in the privacy notice.",
+            "quebec_language": "The parties confirm that they have requested that this agreement and all related documents be drawn up in the language selected above.",
+            "officer_name_label": "Person responsible for the protection of personal information (name)",
+            "officer_email_label": "Person responsible\\u2019s business email"
+        },
+        "location": {
+            "api": {
+                "privacy_consent_required": "Privacy notice acknowledgment is required.",
+                "sensitive_consent_required": "The sensitive-data declaration is required.",
+                "privacy_officer_required": "The designated privacy officer is required."
+            }
         }
     },
     "email": {
@@ -4439,7 +4454,10 @@
         "storage_scope_note": "Enthält Fallanhänge, Kommentarbilder, Scanner-Inbox-Dateien, aufbewahrte Scan-Revisionen und das Praxislogo. Archivierte Fälle werden gezählt, solange ihre Dateien gespeichert bleiben. Temporäre, nicht verknüpfte Uploads sind ausgeschlossen.",
         "search_placeholder": "Praxen suchen…",
         "no_recorded_login": "Keine erfasste Anmeldung",
-        "last_login_member_hint": "Letzte Anmeldung unter den Mitgliedern dieser Praxis (kontobezogen, kein praxisspezifischer Zugriff)"
+        "last_login_member_hint": "Letzte Anmeldung unter den Mitgliedern dieser Praxis (kontobezogen, kein praxisspezifischer Zugriff)",
+        "tabs_agreements": "Agreements",
+        "agreement_doc_title": "Accepted document",
+        "agreements_none": "No agreement acceptances recorded for this practice."
     },
     "marketing": {
         "navigation": {

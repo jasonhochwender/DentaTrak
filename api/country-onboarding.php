@@ -248,16 +248,26 @@ function usBaaAgreement(): array {
  * the caller must then offer the early-access/demo path and MUST NOT
  * enroll the practice under the US BAA.
  */
-function agreementForCountry(?string $country): ?array {
+function agreementForCountry(?string $country, ?string $region = null): ?array {
     if ($country === 'US') {
         return usBaaAgreement();
     }
     if (!$country || strlen($country) !== 2) {
         return null;
     }
-    $id = trim((string)getEnvVar("AGREEMENT_{$country}_ID", ''));
-    $version = trim((string)getEnvVar("AGREEMENT_{$country}_VERSION", ''));
-    $partial = trim((string)getEnvVar("AGREEMENT_{$country}_PARTIAL", ''));
+    // Quebec is gated on its OWN configured agreement package (the French
+    // documents + Quebec addendum, AGREEMENT_CA_QC_*). Until that is
+    // configured, a CA practice selecting Quebec resolves to no agreement -
+    // the early-access path - never the English package, because the
+    // Charter of the French language requires the contract of adhesion to
+    // be remitted in French first.
+    $prefix = "AGREEMENT_{$country}";
+    if ($country === 'CA' && strtoupper((string)$region) === 'QC') {
+        $prefix = 'AGREEMENT_CA_QC';
+    }
+    $id = trim((string)getEnvVar("{$prefix}_ID", ''));
+    $version = trim((string)getEnvVar("{$prefix}_VERSION", ''));
+    $partial = trim((string)getEnvVar("{$prefix}_PARTIAL", ''));
     if ($id === '' || $version === '' || $partial === '') {
         return null;
     }

@@ -1106,6 +1106,19 @@ $userEmail = $_SESSION['user_email'] ?? '';
         </div>
     </div>
     
+    <!-- Accepted Agreement Document Modal -->
+    <div class="modal" id="agreementDocModal">
+        <div class="modal-content" style="max-width: 900px; max-height: 85vh; overflow-y: auto;">
+            <div class="modal-header">
+                <h3><?php echo t('admin_practices.agreement_doc_title', [], 'Accepted document'); ?></h3>
+                <button class="modal-close" onclick="closeModal('agreementDocModal')">&times;</button>
+            </div>
+            <div id="agreementDocBody" style="text-align: left; font-size: 0.9rem; line-height: 1.6;">
+                <div class="loading"><?php echo t('common.loading'); ?></div>
+            </div>
+        </div>
+    </div>
+
     <!-- PHI Access Log Modal -->
     <div class="modal" id="phiLogModal">
         <div class="modal-content" style="max-width: 900px;">
@@ -1568,6 +1581,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     detailTabButton('usage', practiceId) +
                     detailTabButton('compliance', practiceId) +
                     detailTabButton('phi', practiceId) +
+                    detailTabButton('agreements', practiceId) +
                 '</div>' +
                 '<div class="detail-content" id="detailContent">' +
                     '<div class="loading">' + t('common.loading') + '</div>' +
@@ -1583,7 +1597,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
             subscription: 'admin_practices.tabs_subscription',
             usage: 'admin_practices.tabs_usage',
             compliance: 'admin_practices.tabs_compliance',
-            phi: 'admin_practices.tabs_phi_log'
+            phi: 'admin_practices.tabs_phi_log',
+            agreements: 'admin_practices.tabs_agreements'
         };
 
         function detailTabButton(tab, practiceId) {
@@ -1611,7 +1626,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
             loadTabByName(tab, practiceId);
         }
 
-        const DETAIL_TABS = ['settings', 'users', 'subscription', 'usage', 'compliance', 'phi'];
+        const DETAIL_TABS = ['settings', 'users', 'subscription', 'usage', 'compliance', 'phi', 'agreements'];
 
         function loadTabByName(tab, practiceId) {
             document.getElementById('detailContent').innerHTML = '<div class="loading">' + t('common.loading') + '</div>';
@@ -1628,9 +1643,77 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 loadUsersTab(practiceId);
             } else if (tab === 'settings') {
                 loadSettingsTab(practiceId);
+            } else if (tab === 'agreements') {
+                loadAgreementsTab(practiceId);
             }
         }
-        
+
+        function loadAgreementsTab(practiceId) {
+            loadTab('api/admin-practices.php?action=agreement_acceptances&practice_id=' + practiceId,
+                data => renderAgreementsTab(data.acceptances || [], data.evidence_table_present), 'agreements', practiceId);
+        }
+
+        function renderAgreementsTab(acceptances, tablePresent) {
+            if (!tablePresent) {
+                document.getElementById('detailContent').innerHTML =
+                    '<div class="empty-state">Acceptance-evidence table not present in this environment (migration pending).</div>';
+                return;
+            }
+            if (!acceptances.length) {
+                document.getElementById('detailContent').innerHTML =
+                    '<div class="empty-state">' + escapeHtml(t('admin_practices.agreements_none', 'No agreement acceptances recorded for this practice.')) + '</div>';
+                return;
+            }
+            let html = '<table class="data-table" style="width:100%;"><thead><tr>' +
+                '<th>Accepted at (UTC)</th><th>Agreement</th><th>Document</th><th>Version</th>' +
+                '<th>Lang</th><th>Signer</th><th>Accepted by</th><th></th></tr></thead><tbody>';
+            acceptances.forEach(a => {
+                html += '<tr>' +
+                    '<td>' + escapeHtml(a.accepted_at || '') + '</td>' +
+                    '<td>' + escapeHtml(a.agreement_id || '') + '</td>' +
+                    '<td>' + escapeHtml(a.document_id || '') + '</td>' +
+                    '<td>' + escapeHtml(a.document_version || '') + '</td>' +
+                    '<td>' + escapeHtml(a.document_language || '') + '</td>' +
+                    '<td>' + escapeHtml([a.signer_name, a.signer_title].filter(Boolean).join(' — ')) + '</td>' +
+                    '<td>' + escapeHtml(a.user_email || a.user_name || ('user #' + a.user_id)) + '</td>' +
+                    '<td><button type="button" class="action-btn" onclick="viewAcceptanceDocument(' + a.id + ')">View</button></td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table>';
+            html += '<div class="consent-note" style="margin-top:10px;">' +
+                'Snapshot = the rendered document text stored at acceptance time. ' +
+                'IP/user-agent evidence is retained in the table but not shown here.</div>';
+            document.getElementById('detailContent').innerHTML = html;
+        }
+
+        function viewAcceptanceDocument(acceptanceId) {
+            fetch('api/agreement-document.php?acceptance_id=' + acceptanceId, { credentials: 'same-origin' })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.ok || !data.acceptance) {
+                        if (typeof showAdminErrorToast === 'function') {
+                            showAdminErrorToast((data && data.message) || 'Failed to load document');
+                        }
+                        return;
+                    }
+                    const a = data.acceptance;
+                    const flags = a.consent_flags ? JSON.stringify(a.consent_flags) : 'none';
+                    document.getElementById('agreementDocBody').innerHTML =
+                        '<div class="consent-note" style="margin-bottom:12px;">' +
+                        escapeHtml(a.document_id) + ' v' + escapeHtml(a.document_version || '') +
+                        ' · ' + escapeHtml(a.document_language || '') +
+                        ' · accepted ' + escapeHtml(a.accepted_at) + ' UTC · consent flags: ' + escapeHtml(flags) +
+                        '</div>' +
+                        (a.document_snapshot || '<em>No snapshot stored for this acceptance.</em>');
+                    document.getElementById('agreementDocModal').classList.add('active');
+                })
+                .catch(() => {
+                    if (typeof showAdminErrorToast === 'function') {
+                        showAdminErrorToast('Failed to load document');
+                    }
+                });
+        }
+
         function loadComplianceTab(practiceId) {
             loadTab('api/admin-practices.php?action=compliance&practice_id=' + practiceId, data => renderComplianceTab(data.compliance), 'compliance', practiceId);
         }

@@ -23,6 +23,7 @@ require_once __DIR__ . '/welcome-email.php';
 require_once __DIR__ . '/dev-tools-access.php';
 require_once __DIR__ . '/schema-helpers.php';
 require_once __DIR__ . '/practice-creation-policy.php';
+require_once __DIR__ . '/legal-docs.php';
 require_once __DIR__ . '/marketing/PracticeRegistrationSync.php';
 
 // Start session if not already started
@@ -180,7 +181,7 @@ if ($preferredLocale !== '' && !isSupportedLocale($preferredLocale)) {
 // enrolled under the US HIPAA BAA.
 $agreement = null;
 if ($countryCode !== null) {
-    $agreement = agreementForCountry($countryCode);
+    $agreement = agreementForCountry($countryCode, $stateProvince);
     if ($agreement === null) {
         http_response_code(409);
         echo json_encode([
@@ -198,6 +199,40 @@ if ($countryCode !== null) {
         echo json_encode(['success' => false, 'message' => t('onboarding.location.api.agreement_mismatch')]);
         exit;
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* Privacy consent flags (country-aware agreements)                     */
+/*                                                                      */
+/* Consent is kept separate from contract acceptance: a non-US package   */
+/* requires its own privacy acknowledgment checkbox; Mexico additionally */
+/* requires the sensitive-data declaration; Quebec additionally collects */
+/* the practice's designated privacy officer (s.18.3) and records the    */
+/* express language choice. The US path is unchanged - no flags needed.  */
+/* ------------------------------------------------------------------ */
+$consentFlags = is_array($data['consentFlags'] ?? null) ? $data['consentFlags'] : [];
+if ($agreement !== null && empty($agreement['builtin'])) {
+    if (empty($consentFlags['privacy_acknowledged'])) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => t('onboarding.location.api.privacy_consent_required', [], 'Privacy notice acknowledgment is required.')]);
+        exit;
+    }
+    if ($countryCode === 'MX' && empty($consentFlags['sensitive_declared'])) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => t('onboarding.location.api.sensitive_consent_required', [], 'The sensitive-data declaration is required.')]);
+        exit;
+    }
+    if ($countryCode === 'CA' && strtoupper($stateProvince) === 'QC'
+        && empty($consentFlags['privacy_officer_name'])) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => t('onboarding.location.api.privacy_officer_required', [], 'The designated privacy officer is required.')]);
+        exit;
+    }
+    // Only whitelisted keys are persisted as evidence.
+    $consentFlags = array_intersect_key($consentFlags, array_flip([
+        'privacy_acknowledged', 'sensitive_declared', 'language_choice',
+        'privacy_officer_name', 'privacy_officer_title', 'privacy_officer_email',
+    ]));
 }
 $agreementType = $agreement['id'] ?? null;
 
@@ -476,6 +511,15 @@ try {
         unset($_SESSION['signup_source']);
         unset($_SESSION['signup_country']);
 
+        // Per-document acceptance evidence (country-aware package): the
+        // exact documents/version/language presented, signer, consent
+        // flags, and request fingerprint. Guarded - never blocks signup.
+        if ($agreement !== null) {
+            recordAgreementAcceptances($pdo, (int)$practiceId, (int)$userId,
+                $countryCode ?? 'US', $stateProvince, $agreement,
+                $signerName, $signerTitle, $consentFlags, $preferredLocale);
+        }
+
         userLog("Created new practice with BAA acceptance: {$legalName} (ID: {$practiceId})", false);
 
         // Send welcome email only for the very first owned practice
@@ -554,6 +598,13 @@ try {
                         $practiceId,
                     ]);
             } catch (Throwable $e) { /* location columns not present yet */ }
+        }
+
+        // Per-document acceptance evidence for the existing-practice path.
+        if ($agreement !== null) {
+            recordAgreementAcceptances($pdo, (int)$practiceId, (int)$userId,
+                $countryCode ?? 'US', $stateProvince, $agreement,
+                $signerName, $signerTitle, $consentFlags, $preferredLocale);
         }
 
         // Update session

@@ -3317,6 +3317,21 @@
             "invited_email": "Vous avez été invité avec {email}",
             "accept_invitation": "Accepter l'invitation",
             "decline": "Refuser"
+        },
+        "consent": {
+            "separation_note": "Les avis de confidentialité ci-dessous sont distincts de l\\u2019acceptation du contrat et s\\u2019y ajoutent.",
+            "privacy_ack": "Je reconnais avoir pris connaissance de l\\u2019avis de confidentialité et je consens à la collecte, à l\\u2019utilisation et à la communication des renseignements personnels qui y sont décrites.",
+            "sensitive_data": "Je consens expressément au traitement de renseignements personnels sensibles (y compris des renseignements relatifs à la santé) décrit dans l\\u2019avis de confidentialité.",
+            "quebec_language": "Les parties confirment avoir demandé que le présent contrat et tous les documents connexes soient rédigés dans la langue choisie ci-dessus.",
+            "officer_name_label": "Nom du responsable de la protection des renseignements personnels",
+            "officer_email_label": "Courriel d\\u2019affaires du responsable"
+        },
+        "location": {
+            "api": {
+                "privacy_consent_required": "La confirmation de lecture de l\\u2019avis de confidentialité est requise.",
+                "sensitive_consent_required": "La déclaration relative aux renseignements sensibles est requise.",
+                "privacy_officer_required": "La désignation du responsable de la protection des renseignements personnels est requise."
+            }
         }
     },
     "practice_selector": {
@@ -3648,7 +3663,10 @@
         "storage_scope_note": "Comprend les pièces jointes des cas, les images de commentaires, les fichiers de la boîte de réception du scanner, les révisions de numérisation conservées et le logo du cabinet. Les cas archivés sont comptés tant que leurs fichiers restent stockés. Les téléversements temporaires non liés sont exclus.",
         "search_placeholder": "Rechercher des cabinets…",
         "no_recorded_login": "Aucune connexion enregistrée",
-        "last_login_member_hint": "Connexion la plus récente parmi les membres de ce cabinet (au niveau du compte, et non un accès propre au cabinet)"
+        "last_login_member_hint": "Connexion la plus récente parmi les membres de ce cabinet (au niveau du compte, et non un accès propre au cabinet)",
+        "tabs_agreements": "Contrats",
+        "agreement_doc_title": "Document accepté",
+        "agreements_none": "Aucune acceptation de contrat n\\u2019est enregistrée pour ce cabinet."
     },
     "case_types": {
         "crown": "Couronne",

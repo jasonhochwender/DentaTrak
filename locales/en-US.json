@@ -3346,7 +3346,10 @@
                 "invalid_timezone": "Please choose a valid time zone.",
                 "invalid_locale": "Please choose a supported language.",
                 "agreement_mismatch": "The submitted agreement does not match the agreement configured for the selected country.",
-                "invalid_location": "Please check the practice location fields."
+                "invalid_location": "Please check the practice location fields.",
+                "privacy_consent_required": "Privacy notice acknowledgment is required.",
+                "sensitive_consent_required": "The sensitive-data declaration is required.",
+                "privacy_officer_required": "The designated privacy officer is required."
             },
             "agreement_title": "Practice setup",
             "agreement_subtitle": "Practice details and agreement",
@@ -3368,6 +3371,14 @@
                 "agreement_exists": "A governing agreement is already available for this country. Please accept it on the agreement form.",
                 "failed": "We could not record your request. Please try again."
             }
+        },
+        "consent": {
+            "separation_note": "The privacy notices below are separate from, and in addition to, your acceptance of the agreement.",
+            "privacy_ack": "I acknowledge that I have reviewed the privacy notice and I consent to the collection, use, and disclosure of personal information as described in it.",
+            "sensitive_data": "I expressly consent to the processing of sensitive personal data (including health-related information) as described in the privacy notice.",
+            "quebec_language": "The parties confirm that they have requested that this agreement and all related documents be drawn up in the language selected above.",
+            "officer_name_label": "Person responsible for the protection of personal information (name)",
+            "officer_email_label": "Person responsible\\u2019s business email"
         }
     },
     "practice_selector": {
@@ -3705,7 +3716,10 @@
         "storage_unmeasured": "{count} file(s) could not be measured and are excluded from the totals.",
         "storage_last_error": "The last refresh failed; showing the previous successful result.",
         "storage_scope_note": "Includes case attachments, comment images, scanner inbox files, retained scan revisions, and the practice logo. Archived cases are counted while their files remain stored. Temporary unlinked uploads are excluded.",
-        "search_placeholder": "Search practices…"
+        "search_placeholder": "Search practices…",
+        "tabs_agreements": "Agreements",
+        "agreement_doc_title": "Accepted document",
+        "agreements_none": "No agreement acceptances recorded for this practice."
     },
     "case_types": {
         "crown": "Crown",

@@ -3317,6 +3317,21 @@
             "invited_email": "Sei stato invitato con {email}",
             "accept_invitation": "Accetta l'invito",
             "decline": "Rifiuta"
+        },
+        "consent": {
+            "separation_note": "The privacy notices below are separate from, and in addition to, your acceptance of the agreement.",
+            "privacy_ack": "I acknowledge that I have reviewed the privacy notice and I consent to the collection, use, and disclosure of personal information as described in it.",
+            "sensitive_data": "I expressly consent to the processing of sensitive personal data (including health-related information) as described in the privacy notice.",
+            "quebec_language": "The parties confirm that they have requested that this agreement and all related documents be drawn up in the language selected above.",
+            "officer_name_label": "Person responsible for the protection of personal information (name)",
+            "officer_email_label": "Person responsible\\u2019s business email"
+        },
+        "location": {
+            "api": {
+                "privacy_consent_required": "Privacy notice acknowledgment is required.",
+                "sensitive_consent_required": "The sensitive-data declaration is required.",
+                "privacy_officer_required": "The designated privacy officer is required."
+            }
         }
     },
     "practice_selector": {
@@ -3648,7 +3663,10 @@
         "storage_scope_note": "Include allegati dei casi, immagini dei commenti, file della posta in arrivo dello scanner, revisioni di scansione conservate e il logo dello studio. I casi archiviati sono conteggiati finché i loro file restano archiviati. I caricamenti temporanei non collegati sono esclusi.",
         "search_placeholder": "Cerca studi…",
         "no_recorded_login": "Nessun accesso registrato",
-        "last_login_member_hint": "Accesso più recente tra i membri di questo studio (a livello di account, non di accesso specifico allo studio)"
+        "last_login_member_hint": "Accesso più recente tra i membri di questo studio (a livello di account, non di accesso specifico allo studio)",
+        "tabs_agreements": "Agreements",
+        "agreement_doc_title": "Accepted document",
+        "agreements_none": "No agreement acceptances recorded for this practice."
     },
     "case_types": {
         "crown": "Corona",

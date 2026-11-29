@@ -3345,7 +3345,10 @@
                 "invalid_timezone": "Elija una zona horaria válida.",
                 "invalid_locale": "Elija un idioma disponible.",
                 "agreement_mismatch": "El acuerdo enviado no corresponde al acuerdo configurado para el país seleccionado.",
-                "invalid_location": "Revise los datos de ubicación del consultorio."
+                "invalid_location": "Revise los datos de ubicación del consultorio.",
+                "privacy_consent_required": "Se requiere la confirmación de lectura del aviso de privacidad.",
+                "sensitive_consent_required": "Se requiere la declaración sobre datos personales sensibles.",
+                "privacy_officer_required": "Se requiere la persona responsable designada."
             },
             "agreement_title": "Registro del consultorio",
             "agreement_subtitle": "Datos del consultorio y acuerdo",
@@ -3367,6 +3370,14 @@
                 "agreement_exists": "Ya existe un acuerdo para este país. Acéptelo en el formulario de acuerdo.",
                 "failed": "No pudimos registrar su solicitud. Inténtelo de nuevo."
             }
+        },
+        "consent": {
+            "separation_note": "Los avisos de privacidad siguientes son independientes de la aceptación del contrato y adicionales a ella.",
+            "privacy_ack": "He leído el aviso de privacidad y otorgo mi consentimiento para el tratamiento de mis datos personales conforme a este.",
+            "sensitive_data": "Otorgo mi consentimiento expreso para el tratamiento de datos personales sensibles (incluidos datos relativos a la salud) conforme al aviso de privacidad.",
+            "quebec_language": "Las partes confirman que han solicitado que este contrato y todos los documentos relacionados se redacten en el idioma seleccionado.",
+            "officer_name_label": "Nombre de la persona responsable de la protección de datos personales",
+            "officer_email_label": "Correo electrónico laboral de la persona responsable"
         }
     },
     "practice_selector": {
@@ -3698,7 +3709,10 @@
         "storage_scope_note": "Incluye adjuntos de casos, imágenes de comentarios, archivos de la bandeja del escáner, revisiones de escaneo retenidas y el logotipo de la consulta. Los casos archivados se cuentan mientras sus archivos sigan almacenados. Se excluyen las subidas temporales no vinculadas.",
         "search_placeholder": "Buscar clínicas…",
         "no_recorded_login": "Sin inicio de sesión registrado",
-        "last_login_member_hint": "Inicio de sesión más reciente entre los miembros de esta consulta (a nivel de cuenta, no de acceso específico a la consulta)"
+        "last_login_member_hint": "Inicio de sesión más reciente entre los miembros de esta consulta (a nivel de cuenta, no de acceso específico a la consulta)",
+        "tabs_agreements": "Contratos",
+        "agreement_doc_title": "Documento aceptado",
+        "agreements_none": "No hay aceptaciones de contratos registradas para este consultorio."
     },
     "case_types": {
         "crown": "Corona",

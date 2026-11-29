@@ -33,6 +33,12 @@ if ($requestCountry !== null) {
 }
 $signupCountry = $_SESSION['signup_country'] ?? signupCountryEstimate();
 
+// Region preselection for reload-driven country changes: when the person
+// switches to a region whose agreement differs (e.g. CA -> QC needs the
+// French package), the JS reloads with ?region= so the correct document
+// renders server-side.
+$requestRegion = isset($_GET['region']) ? trim((string)$_GET['region']) : '';
+
 // Check if user is logged in
 if (!isset($_SESSION['user']) || !isset($_SESSION['db_user_id'])) {
     header('Location: ' . $loginUrl);
@@ -174,6 +180,9 @@ $baaVersion = usBaaAgreement()['version'];
 // signup campaign parameter, then the load-balancer geo estimate, then the
 // practice's stored country; the person must still confirm it.
 $formCountry = $existingCountry ?? $signupCountry ?? 'US';
+if ($requestRegion !== '') {
+    $existingRegion = $requestRegion;
+}
 
 // Per-country client configuration: region options + labels, postal labels
 // + examples, timezone choices, preferred-locale default, and whether a
@@ -195,7 +204,7 @@ $locationCountryKeys = array_merge(['US', 'CA', 'MX'], array_keys($allCountries)
 $locationCountryKeys = array_values(array_unique($locationCountryKeys));
 foreach ($locationCountryKeys as $cc) {
     $regions = onboardingRegions($cc)['options'];
-    $agreement = agreementForCountry($cc);
+    $agreement = agreementForCountry($cc, $cc === 'CA' ? $existingRegion : null);
     $countryClientConfig['countries'][$cc] = [
         'regions'         => $regions,
         'regionLabel'     => t('onboarding.location.region_' . strtolower($cc), [], t('onboarding.location.region_other')),
@@ -220,7 +229,34 @@ $countryClientConfig['fallback'] = [
 ];
 
 // Server-rendered agreement panel for a configured non-US agreement.
-$nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : null;
+// Region-aware: Quebec resolves a dedicated French package; if it is not
+// configured the person gets the early-access path instead of silently
+// receiving English documents.
+$nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry, $existingRegion) : null;
+
+// Document language for the rendered package: Quebec always uses French;
+// elsewhere the practice's selected preferred locale chooses the package's
+// French variant when the file exists.
+$agreementDocLanguage = 'en';
+if ($formCountry === 'CA' && strtoupper($existingRegion) === 'QC') {
+    $agreementDocLanguage = 'fr';
+} elseif ($formCountry === 'MX') {
+    $agreementDocLanguage = 'es';
+} else {
+    $reqLocale = $_SESSION['signup_locale'] ?? ($existingPracticeLocale ?? '');
+    if (substr((string)$reqLocale, 0, 2) === 'fr') {
+        $agreementDocLanguage = 'fr';
+    }
+}
+if ($nonUsAgreement !== null) {
+    $alternatePartial = $nonUsAgreement['partial_path'];
+    if ($agreementDocLanguage !== 'en' && strpos($alternatePartial, '-fr') === false) {
+        $frPath = preg_replace('/\.php$/', '-fr.php', $alternatePartial);
+        if (is_file(__DIR__ . '/' . $frPath)) {
+            $nonUsAgreement['partial_path'] = $frPath;
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo getHtmlLang(); ?>">
@@ -441,7 +477,23 @@ $nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : 
             cursor: pointer;
             line-height: 1.5;
         }
-        
+
+        .consent-note {
+            font-size: 0.8rem;
+            color: #64748b;
+            margin: -8px 0 12px 32px;
+            line-height: 1.5;
+        }
+
+        #consentSection .checkbox-group {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+
+        #consentSection .checkbox-group label {
+            color: #1e40af;
+        }
+
         .baa-footer {
             padding: 24px 32px;
             background: #f8fafc;
@@ -815,6 +867,34 @@ $nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : 
                     </label>
                 </div>
 
+                <div id="consentSection" style="display: none;">
+                    <div class="consent-note" id="consentSeparationNote"><?php echo t('onboarding.consent.separation_note', [], 'Consent notices below are recorded separately from acceptance of the agreement.'); ?></div>
+
+                    <div class="checkbox-group" id="privacyAckGroup">
+                        <input type="checkbox" id="privacyAck" name="privacyAck">
+                        <label for="privacyAck"><?php echo t('onboarding.consent.privacy_ack', [], 'I acknowledge that I have reviewed the privacy notice.'); ?></label>
+                    </div>
+
+                    <div class="checkbox-group" id="sensitiveConsentGroup" style="display: none;">
+                        <input type="checkbox" id="sensitiveConsent" name="sensitiveConsent">
+                        <label for="sensitiveConsent"><?php echo t('onboarding.consent.sensitive_data', [], 'I expressly consent to the processing of sensitive personal data as described in the privacy notice.'); ?></label>
+                    </div>
+
+                    <div id="quebecFields" style="display: none;">
+                        <div class="consent-note"><?php echo t('onboarding.consent.quebec_language', [], 'You have been offered this agreement in French and English and choose to proceed in the selected language.'); ?></div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="privacyOfficerName" id="privacyOfficerNameLabel"><?php echo t('onboarding.consent.officer_name_label', [], 'Privacy officer name'); ?></label>
+                                <input type="text" id="privacyOfficerName" name="privacyOfficerName" maxlength="200" autocomplete="off">
+                            </div>
+                            <div class="form-group">
+                                <label for="privacyOfficerEmail" id="privacyOfficerEmailLabel"><?php echo t('onboarding.consent.officer_email_label', [], 'Privacy officer email'); ?></label>
+                                <input type="email" id="privacyOfficerEmail" name="privacyOfficerEmail" maxlength="200" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </form>
             <?php endif; ?>
         </div>
@@ -1015,6 +1095,23 @@ $nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : 
                 usAgreementSection.style.display = isUs ? '' : 'none';
                 customAgreementSection.style.display = (!isUs && hasAgreement) ? '' : 'none';
                 earlyAccessSection.style.display = hasAgreement ? 'none' : '';
+
+                // Consent notices: shown for every non-US configured
+                // agreement (consent stays separate from contract
+                // acceptance); Mexico adds the sensitive-data declaration;
+                // Quebec adds the language-choice note + privacy officer.
+                const consentSection = document.getElementById('consentSection');
+                const sensitiveConsentGroup = document.getElementById('sensitiveConsentGroup');
+                const quebecFields = document.getElementById('quebecFields');
+                if (consentSection) {
+                    consentSection.style.display = (!isUs && hasAgreement) ? '' : 'none';
+                }
+                if (sensitiveConsentGroup) {
+                    sensitiveConsentGroup.style.display = (code === 'MX' && hasAgreement) ? '' : 'none';
+                }
+                if (quebecFields) {
+                    quebecFields.style.display = (code === 'CA' && regionValue().toUpperCase() === 'QC' && hasAgreement) ? '' : 'none';
+                }
                 if (checkboxGroup) {
                     checkboxGroup.style.display = hasAgreement ? '' : 'none';
                 }
@@ -1043,13 +1140,44 @@ $nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : 
                 applyCountry(code, {});
             });
 
+            // For Canada the selected region decides which agreement
+            // document is correct (Quebec needs the French package; if the
+            // owner has not configured it the person must see early access,
+            // not the English package). Reload so the server renders the
+            // right panel instead of trusting a client-side swap.
+            regionSelect.addEventListener('change', function () {
+                if (countrySelect.value !== 'CA') {
+                    applyCountry('CA', {});
+                    return;
+                }
+                const params = new URLSearchParams(window.location.search);
+                params.set('country', 'CA');
+                params.set('region', this.value);
+                window.location.search = params.toString();
+            });
+            regionText.addEventListener('change', function () { applyCountry(countrySelect.value, {}); });
+
+            ['privacyAck', 'sensitiveConsent'].forEach(function (id) {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', updateAcceptButton);
+            });
+
             localeSelect.addEventListener('change', function () { localeDirty = true; });
             timezoneSelect.addEventListener('change', function () { timezoneDirty = true; });
             regionText.addEventListener('input', function () { this.style.borderColor = ''; this.style.boxShadow = ''; });
 
             function updateAcceptButton() {
                 const orgOk = !IS_CREATING_NEW_PRACTICE || (organizationType.value && (organizationType.value !== 'other' || organizationTypeOther.value.trim()));
-                acceptBtn.disabled = !(authorizedCheckbox.checked && orgOk);
+                let consentOk = true;
+                const consentSection = document.getElementById('consentSection');
+                if (consentSection && consentSection.style.display !== 'none') {
+                    consentOk = document.getElementById('privacyAck').checked;
+                    const sensitiveGroup = document.getElementById('sensitiveConsentGroup');
+                    if (sensitiveGroup && sensitiveGroup.style.display !== 'none') {
+                        consentOk = consentOk && document.getElementById('sensitiveConsent').checked;
+                    }
+                }
+                acceptBtn.disabled = !(authorizedCheckbox.checked && orgOk && consentOk);
             }
 
             // Show/hide lab notice and other description based on selection
@@ -1150,6 +1278,29 @@ $nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : 
                 return null;
             }
 
+            function isQuebecSelected() {
+                return countrySelect.value === 'CA' && regionValue().toUpperCase() === 'QC';
+            }
+
+            function collectConsentFlags() {
+                const consentSection = document.getElementById('consentSection');
+                if (!consentSection || consentSection.style.display === 'none') return null;
+                const flags = {
+                    privacy_acknowledged: document.getElementById('privacyAck').checked,
+                    language_choice: localeSelect.value
+                };
+                if (document.getElementById('sensitiveConsentGroup').style.display !== 'none') {
+                    flags.sensitive_declared = document.getElementById('sensitiveConsent').checked;
+                }
+                if (isQuebecSelected()) {
+                    const on = document.getElementById('privacyOfficerName').value.trim();
+                    const oe = document.getElementById('privacyOfficerEmail').value.trim();
+                    if (on) flags.privacy_officer_name = on;
+                    if (oe) flags.privacy_officer_email = oe;
+                }
+                return flags;
+            }
+
             function collectLocationData() {
                 const cfg = countryConfig(countrySelect.value);
                 return {
@@ -1163,7 +1314,8 @@ $nonUsAgreement = ($formCountry !== 'US') ? agreementForCountry($formCountry) : 
                     timezone: timezoneSelect.value,
                     preferredLocale: localeSelect.value,
                     agreementId: cfg.agreement ? cfg.agreement.id : null,
-                    agreementVersion: cfg.agreement ? cfg.agreement.version : null
+                    agreementVersion: cfg.agreement ? cfg.agreement.version : null,
+                    consentFlags: collectConsentFlags()
                 };
             }
 
