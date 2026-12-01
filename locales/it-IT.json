@@ -7982,5 +7982,15 @@
         "dash_seg_note": "Inventario totale dell'insieme filtrato di prospect. Le righe tipo di organizzazione, stato e priorità collegano all'elenco filtrato.",
         "dash_all_locations": "Tutte le località",
         "dash_seg_location": "Località (registrata)"
+    },
+    "market_landing": {
+        "shared": {
+            "region_label": "Choose your region",
+            "region_us": "US",
+            "region_ca": "Canada",
+            "region_mx": "México",
+            "ca_note": "90-day free trial — no credit card required. Prices in US dollars (USD). Not yet available to practices located in Quebec.",
+            "mx_note": "90-day free trial — no credit card required. Prices in US dollars (USD)."
+        }
     }
 }

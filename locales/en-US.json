@@ -8163,6 +8163,14 @@
             "feature3_title": "Made for your region",
             "feature3_body": "Mexican state and postal-code formats, a Spanish (Mexico) interface, and your local time zone.",
             "terms_note": "Practices in Mexico can sign up today under the DentaTrak Service Agreement - a 90-day free trial applies, and ongoing pricing is shown in USD."
+        },
+        "shared": {
+            "region_label": "Choose your region",
+            "region_us": "US",
+            "region_ca": "Canada",
+            "region_mx": "México",
+            "ca_note": "90-day free trial — no credit card required. Prices in US dollars (USD). Not yet available to practices located in Quebec.",
+            "mx_note": "90-day free trial — no credit card required. Prices in US dollars (USD)."
         }
     }
 }

@@ -4,6 +4,23 @@ require_once __DIR__ . '/api/brand-assets.php';
 require_once __DIR__ . '/api/feature-flags.php';
 require_once __DIR__ . '/api/security-headers.php';
 setSecurityHeaders();
+
+// Regional market landing pages (/ca/, /mx/ via market-landing.php) set
+// MARKET_LANDING / MARKET_COUNTRY; the root page does geographic routing.
+$marketLanding = defined('MARKET_LANDING') ? MARKET_LANDING : '';
+$marketCountry = defined('MARKET_COUNTRY') ? MARKET_COUNTRY : '';
+$canonicalPath = $marketLanding !== '' ? $marketLanding . '/' : '';
+
+if ($marketLanding === '') {
+    header('Vary: X-Client-Geo-Location, Cookie');
+    require_once __DIR__ . '/api/geo-routing.php';
+    $geoTarget = dtGeoRouteTarget();
+    if ($geoTarget !== null) {
+        header('Location: ' . $geoTarget, true, 302);
+        exit;
+    }
+}
+
 $showLabInsights = isFeatureEnabled('SHOW_LAB_INSIGHTS');
 // Public landing-page section visibility (env-overridable; see feature-flags.php)
 $showLandingWalkthrough = isFeatureEnabled('LANDING_SHOW_WALKTHROUGH');
@@ -14,6 +31,7 @@ $showLandingAsk = isFeatureEnabled('LANDING_SHOW_ASK');
 $showLandingPms = isFeatureEnabled('LANDING_SHOW_PMS');
 $appName = $appConfig['appName'] ?? 'DentaTrak';
 $baseUrl = rtrim($appConfig['baseUrl'], '/') . '/';
+$signupUrl = $baseUrl . 'login.php' . ($marketCountry !== '' ? '?country=' . $marketCountry : '');
 $articleUrls = $appConfig['public_urls'] ?? [];
 require_once __DIR__ . '/api/csrf.php';
 $csrfToken = generateCsrfToken();
@@ -57,7 +75,12 @@ foreach (['operate', 'control', 'scale'] as $plan) {
 
   <meta name="description" content="<?php echo htmlspecialchars(t('marketing.seo.index.description')); ?>">
   <title><?php echo htmlspecialchars(t('marketing.seo.index.title')); ?></title>
-  <link rel="canonical" href="https://dentatrak.com/">
+  <link rel="canonical" href="https://dentatrak.com/<?php echo $canonicalPath; ?>">
+  <link rel="alternate" hreflang="en-US" href="https://dentatrak.com/">
+  <link rel="alternate" hreflang="en-CA" href="https://dentatrak.com/ca/">
+  <link rel="alternate" hreflang="fr-CA" href="https://dentatrak.com/ca/">
+  <link rel="alternate" hreflang="es-MX" href="https://dentatrak.com/mx/">
+  <link rel="alternate" hreflang="x-default" href="https://dentatrak.com/">
 
   <!-- Favicon / App Icons -->
   <?php require __DIR__ . '/partials/brand-icons.php'; ?>
@@ -839,6 +862,12 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     .pricing-transparency strong { display: block; font-size: 1.1rem; color: var(--dt-ink); margin-bottom: 6px; }
 
     .cta-note { font-size: 0.95rem; color: var(--dt-ink-muted); margin-top: 14px; }
+    .market-note { font-size: 0.95rem; color: var(--dt-ink-muted); margin: 14px auto 0; max-width: 640px; }
+    .region-selector { display: inline-flex; gap: 2px; margin-left: 10px; border: 1px solid var(--dt-border); border-radius: 100px; padding: 2px; vertical-align: middle; }
+    .region-selector a { font-size: 0.78rem; font-weight: 600; padding: 4px 9px; border-radius: 100px; color: var(--dt-ink-secondary); text-decoration: none; white-space: nowrap; }
+    .region-selector a:hover { color: var(--dt-blue); }
+    .region-selector a.rs-current { background: var(--dt-blue); color: #fff; }
+    .nav-menu-region { padding: 10px 20px 16px; }
 
     /* Insights section: two-column layout and snapshot */
     .insights-grid { display: grid; grid-template-columns: 0.46fr 0.54fr; gap: 56px; align-items: start; }
@@ -1693,11 +1722,12 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <span class="nav-divider" aria-hidden="true"></span>
         <a href="<?= $baseUrl . ($articleUrls['page_resources'] ?? 'resources') ?>"><?php echo t('marketing.navigation.resources'); ?></a>
         <a href="<?= $baseUrl ?>login.php"><?php echo t('marketing.navigation.sign_in'); ?></a>
-        <a href="<?= $baseUrl ?>login.php" class="nav-cta"><?php echo t('marketing.navigation.start_free'); ?></a>
+        <a href="<?= $signupUrl ?>" class="nav-cta"><?php echo t('marketing.navigation.start_free'); ?></a>
         <?php echo renderLanguageSelector('api/set-session-locale.php', getResolvedLocale(), false); ?>
+        <?php require __DIR__ . '/partials/region-selector.php'; ?>
       </nav>
       <div class="nav-collapsed">
-        <a href="<?= $baseUrl ?>login.php" class="nav-cta"><?php echo t('marketing.navigation.start_free'); ?></a>
+        <a href="<?= $signupUrl ?>" class="nav-cta"><?php echo t('marketing.navigation.start_free'); ?></a>
         <button type="button" class="nav-toggle" id="nav-menu-toggle" aria-expanded="false" aria-controls="nav-menu" aria-label="<?php echo htmlspecialchars(t('marketing.navigation.menu_open')); ?>">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="2.5" y1="5" x2="17.5" y2="5"/><line x1="2.5" y1="10" x2="17.5" y2="10"/><line x1="2.5" y1="15" x2="17.5" y2="15"/></svg>
         </button>
@@ -1711,6 +1741,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <a class="nav-link" href="<?= $baseUrl ?>login.php"><?php echo t('marketing.navigation.sign_in'); ?></a>
       </nav>
       <div class="nav-menu-lang"><?php echo renderLanguageSelector('api/set-session-locale.php?nav=mobile', getResolvedLocale(), false); ?></div>
+      <div class="nav-menu-region"><?php require __DIR__ . '/partials/region-selector.php'; ?></div>
     </div>
   </header>
 
@@ -1719,9 +1750,12 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       <h1><?php echo t('marketing.hero.title'); ?></h1>
       <p class="lead"><?php echo t('marketing.hero.lead'); ?></p>
       <div class="hero-actions">
-        <a href="<?= $baseUrl ?>login.php" class="btn btn-primary"><?php echo t('marketing.hero.start_free'); ?></a>
+        <a href="<?= $signupUrl ?>" class="btn btn-primary"><?php echo t('marketing.hero.start_free'); ?></a>
         <a href="#how-it-works" class="btn btn-secondary"><?php echo t('marketing.hero.see_how'); ?></a>
       </div>
+      <?php if ($marketLanding !== ''): ?>
+      <p class="market-note"><?php echo t('market_landing.shared.' . $marketLanding . '_note'); ?></p>
+      <?php endif; ?>
 
       <div class="product-preview">
         <div class="app-header">
@@ -2329,7 +2363,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
             <button type="button" class="hw-ctl hw-pause" id="hwPause" aria-pressed="false"><?php echo t('marketing.walkthrough.pause'); ?></button>
             <button type="button" class="hw-ctl hw-replay" id="hwReplay" hidden><?php echo t('marketing.walkthrough.replay'); ?></button>
           </div>
-          <a href="<?= $baseUrl ?>login.php" class="btn btn-primary hw-cta"><?php echo t('marketing.pricing.start_free'); ?></a>
+          <a href="<?= $signupUrl ?>" class="btn btn-primary hw-cta"><?php echo t('marketing.pricing.start_free'); ?></a>
         </div>
       </div>
       <?php else: ?>
@@ -2347,7 +2381,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       </div>
 
       <div class="video-cta" data-reveal data-reveal-delay="200">
-        <a href="<?= $baseUrl ?>login.php" class="btn btn-primary"><?php echo t('marketing.video.cta'); ?></a>
+        <a href="<?= $signupUrl ?>" class="btn btn-primary"><?php echo t('marketing.video.cta'); ?></a>
       </div>
       <?php endif; ?>
       <p class="section-body" data-reveal>
@@ -3071,7 +3105,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
           <div class="plan-name"><?php echo t('marketing.pricing.operate'); ?></div>
           <div class="plan-price"><?php echo t('marketing.pricing.operate_price_month'); ?><span><?php echo t('marketing.pricing.per_month'); ?></span></div>
           <div class="plan-annual"><?php echo t('marketing.pricing.operate_annual'); ?></div>
-          <a href="<?= $baseUrl ?>login.php" class="btn btn-primary" style="width:100%;"><?php echo t('marketing.pricing.start_free'); ?></a>
+          <a href="<?= $signupUrl ?>" class="btn btn-primary" style="width:100%;"><?php echo t('marketing.pricing.start_free'); ?></a>
           <p><?php echo t('marketing.pricing.operate_description'); ?></p>
           <ul>
             <li><?php echo t('marketing.pricing.operate_features_1'); ?></li>
@@ -3088,7 +3122,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
           <div class="plan-name"><?php echo t('marketing.pricing.control'); ?></div>
           <div class="plan-price"><?php echo t('marketing.pricing.control_price_month'); ?><span><?php echo t('marketing.pricing.per_month'); ?></span></div>
           <div class="plan-annual"><?php echo t('marketing.pricing.control_annual'); ?></div>
-          <a href="<?= $baseUrl ?>login.php" class="btn btn-primary" style="width:100%;"><?php echo t('marketing.pricing.start_free'); ?></a>
+          <a href="<?= $signupUrl ?>" class="btn btn-primary" style="width:100%;"><?php echo t('marketing.pricing.start_free'); ?></a>
           <p><?php echo t('marketing.pricing.control_description'); ?></p>
           <ul>
             <li><?php echo t('marketing.pricing.control_features_1'); ?></li>
@@ -3103,7 +3137,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
           <div class="plan-name"><?php echo t('marketing.pricing.scale'); ?></div>
           <div class="plan-price"><?php echo t('marketing.pricing.scale_price_month'); ?><span><?php echo t('marketing.pricing.per_month'); ?></span></div>
           <div class="plan-annual"><?php echo t('marketing.pricing.scale_annual'); ?></div>
-          <a href="<?= $baseUrl ?>login.php" class="btn btn-primary" style="width:100%;"><?php echo t('marketing.pricing.start_free'); ?></a>
+          <a href="<?= $signupUrl ?>" class="btn btn-primary" style="width:100%;"><?php echo t('marketing.pricing.start_free'); ?></a>
           <p><?php echo t('marketing.pricing.scale_description'); ?></p>
           <ul>
             <li><?php echo t('marketing.pricing.scale_features_1'); ?></li>
@@ -3152,7 +3186,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       <h2 data-reveal><?php echo t('marketing.cta.final_title'); ?></h2>
       <p class="lead" data-reveal data-reveal-delay="75"><?php echo t('marketing.cta.final_lead'); ?></p>
       <div data-reveal data-reveal-delay="150">
-        <a href="<?= $baseUrl ?>login.php" class="btn btn-primary"><?php echo t('marketing.cta.start_free'); ?></a>
+        <a href="<?= $signupUrl ?>" class="btn btn-primary"><?php echo t('marketing.cta.start_free'); ?></a>
         <a href="<?php echo htmlspecialchars($appConfig['demo_schedule_url'] ?? 'https://calendar.app.google/yAqq1U1VtvcSavqo7'); ?>" class="btn btn-secondary" target="_blank" rel="noopener"><?php echo t('marketing.demo.request_demo'); ?></a>
       </div>
       <p class="cta-note" data-reveal data-reveal-delay="200"><?php echo t('marketing.cta.no_credit_card'); ?></p>
