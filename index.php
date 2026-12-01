@@ -863,11 +863,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
 
     .cta-note { font-size: 0.95rem; color: var(--dt-ink-muted); margin-top: 14px; }
     .market-note { font-size: 0.95rem; color: var(--dt-ink-muted); margin: 14px auto 0; max-width: 640px; }
-    .region-selector { display: inline-flex; gap: 2px; margin-left: 10px; border: 1px solid var(--dt-border); border-radius: 100px; padding: 2px; vertical-align: middle; }
-    .region-selector a { font-size: 0.78rem; font-weight: 600; padding: 4px 9px; border-radius: 100px; color: var(--dt-ink-secondary); text-decoration: none; white-space: nowrap; }
-    .region-selector a:hover { color: var(--dt-blue); }
-    .region-selector a.rs-current { background: var(--dt-blue); color: #fff; }
-    .nav-menu-region { padding: 10px 20px 16px; }
 
     /* Insights section: two-column layout and snapshot */
     .insights-grid { display: grid; grid-template-columns: 0.46fr 0.54fr; gap: 56px; align-items: start; }
@@ -1724,7 +1719,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <a href="<?= $baseUrl ?>login.php"><?php echo t('marketing.navigation.sign_in'); ?></a>
         <a href="<?= $signupUrl ?>" class="nav-cta"><?php echo t('marketing.navigation.start_free'); ?></a>
         <?php echo renderLanguageSelector('api/set-session-locale.php', getResolvedLocale(), false); ?>
-        <?php require __DIR__ . '/partials/region-selector.php'; ?>
       </nav>
       <div class="nav-collapsed">
         <a href="<?= $signupUrl ?>" class="nav-cta"><?php echo t('marketing.navigation.start_free'); ?></a>
@@ -1741,7 +1735,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <a class="nav-link" href="<?= $baseUrl ?>login.php"><?php echo t('marketing.navigation.sign_in'); ?></a>
       </nav>
       <div class="nav-menu-lang"><?php echo renderLanguageSelector('api/set-session-locale.php?nav=mobile', getResolvedLocale(), false); ?></div>
-      <div class="nav-menu-region"><?php require __DIR__ . '/partials/region-selector.php'; ?></div>
     </div>
   </header>
 

@@ -7985,10 +7985,6 @@
     },
     "market_landing": {
         "shared": {
-            "region_label": "Choisissez votre région",
-            "region_us": "É.-U.",
-            "region_ca": "Canada",
-            "region_mx": "Mexique",
             "ca_note": "Essai gratuit de 90 jours — aucune carte de crédit requise. Prix en dollars américains (USD). Non encore offert aux cabinets situés au Québec.",
             "mx_note": "Essai gratuit de 90 jours — aucune carte de crédit requise. Prix en dollars américains (USD)."
         }

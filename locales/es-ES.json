@@ -7985,10 +7985,6 @@
     },
     "market_landing": {
         "shared": {
-            "region_label": "Elige tu región",
-            "region_us": "EE. UU.",
-            "region_ca": "Canadá",
-            "region_mx": "México",
             "ca_note": "Prueba gratis de 90 días — sin tarjeta de crédito. Precios en dólares estadounidenses (USD). Aún no disponible para consultorios ubicados en Quebec.",
             "mx_note": "Prueba gratis de 90 días — sin tarjeta de crédito. Precios en dólares estadounidenses (USD)."
         }
