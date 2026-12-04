@@ -4,7 +4,7 @@ import { loginAsOwner, loginAndGoTo, getUrl, BASE_URL } from '../helpers/login';
 /**
  * Scale Plan - Stripe Configuration, Checkout, Billing UI, and Entitlement
  *
- * Scale is $999/month or $9,990/year and includes 5 practices.
+ * Scale is $499/month or $4,990/year and includes 5 practices.
  * Additional practices are $99/month or $990/year each.
  *
  * Plan identification is always derived from the configured Stripe Price ID
@@ -17,8 +17,8 @@ import { loginAsOwner, loginAndGoTo, getUrl, BASE_URL } from '../helpers/login';
 // The TEST-mode Scale Price IDs. Production Scale prices do not exist yet;
 // they are supplied per-environment via STRIPE_SCALE_MONTHLY_PRICE_ID /
 // STRIPE_SCALE_ANNUAL_PRICE_ID, so this test only asserts test-mode wiring.
-const SCALE_MONTHLY_PRICE_ID            = 'price_1U47zpQk34photKQl1fgTslf';
-const SCALE_ANNUAL_PRICE_ID             = 'price_1U480VQk34photKQpIpT1Kwy';
+const SCALE_MONTHLY_PRICE_ID            = 'price_1Uj2P7Qk34photKQBfhNXpC3';
+const SCALE_ANNUAL_PRICE_ID             = 'price_1Uj2P1Qk34photKQYe1GtKW5';
 const SCALE_ADDITIONAL_MONTHLY_PRICE_ID = 'price_1U5WTLQk34photKQqjjQ9QbE';
 const SCALE_ADDITIONAL_ANNUAL_PRICE_ID  = 'price_1U5WVWQk34photKQOIOIKUYW';
 
@@ -83,7 +83,7 @@ test.describe('Scale - Stripe price configuration', () => {
     await ctx.dispose();
   });
 
-  test('Scale is configured for purchase alongside Operate and Control, with $999 / $9,990 display pricing', async () => {
+  test('Scale is configured for purchase alongside Operate and Control, with $499 / $4,990 display pricing', async () => {
     const ctx = await playwrightRequest.newContext();
     const config = await describePlanConfig(ctx);
 
@@ -93,12 +93,12 @@ test.describe('Scale - Stripe price configuration', () => {
     expect(config.plans.scale.price_ids.month).toBe(SCALE_MONTHLY_PRICE_ID);
     expect(config.plans.scale.price_ids.year).toBe(SCALE_ANNUAL_PRICE_ID);
 
-    // Display pricing in cents: $999/mo, $9,990/yr (2 months free).
-    expect(config.plans.scale.display_prices).toEqual({ month: 99900, year: 999000 });
+    // Display pricing in cents: $499/mo, $4,990/yr (2 months free).
+    expect(config.plans.scale.display_prices).toEqual({ month: 19900, year: 199000 });
 
     // Existing plans are untouched.
-    expect(config.plans.operate.display_prices).toEqual({ month: 24900, year: 249000 });
-    expect(config.plans.control.display_prices).toEqual({ month: 49900, year: 499000 });
+    expect(config.plans.operate.display_prices).toEqual({ month: 7900, year: 79000 });
+    expect(config.plans.control.display_prices).toEqual({ month: 19900, year: 199000 });
 
     await ctx.dispose();
   });

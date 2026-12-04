@@ -316,17 +316,24 @@ function hasPlanTierAccess(PDO $pdo, int $practiceId, string $userEmail, string 
 }
 
 /**
- * PMS integration access gate (general availability): every practice with a
- * working subscription may connect and manage an integration - Operate,
- * Control, and Scale all qualify. Unlike hasControlAccess() this does NOT
- * require the Control tier; it only requires the subscription to grant
- * full app access (active, trialing, or billing-bypassed owner). The same
- * master switches apply: billing disabled means everyone passes, and a
- * billing-bypassed owner passes for the whole practice.
+ * Integration access gate (2027 plan structure): scanner and PMS
+ * integrations are exclusive to the Control and Scale tiers, except during
+ * eligible trials (trialing grants the tier gate - same convention as every
+ * other capability check). hasPlanTierAccess() encodes all of the shared
+ * semantics: billing disabled means everyone passes, super users and
+ * billing-bypassed owners pass, and an active trial passes; an Operate
+ * subscription with full app access fails the Control-tier check.
+ *
+ * This single gate is enforced server-side on every integration surface:
+ * the management API (api/integrations.php), the queued sync workers
+ * (IntegrationEvents), outbound delivery (IntegrationOutbound), and the
+ * settings UI lock state (main.php). A practice that downgrades to Operate
+ * keeps its stored connections and credentials untouched - this gate only
+ * stops ongoing integration activity, it never deletes configuration.
  *
  * Write-back still requires an authorized admin's explicit per-connection
  * opt-in inside Settings > Integrations - this helper only answers "may
- * this practice use the integration at all".
+ * this practice use integrations at all".
  *
  * @param PDO $pdo
  * @param int $practiceId
@@ -335,28 +342,7 @@ function hasPlanTierAccess(PDO $pdo, int $practiceId, string $userEmail, string 
  *                           bypass is still honored via the access row.
  */
 function hasIntegrationAccess(PDO $pdo, int $practiceId, string $userEmail = ''): bool {
-    $billingEnabledRaw = getenv('BILLING_ENABLED');
-    if ($billingEnabledRaw === false) {
-        $billingEnabledRaw = $_ENV['BILLING_ENABLED'] ?? '';
-    }
-    if (!filter_var($billingEnabledRaw, FILTER_VALIDATE_BOOLEAN)) {
-        return true;
-    }
-
-    // Platform administrators pass every integration entitlement; the
-    // integration's own development/availability controls still apply.
-    global $appConfig;
-    require_once __DIR__ . '/dev-tools-access.php';
-    if ($userEmail !== '' && function_exists('isSuperUser') && isSuperUser($appConfig ?? [], $userEmail)) {
-        return true;
-    }
-
-    if ($userEmail !== '' && function_exists('isBillingBypassEmail') && isBillingBypassEmail($userEmail)) {
-        return true;
-    }
-
-    $access = getPracticeSubscriptionAccess($pdo, $practiceId);
-    return $access !== null && !empty($access['full_access']);
+    return hasPlanTierAccess($pdo, $practiceId, $userEmail, 'control');
 }
 
 /**

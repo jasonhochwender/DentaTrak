@@ -73,6 +73,24 @@ function resolvePlanFromPriceId(?string $priceId, array $appConfig): array {
         }
     }
 
+    // Legacy base Prices from earlier pricing generations (2026 -> 2027
+    // pricing change): existing subscriptions stay billed on them until
+    // migrated or canceled, so their IDs must still resolve to the correct
+    // plan for webhook-driven subscription updates. They are never offered
+    // for new purchases (getStripePriceId only reads 'prices').
+    foreach (($appConfig['stripe']['legacy_prices'] ?? []) as $plan => $intervals) {
+        foreach ($intervals as $interval => $configuredId) {
+            if (!empty($configuredId) && $configuredId === $priceId) {
+                return [$plan, $interval];
+            }
+        }
+    }
+    foreach (($appConfig['stripe']['fabg']['legacy_annual_prices'] ?? []) as $plan => $configuredId) {
+        if (!empty($configuredId) && $configuredId === $priceId) {
+            return [$plan, 'year'];
+        }
+    }
+
     // If the Price ID is a known Scale add-on (standard or FABG), treat it
     // as explicitly unrecognized (an add-on is not a plan) and do not log.
     if ($priceId === getScaleAdditionalPriceId('month', $appConfig) ||

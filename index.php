@@ -3009,10 +3009,9 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       //   practices/users PLAN_INCLUDED_PRACTICES + tier max_users
       //   Control+        hasControlAccess() (Insights, Recommendations)
       //   Scale           hasScaleAccess() (consolidated view, org Insights)
-      //   Control+        Open Dental (per pricing cards and in-app
-      //                   locked_note; NOTE: hasIntegrationAccess() currently
-      //                   also permits Operate at runtime - marketing shows
-      //                   the intended placement)
+      //   Control+        Open Dental + scanners (hasIntegrationAccess() ->
+      //                   Control-tier gate, matching the in-app
+      //                   locked_note and the pricing cards)
       //   Control+        Primescan / DS Core (hasControlAccess() via the
       //                   Incoming Scans permission); other scanner vendors
       //                   remain coming soon.
