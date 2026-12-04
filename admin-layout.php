@@ -26,6 +26,7 @@ if (!function_exists('paAdminSections')) {
             'usage' => ['practice-usage-report.php', 'admin_nav.usage'],
             'ai' => ['dev-ask-usage.php', 'admin_nav.ai_analytics'],
             'announcements' => ['admin-announcements.php', 'admin_nav.announcements'],
+            'feedback' => ['admin-feedback.php', 'admin_nav.feedback'],
             'test' => ['test-diagnostics.php', 'admin_nav.test_diag'],
             'themes' => ['admin-themes.php', 'admin_nav.themes'],
         ];
