@@ -36,7 +36,7 @@ if (!dtSurveySchemaReady($pdo)) {
 $csrfToken = generateCsrfToken();
 $tab = $_GET['tab'] ?? 'overview';
 $tabs = ['overview' => 'Overview', 'surveys' => 'Surveys', 'campaigns' => 'Campaigns',
-         'responses' => 'Responses', 'testimonials' => 'Testimonials', 'settings' => 'Settings'];
+         'responses' => 'Responses', 'testimonials' => 'Testimonials', 'marketing' => 'Marketing', 'settings' => 'Settings'];
 if (!isset($tabs[$tab])) $tab = 'overview';
 
 function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
@@ -131,6 +131,69 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <?php endforeach; ?>
     </table>
     <?php endif; ?></div>
+    <?php
+    $tr = dtSurveyTrends($pdo);
+    $maxN = 1;
+    foreach ($tr['satisfaction_series'] as $row) $maxN = max($maxN, (int)$row['responses']);
+    ?>
+    <div class="fb-card"><h3 style="margin-top:0">Satisfaction trend</h3>
+    <?php if (!$tr['satisfaction_series']): ?><p>No responses yet.</p><?php else: ?>
+    <div style="display:flex;align-items:flex-end;gap:8px;min-height:90px;padding-top:8px">
+    <?php foreach ($tr['satisfaction_series'] as $row): $hpx = 20 + (int)round(60 * $row['responses'] / $maxN); ?>
+        <div style="text-align:center;flex:0 0 70px" title="<?= h($row['m']) ?>: avg <?= h($row['avg_rating']) ?> (n=<?= (int)$row['rated'] ?>)">
+            <div style="font-size:11px;color:#0d7a8c;font-weight:600"><?= $row['avg_rating'] !== null ? h($row['avg_rating']) : '—' ?></div>
+            <div style="background:#0d7a8c;border-radius:4px 4px 0 0;height:<?= $hpx ?>px"></div>
+            <div style="font-size:10px;color:#6b7280"><?= h($row['m']) ?><br>n=<?= (int)$row['responses'] ?></div>
+        </div>
+    <?php endforeach; ?>
+    </div>
+    <p style="font-size:12px;color:#6b7280">Monthly average rating with response counts (n). Averages exclude N/A answers.</p>
+    <?php endif; ?></div>
+
+    <div class="fb-card"><h3 style="margin-top:0">Campaign performance</h3>
+    <table class="fb"><tr><th>Campaign</th><th>Status</th><th>Sent</th><th>Completed</th><th>Response rate</th><th>Practices</th></tr>
+    <?php foreach ($tr['per_campaign'] as $c): $rate = (int)$c['sent'] ? round(100 * $c['completed'] / $c['sent']) : 0; ?>
+        <tr><td><?= h($c['name']) ?></td><td><span class="badge <?= h($c['status']) ?>"><?= h($c['status']) ?></span></td>
+        <td><?= (int)$c['sent'] ?></td><td><?= (int)$c['completed'] ?></td>
+        <td><?= $c['sent'] ? $rate . '% (' . (int)$c['completed'] . '/' . (int)$c['sent'] . ')' : '—' ?></td>
+        <td><?= (int)$c['practices'] ?></td></tr>
+    <?php endforeach; ?>
+    </table></div>
+
+    <div class="fb-card"><h3 style="margin-top:0">Response segments</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div><h4 style="margin:0 0 6px">Owner vs staff</h4>
+        <table class="fb"><tr><th>Segment</th><th>Responses</th></tr>
+        <?php foreach ($tr['by_role'] as $r): ?><tr><td><?= h($r['seg']) ?></td><td><?= (int)$r['n'] ?></td></tr><?php endforeach; ?>
+        </table></div>
+    <div><h4 style="margin:0 0 6px">Trial vs paid (at submission)</h4>
+        <table class="fb"><tr><th>Segment</th><th>Responses</th></tr>
+        <?php foreach ($tr['by_subscription'] as $r): ?><tr><td><?= h($r['seg']) ?></td><td><?= (int)$r['n'] ?></td></tr><?php endforeach; ?>
+        </table></div>
+    </div>
+    <p style="font-size:12px;color:#6b7280">Unique participating practices: <strong><?= (int)$tr['practice_participation'] ?></strong>. Segments reflect the adoption snapshot captured at submission time, not current subscription state.</p>
+    </div>
+
+    <?php
+    $qd = [];
+    foreach ($tr['question_dist'] as $row) $qd[$row['question_key']][] = $row;
+    if ($qd): ?>
+    <div class="fb-card"><h3 style="margin-top:0">Structured answer distribution</h3>
+    <p style="font-size:12px;color:#6b7280">Frequency of fixed-option answers (e.g. reported concerns). Free-text answers are never interpreted here.</p>
+    <?php foreach ($qd as $qk => $rows): ?>
+        <h4 style="margin:12px 0 4px"><?= h($qk) ?></h4>
+        <table class="fb"><tr><th>Answer</th><th>Responses</th></tr>
+        <?php foreach ($rows as $r): ?><tr><td><?= h($r['val']) ?></td><td><?= (int)$r['n'] ?></td></tr><?php endforeach; ?>
+        </table>
+    <?php endforeach; ?></div>
+    <?php endif; ?>
+
+    <div class="fb-card"><h3 style="margin-top:0">Follow-up status</h3>
+    <table class="fb"><tr><th>Status</th><th>Responses</th><th>Overdue</th></tr>
+    <?php foreach ($tr['followups'] as $r): ?>
+        <tr><td><?= h($r['st']) ?></td><td><?= (int)$r['n'] ?></td><td><?= (int)$r['overdue'] ?: '—' ?></td></tr>
+    <?php endforeach; ?>
+    </table></div>
 <?php endif; ?>
 
 <?php if ($tab === 'surveys'): ?>
@@ -285,31 +348,91 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         WHERE con.choice != 'private' AND con.status = 'active' AND r.has_flagged_content = 0
           AND NOT EXISTS (SELECT 1 FROM survey_testimonials t WHERE t.response_id = r.id)
         ORDER BY r.submitted_at DESC LIMIT 50")->fetchAll(PDO::FETCH_ASSOC);
+    $statusFlow = ['candidate','draft','pending_approval','approved','published','rejected','withdrawn'];
     ?>
     <div class="fb-card"><h3 style="margin-top:0">Testimonial candidates</h3>
-    <?php if (!$cands): ?><p>No eligible responses — candidates require active non-private marketing consent and no flagged content.</p><?php endif; ?>
+    <p style="font-size:12px;color:#6b7280;margin-top:0">Responses with active non-private marketing consent and no flagged content.</p>
+    <?php if (!$cands): ?><p>No eligible responses.</p><?php endif; ?>
     <table class="fb"><?php foreach ($cands as $c): ?>
     <tr><td><?= h($c['practice_name']) ?></td><td><?= h($c['email']) ?></td><td><?= h($c['choice']) ?></td>
         <td><button class="small" onclick="mkTestimonial(<?= (int)$c['id'] ?>)">Create testimonial</button></td></tr>
     <?php endforeach; ?></table></div>
     <div class="fb-card"><h3 style="margin-top:0">Testimonials</h3>
-    <table class="fb"><tr><th>Practice</th><th>Status</th><th>Attribution</th><th>Proposed text</th><th>Actions</th></tr>
-    <?php foreach ($ts as $t): ?>
-    <tr><td><?= h($t['practice_name']) ?></td>
-        <td><span class="badge <?= h($t['status']) ?>"><?= h($t['status']) ?></span><?= $t['consent_status'] === 'withdrawn' ? ' <span class="badge withdrawn">consent withdrawn</span>' : '' ?></td>
-        <td><?= h($t['attribution_pref']) ?></td>
-        <td style="max-width:340px"><details><summary>Edit wording</summary>
+    <p style="font-size:12px;color:#6b7280;margin-top:0">Editing wording or attribution after customer approval revokes the approval and returns the testimonial to draft. Publishing requires the exact customer-approved wording and active consent.</p>
+    <table class="fb"><tr><th>Practice</th><th>Status</th><th>Wording (original → proposed → approved)</th><th>Actions</th></tr>
+    <?php foreach ($ts as $t): $allowed = dtSurveyAttributionAllowed((string)$t['consent_choice']); ?>
+    <tr><td><?= h($t['practice_name']) ?><br><span style="font-size:11px;color:#6b7280"><?= h($t['email']) ?> · <?= h($t['language'] ?: '—') ?>/<?= h($t['country_code'] ?: '—') ?></span></td>
+        <td><span class="badge <?= h($t['status']) ?>"><?= h($t['status']) ?></span>
+            <?= $t['consent_status'] === 'withdrawn' ? ' <span class="badge withdrawn">consent withdrawn</span>' : '' ?>
+            <?= $t['unpublished_at'] ? '<br><span style="font-size:10px;color:#6b7280">unpublished ' . h(substr((string)$t['unpublished_at'], 0, 10)) . '</span>' : '' ?>
+            <?= $t['published_at'] && $t['status'] === 'published' ? '<br><span style="font-size:10px;color:#065f46">live since ' . h(substr((string)$t['published_at'], 0, 10)) . '</span>' : '' ?></td>
+        <td style="max-width:400px">
+            <details><summary>Original response</summary><div style="font-size:12px;background:#f8fafc;padding:8px;border-radius:6px;white-space:pre-wrap"><?= h($t['original_text']) ?></div></details>
+            <details><summary>Proposed wording (attribution: <?= h($t['attribution_pref']) ?>)</summary>
             <textarea id="tt_<?= (int)$t['id'] ?>" style="width:100%" rows="4"><?= h($t['proposed_text']) ?></textarea>
             <select id="attr_<?= (int)$t['id'] ?>">
-                <?php foreach (['name_practice','practice_only','anonymous'] as $a): ?><option value="<?= $a ?>" <?= $t['attribution_pref'] === $a ? 'selected' : '' ?>><?= $a ?></option><?php endforeach; ?>
+                <?php foreach ($allowed as $a): ?><option value="<?= $a ?>" <?= $t['attribution_pref'] === $a ? 'selected' : '' ?>><?= $a ?></option><?php endforeach; ?>
             </select>
             <button class="small" onclick="updTestimonial(<?= (int)$t['id'] ?>)">Save</button>
-        </details>
-        <div style="font-size:12px;color:#4b5563;margin-top:4px"><?= h(mb_substr((string)$t['proposed_text'], 0, 120)) ?>…</div></td>
+            </details>
+            <?php if ($t['approved_text']): ?><details><summary style="color:#065f46">Customer-approved wording</summary><div style="font-size:12px;background:#e8f7ee;padding:8px;border-radius:6px;white-space:pre-wrap"><?= h($t['approved_text']) ?><br><em>attribution: <?= h($t['approved_attribution']) ?> (customer chose: <?= h($t['customer_attribution'] ?: '—') ?>)</em></div></details><?php endif; ?>
+        </td>
         <td>
+            <?php if (in_array($t['status'], ['candidate','draft','rejected'], true)): ?>
             <button class="small" onclick="sendApproval(<?= (int)$t['id'] ?>)">Send for customer approval</button>
-            <?php if ($t['status'] === 'approved'): ?><button class="small gray" onclick="tStatus(<?= (int)$t['id'] ?>,'published')">Mark published</button><?php endif; ?>
+            <?php endif; ?>
+            <?php if ($t['status'] === 'pending_approval'): ?><span style="font-size:11px;color:#92400e">awaiting customer</span><?php endif; ?>
+            <?php if ($t['status'] === 'approved' && $t['consent_status'] === 'active'): ?>
+            <button class="small" onclick="tStatus(<?= (int)$t['id'] ?>,'published')">Publish</button>
+            <?php endif; ?>
+            <?php if ($t['status'] === 'published'): ?>
+            <button class="small gray" onclick="unpublishT(<?= (int)$t['id'] ?>)">Unpublish</button>
+            <?php endif; ?>
+            <?php if (!in_array($t['status'], ['rejected','withdrawn'], true)): ?>
             <button class="small red" onclick="tStatus(<?= (int)$t['id'] ?>,'rejected')">Reject</button>
+            <?php endif; ?>
+        </td></tr>
+    <?php endforeach; ?></table></div>
+<?php endif; ?>
+
+<?php if ($tab === 'marketing'):
+    $mstats = $pdo->query("SELECT s.*, c.name AS campaign_name, sv.title AS survey_title, v.version_no
+        FROM survey_marketing_stats s
+        LEFT JOIN survey_campaigns c ON c.id = s.campaign_id
+        LEFT JOIN survey_versions v ON v.id = s.survey_version_id
+        LEFT JOIN surveys sv ON sv.id = s.survey_id
+        ORDER BY s.computed_at DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+    ?>
+    <div class="fb-card"><h3 style="margin-top:0">Record a marketing statistic</h3>
+    <p style="font-size:12px;color:#6b7280;margin-top:0">Computed statistics preserve full provenance and require explicit approval before any marketing use. Test responses and flagged content are excluded. Nothing is published automatically.</p>
+    <div class="fb-form" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+        <span><label>Campaign</label><select id="ms_campaign"><?php foreach ($campaigns as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select></span>
+        <span><label>Metric key (question key)</label><input type="text" id="ms_key" placeholder="overall_satisfaction"></span>
+        <span><label>Proposed claim</label><input type="text" id="ms_claim" style="width:300px" placeholder="e.g. Practices rate DentaTrak 4.6/5 on average"></span>
+        <button class="small" onclick="recordStat()">Compute & record</button>
+    </div></div>
+    <div class="fb-card"><h3 style="margin-top:0">Recorded statistics</h3>
+    <?php if (!$mstats): ?><p>No statistics recorded yet.</p><?php endif; ?>
+    <table class="fb"><tr><th>Claim / metric</th><th>Provenance</th><th>Sample</th><th>Value</th><th>Status</th><th>Actions</th></tr>
+    <?php foreach ($mstats as $s): $small = (int)$s['eligible_count'] < 30; ?>
+    <tr><td><strong><?= h($s['claim_text'] ?: $s['metric_key']) ?></strong><br>
+            <span style="font-size:11px;color:#6b7280"><?= h($s['methodology']) ?><?= $s['population_notes'] ? '<br>' . h($s['population_notes']) : '' ?></span></td>
+        <td style="font-size:12px"><?= h($s['survey_title']) ?> v<?= (int)$s['version_no'] ?><br><?= h($s['campaign_name']) ?><br>
+            period: <?= h($s['period_start'] ?: '—') ?> → <?= h($s['period_end'] ?: '—') ?><br>
+            computed <?= h(substr((string)$s['computed_at'], 0, 10)) ?></td>
+        <td style="font-size:12px"><?= (int)$s['respondent_count'] ?> respondents<br><?= (int)$s['practice_count'] ?> practices<br>
+            <?= (int)$s['eligible_count'] ?> eligible answers
+            <?= $small ? '<br><span class="badge flagged">small sample</span>' : '' ?></td>
+        <td><strong><?= h($s['metric_value'] ?? '—') ?></strong></td>
+        <td><span class="badge <?= h($s['status']) ?>"><?= h($s['status']) ?></span>
+            <?= $s['reviewed_at'] ? '<br><span style="font-size:10px;color:#6b7280">reviewed ' . h(substr((string)$s['reviewed_at'], 0, 10)) . '</span>' : '' ?></td>
+        <td>
+            <?php if ($s['status'] === 'recorded'): ?>
+            <button class="small" onclick="statStatus(<?= (int)$s['id'] ?>,'approved')">Approve</button>
+            <?php endif; ?>
+            <?php if (in_array($s['status'], ['recorded','approved'], true)): ?>
+            <button class="small red" onclick="statStatus(<?= (int)$s['id'] ?>,'retracted')">Retract</button>
+            <?php endif; ?>
         </td></tr>
     <?php endforeach; ?></table></div>
 <?php endif; ?>
@@ -328,6 +451,18 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <tr><td><?= h($o['email'] ?? $o['user_email'] ?? ('user #' . $o['user_id'])) ?></td><td><?= h($o['scope']) ?></td><td><?= h($o['created_at']) ?></td>
         <td><button class="small red" onclick="delOptout(<?= (int)$o['id'] ?>)">Remove</button></td></tr>
     <?php endforeach; ?></table></div>
+    <div class="fb-card"><h3 style="margin-top:0">Communication previews</h3>
+    <p style="font-size:12px;color:#6b7280;margin-top:0">Rendered templates with sample personalization. Previews never send email or create invitations.</p>
+    <div class="fb-form" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+        <span><label>Type</label><select id="ep_type"><option value="invite">Invitation</option><option value="reminder">Reminder</option><option value="testimonial">Testimonial approval</option></select></span>
+        <span><label>Language</label><select id="ep_lang"><?php foreach (['en-US','en-CA','es-ES','es-MX','fr-FR','fr-CA','de-DE','it-IT','pt-BR','ko-KR','ru-RU'] as $L): ?><option><?= $L ?></option><?php endforeach; ?></select></span>
+        <span><label>First name</label><input type="text" id="ep_name" value="Jordan"></span>
+        <button class="small" onclick="previewEmail()">Preview</button>
+    </div>
+    <div id="ep_out" style="display:none;margin-top:14px">
+        <p style="margin:0 0 8px"><strong id="ep_subject"></strong></p>
+        <iframe id="ep_frame" style="width:100%;height:380px;border:1px solid #e5e7eb;border-radius:8px;background:#fff"></iframe>
+    </div></div>
     <div class="fb-card"><h3 style="margin-top:0">Environment</h3>
     <p>Email capture (local): <strong><?= !empty($appConfig['test_record_emails']) ? 'ON — emails recorded to testResults/last-email.json, nothing sent' : 'off' ?></strong></p>
     <p>Outbound email disabled: <strong><?= !empty($appConfig['email_outbound_disabled']) ? 'yes' : 'no' ?></strong></p>
@@ -565,6 +700,21 @@ async function sendApproval(id) {
     if (j.ok) { flash('ok', 'Approval request ' + (j.email_result && j.email_result.provider === 'test_record' ? 'recorded locally' : 'sent')); }
 }
 async function tStatus(id, status) { const j = await api('set_testimonial_status', {id, status}); if (j.ok) reload('Updated'); }
+async function unpublishT(id) { const j = await api('unpublish_testimonial', {id}); if (j.ok) reload('Unpublished — approval and history retained'); }
+async function recordStat() {
+    const j = await api('record_marketing_stat', {campaign_id: +document.getElementById('ms_campaign').value,
+        metric_key: document.getElementById('ms_key').value, claim_text: document.getElementById('ms_claim').value});
+    if (j.ok) reload('Statistic recorded (status: recorded — requires approval)');
+}
+async function statStatus(id, status) { const j = await api('set_stat_status', {id, status}); if (j.ok) reload('Updated'); }
+async function previewEmail() {
+    const j = await api('preview_email', {type: document.getElementById('ep_type').value,
+        lang: document.getElementById('ep_lang').value, first_name: document.getElementById('ep_name').value});
+    if (!j.ok) return;
+    document.getElementById('ep_out').style.display = 'block';
+    document.getElementById('ep_subject').textContent = j.subject;
+    document.getElementById('ep_frame').srcdoc = j.html;
+}
 
 // ---------- Settings ----------
 async function addOptout() { const j = await api('add_optout', {email: oo_email.value, scope: oo_scope.value}); if (j.ok) reload('Added'); }

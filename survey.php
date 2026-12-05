@@ -92,7 +92,13 @@ if (isset($_GET['preview'])) {
     $isPreview = true;
 } else {
     // ---------- Token access ----------
+    // Token exchange: a valid GET ?t= is moved to an encrypted HttpOnly
+    // cookie and the browser is redirected to the clean URL, so repeat
+    // request lines (access logs), referers and refreshes carry no token.
     $token = $_GET['t'] ?? ($_POST['t'] ?? '');
+    if ((!is_string($token) || $token === '') && !empty($_COOKIE['dt_svy'])) {
+        $token = dtSurveyTokenFromCookie($appConfig);
+    }
     if (!is_string($token) || strlen($token) < 20 || strlen($token) > 200) {
         renderSurveyShell($appName, '', t("survey.link_invalid"));
         exit;
@@ -118,6 +124,11 @@ if (isset($_GET['preview'])) {
     }
     if ($inv['status'] === 'completed') {
         renderSurveyShell($appName, t("survey.confirmation"), '');
+        exit;
+    }
+    if (isset($_GET['t']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
+        dtSurveyTokenCookieSet($appConfig, $token);
+        header('Location: survey.php', true, 302);
         exit;
     }
     if ($inv['status'] === 'sent' || $inv['status'] === 'pending') {
@@ -168,10 +179,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isPreview) {
         ? t("survey.validation_required")
         : t("survey.submit_error");
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $isPreview) {
-    $message = 'Preview mode — your answers were not recorded.';
+    $message = t('survey.preview_not_recorded');
 }
 
-renderSurveyForm($appName, $survey, $def, $questions, $consent, $isPreview, $error, $message, $inv, $pdo);
+renderSurveyForm($appName, $survey, $def, $questions, $consent, $isPreview, $error, $message, $inv, $pdo, $isPreview ? '' : $token);
 
 function renderSurveyShell(string $appName, string $message, string $error): void
 {
@@ -197,9 +208,8 @@ function renderSurveyShell(string $appName, string $message, string $error): voi
     <?php
 }
 
-function renderSurveyForm(string $appName, array $survey, array $def, array $questions, array $consent, bool $isPreview, string $error, string $message, ?array $inv, PDO $pdo): void
+function renderSurveyForm(string $appName, array $survey, array $def, array $questions, array $consent, bool $isPreview, string $error, string $message, ?array $inv, PDO $pdo, string $token = ''): void
 {
-    $token = $_GET['t'] ?? ($_POST['t'] ?? '');
     ?>
     <!doctype html><html lang="en"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

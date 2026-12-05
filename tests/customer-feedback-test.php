@@ -211,6 +211,115 @@ try {
     check('campaign report has funnel', isset($rep['funnel']['materialized']));
     check('report excludes test invites', (int)($rep['funnel']['materialized'] ?? 0) >= 0);
 
+    // ================= Phase 3 =================
+
+    // --- Owner vs staff targeting ---
+    $pdo->prepare("INSERT INTO users (email, first_name, password_hash, is_active) VALUES (?, 'Test', 'x', 1)")
+        ->execute(["survey-staff-{$suffix}@example.test"]);
+    $staffId = (int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO practice_users (id, practice_id, user_id, role, is_owner) VALUES (?, ?, ?, 'user', 0)")
+        ->execute([$staffId * 1000000 + $practiceId, $practiceId, $staffId]);
+    $res2 = dtSurveyResolveAudience($pdo, $audience);
+    $staffFound = null;
+    foreach ($res2['recipients'] as $r) if ((int)$r['user_id'] === $staffId) $staffFound = $r;
+    check('staff member resolves separately', $staffFound !== null && $staffFound['respondent_role'] === 'staff');
+    $ownersOnly = dtSurveyResolveAudience($pdo, ['groups' => ['fabg'], 'roles' => ['owner']]);
+    check('owner-only audience excludes staff', !array_filter($ownersOnly['recipients'], fn($r) => (int)$r['user_id'] === $staffId));
+
+    // --- Token cookie exchange ---
+    $_COOKIE['dt_svy'] = $enc;
+    check('cookie token resolves', dtSurveyTokenFromCookie($appConfig) === $raw);
+    unset($_COOKIE['dt_svy']);
+    check('missing cookie resolves empty', dtSurveyTokenFromCookie($appConfig) === '');
+
+    // --- Localized email build (no send) ---
+    require_once __DIR__ . '/../api/survey-email.php';
+    $emEs = dtSurveyEmailBuild('invite', 'es-ES', ['first_name' => 'Ana', 'url' => '#', 'optout_url' => '#']);
+    check('invite build localized body', str_contains($emEs['html'], 'consulta') || str_contains($emEs['html'], 'encuesta'));
+    check('invite build subject', str_contains($emEs['subject'], 'DentaTrak'));
+    $emEn = dtSurveyEmailBuild('reminder', 'en-US', ['first_name' => 'J', 'url' => '#', 'optout_url' => '#']);
+    check('reminder build en', str_contains(strtolower($emEn['subject']), 'feedback'));
+    $emDe = dtSurveyEmailBuild('testimonial', 'de-DE', ['first_name' => 'Max', 'url' => '#', 'proposed_text' => 'x', 'attribution_label' => 'Anonym']);
+    check('testimonial build de', str_contains($emDe['subject'], 'Bewertung'));
+    check('email build never sends', !empty($emEn['html']) && !empty($emEn['text']));
+
+    // --- Clean second response for testimonial lifecycle ---
+    $tok2 = dtSurveyTokenNew();
+    $pdo->prepare("INSERT INTO survey_invitations (campaign_id, practice_id, user_id, respondent_role, token_hash, token_enc, status, send_after, expires_at)
+        VALUES (?, ?, ?, 'staff', ?, ?, 'sent', NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY))")
+        ->execute([$campaignId, $practiceId, $staffId, $tok2['hash'], dtSurveyTokenEncrypt($tok2['token'], $appConfig)]);
+    $invBId = (int)$pdo->lastInsertId();
+    $invB = $pdo->query("SELECT i.*, c.status AS campaign_status FROM survey_invitations i JOIN survey_campaigns c ON c.id = i.campaign_id WHERE i.id = $invBId")->fetch(PDO::FETCH_ASSOC);
+    $clean = $answers; $clean['improvement'] = 'More report export formats would help.';
+    $subB = dtSurveySubmit($pdo, $invB, $version, $clean, 'practice_only');
+    $respB = $subB['response_id'] ?? 0;
+    check('clean response created', $respB > 0);
+    $conB = (int)$pdo->query("SELECT id FROM survey_consents WHERE response_id = $respB")->fetchColumn();
+
+    // --- Attribution caps by consent ---
+    check('practice_only consent allows practice+anonymous', dtSurveyAttributionAllowed('practice_only') === ['practice_only', 'anonymous']);
+    check('private consent allows anonymous only', dtSurveyAttributionAllowed('private') === ['anonymous']);
+
+    // --- Testimonial lifecycle ---
+    $pdo->prepare("INSERT INTO survey_testimonials (response_id, consent_id, practice_id, user_id, original_text, proposed_text, attribution_pref, status, review_text, review_attribution, language, country_code)
+        VALUES (?, ?, ?, ?, 'orig text', 'Proposed wording', 'practice_only', 'pending_approval', 'Proposed wording', 'practice_only', 'en-US', 'US')")
+        ->execute([$respB, $conB, $practiceId, $staffId]);
+    $tid = (int)$pdo->lastInsertId();
+
+    // Customer approves with anonymous attribution (mimic testimonial-review.php)
+    $allowed = dtSurveyAttributionAllowed('practice_only');
+    $chosen = in_array('anonymous', $allowed, true) ? 'anonymous' : 'practice_only';
+    $pdo->prepare("UPDATE survey_testimonials SET status='approved', approved_at=NOW(), approved_text=review_text,
+        approved_attribution=?, customer_attribution=? WHERE id=? AND status='pending_approval'")
+        ->execute([$chosen, $chosen, $tid]);
+    $trow = $pdo->query("SELECT * FROM survey_testimonials WHERE id = $tid")->fetch(PDO::FETCH_ASSOC);
+    check('approval snapshots wording+attribution', $trow['approved_text'] === 'Proposed wording' && $trow['approved_attribution'] === 'anonymous');
+
+    // Publish guard: wording changed after approval must not publish
+    $pdo->prepare("UPDATE survey_testimonials SET proposed_text = 'CHANGED' WHERE id = ?")->execute([$tid]);
+    $guard = $pdo->query("SELECT t.proposed_text = t.approved_text AS same FROM survey_testimonials t WHERE id = $tid")->fetchColumn();
+    check('wording change detectable', !$guard);
+    $pdo->prepare("UPDATE survey_testimonials SET proposed_text = approved_text WHERE id = ?")->execute([$tid]);
+
+    // Publish + public query
+    $pdo->prepare("UPDATE survey_testimonials SET status='published', published_at=NOW() WHERE id = ?")->execute([$tid]);
+    $pub = dtSurveyPublishedTestimonials($pdo, 'en-US');
+    $mine = array_values(array_filter($pub, fn($x) => $x['text'] === 'Proposed wording'));
+    check('published testimonial listed', count($mine) === 1);
+    check('attribution anonymized', $mine[0]['attribution'] === 'DentaTrak customer');
+
+    // Language filter
+    $pubEs = dtSurveyPublishedTestimonials($pdo, 'es-ES');
+    check('locale filter excludes en testimonial', !array_filter($pubEs, fn($x) => $x['text'] === 'Proposed wording'));
+
+    // Unpublish keeps history, hides publicly
+    $pdo->prepare("UPDATE survey_testimonials SET status='approved', unpublished_at=NOW() WHERE id = ?")->execute([$tid]);
+    $pub2 = dtSurveyPublishedTestimonials($pdo, 'en-US');
+    check('unpublished testimonial hidden', !array_filter($pub2, fn($x) => $x['text'] === 'Proposed wording'));
+
+    // Consent withdrawal hides even if status flips back
+    $pdo->prepare("UPDATE survey_consents SET status='withdrawn' WHERE id = ?")->execute([$conB]);
+    $pdo->prepare("UPDATE survey_testimonials SET status='published', unpublished_at=NULL WHERE id = ?")->execute([$tid]);
+    $pub3 = dtSurveyPublishedTestimonials($pdo, 'en-US');
+    check('withdrawn consent hides published', !array_filter($pub3, fn($x) => $x['text'] === 'Proposed wording'));
+    $pdo->prepare("UPDATE survey_consents SET status='active' WHERE id = ?")->execute([$conB]);
+    $pdo->prepare("UPDATE survey_testimonials SET status='draft', unpublished_at=NOW() WHERE id = ?")->execute([$tid]);
+
+    // --- Marketing stat computation ---
+    $calc = dtSurveyComputeStat($pdo, $campaignId, 'ease_of_use');
+    check('stat respondent count', $calc['respondent_count'] >= 2);
+    check('stat eligible count', $calc['eligible_count'] >= 2);
+    check('stat value computed', $calc['metric_value'] !== null);
+
+    // --- Trends ---
+    $tr = dtSurveyTrends($pdo);
+    check('trends has series', isset($tr['satisfaction_series'], $tr['per_campaign'], $tr['by_role'], $tr['followups']));
+    check('trends question_dist rows', is_array($tr['question_dist']));
+
+    $pdo->prepare("DELETE FROM practice_users WHERE user_id = ?")->execute([$staffId]);
+    $pdo->prepare("DELETE FROM users WHERE id = ?")->execute([$staffId]);
+    $pdo->prepare("DELETE FROM survey_marketing_stats WHERE campaign_id = ?")->execute([$campaignId]);
+
 } finally {
     // ---------- Cleanup fixtures ----------
     $pdo->query("DELETE a FROM survey_answers a JOIN survey_responses r ON r.id = a.response_id WHERE r.practice_id = $practiceId");

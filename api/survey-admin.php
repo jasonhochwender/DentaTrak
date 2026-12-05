@@ -10,6 +10,7 @@ require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/dev-tools-access.php';
 require_once __DIR__ . '/survey-store.php';
+require_once __DIR__ . '/i18n.php';
 
 header('Content-Type: application/json');
 
@@ -392,42 +393,68 @@ switch ($action) {
     }
     case 'create_testimonial': {
         $rid = (int)($body['response_id'] ?? 0);
-        $r = $pdo->prepare("SELECT r.*, con.id AS consent_id, con.choice FROM survey_responses r
+        $r = $pdo->prepare("SELECT r.*, con.id AS consent_id, con.choice, u.locale AS user_locale, p.country_code AS cc
+            FROM survey_responses r
             JOIN survey_consents con ON con.response_id = r.id
+            JOIN users u ON u.id = r.user_id
+            JOIN practices p ON p.id = r.practice_id
             WHERE r.id = ? AND con.status = 'active' AND con.choice != 'private' AND r.has_flagged_content = 0");
         $r->execute([$rid]);
         $row = $r->fetch(PDO::FETCH_ASSOC) ?: dtAErr('not_eligible');
-        $txt = $pdo->prepare("SELECT value_text FROM survey_answers WHERE response_id = ? AND question_key IN ('biggest_benefit','improvement') AND value_text IS NOT NULL AND phi_flag = 0 LIMIT 2");
+        $txt = $pdo->prepare("SELECT value_text FROM survey_answers WHERE response_id = ? AND question_key IN ('biggest_benefit','improvement') AND value_text IS NOT NULL AND phi_flag = 0 AND redacted_at IS NULL LIMIT 2");
         $txt->execute([$rid]);
         $original = implode("\n\n", array_filter($txt->fetchAll(PDO::FETCH_COLUMN)));
         $attr = ['name_practice' => 'name_practice', 'practice_only' => 'practice_only', 'anonymous' => 'anonymous'][$row['choice']] ?? 'anonymous';
-        $pdo->prepare("INSERT INTO survey_testimonials (response_id, consent_id, practice_id, user_id, original_text, proposed_text, attribution_pref, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'draft')")
-            ->execute([$rid, $row['consent_id'], $row['practice_id'], $row['user_id'], $original, $original, $attr]);
+        $pdo->prepare("INSERT INTO survey_testimonials (response_id, consent_id, practice_id, user_id, original_text, proposed_text, attribution_pref, status, language, country_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)")
+            ->execute([$rid, $row['consent_id'], $row['practice_id'], $row['user_id'], $original, $original, $attr,
+                $row['user_locale'] ?: null, $row['cc'] ?: null]);
         $id = (int)$pdo->lastInsertId();
         dtSurveyAudit($pdo, $actorId, 'testimonial_create', 'testimonial', $id);
         dtAOk(['id' => $id]);
     }
     case 'update_testimonial': {
         $id = (int)($body['id'] ?? 0);
-        $pdo->prepare("UPDATE survey_testimonials SET proposed_text = ?, attribution_pref = ? WHERE id = ? AND status IN ('candidate','draft','pending_approval','rejected')")
-            ->execute([mb_substr((string)($body['proposed_text'] ?? ''), 0, 5000), $body['attribution_pref'] ?? 'anonymous', $id]);
-        dtSurveyAudit($pdo, $actorId, 'testimonial_update', 'testimonial', $id);
-        dtAOk();
+        // Editing approved/published wording or attribution invalidates the
+        // customer approval — the testimonial returns to draft and (if it was
+        // public) is unpublished until a fresh approval is obtained.
+        $cur = $pdo->prepare("SELECT status FROM survey_testimonials WHERE id = ?");
+        $cur->execute([$id]);
+        $st = $cur->fetchColumn() ?: dtAErr('not_found', 404);
+        if ($st === 'withdrawn') dtAErr('bad_state');
+        $reapprove = in_array($st, ['approved', 'published'], true);
+        $pdo->prepare("UPDATE survey_testimonials SET proposed_text = ?, attribution_pref = ?,
+            status = IF(? , 'draft', status),
+            approved_at = IF(?, NULL, approved_at),
+            approved_text = IF(?, NULL, approved_text),
+            approved_attribution = IF(?, NULL, approved_attribution),
+            unpublished_at = IF(? AND status = 'published', NOW(), unpublished_at)
+            WHERE id = ?")
+            ->execute([mb_substr((string)($body['proposed_text'] ?? ''), 0, 5000),
+                $body['attribution_pref'] ?? 'anonymous',
+                $reapprove, $reapprove, $reapprove, $reapprove, $reapprove, $id]);
+        dtSurveyAudit($pdo, $actorId, $reapprove ? 'testimonial_reapproval_required' : 'testimonial_update', 'testimonial', $id);
+        dtAOk(['requires_reapproval' => $reapprove]);
     }
     case 'send_testimonial_approval': {
         $id = (int)($body['id'] ?? 0);
-        $t = $pdo->prepare("SELECT t.*, u.email, u.first_name FROM survey_testimonials t JOIN users u ON u.id = t.user_id WHERE t.id = ?");
+        $t = $pdo->prepare("SELECT t.*, u.email, u.first_name, u.locale AS user_locale
+            FROM survey_testimonials t JOIN users u ON u.id = t.user_id WHERE t.id = ?");
         $t->execute([$id]);
         $row = $t->fetch(PDO::FETCH_ASSOC) ?: dtAErr('not_found', 404);
         if (in_array($row['status'], ['approved', 'published', 'withdrawn'], true)) dtAErr('bad_state');
         $tok = dtSurveyTokenNew();
-        $pdo->prepare("UPDATE survey_testimonials SET customer_token_hash = ?, customer_token_expires = DATE_ADD(NOW(), INTERVAL 30 DAY), status = 'pending_approval' WHERE id = ?")
-            ->execute([$tok['hash'], $id]);
+        // Snapshot the exact wording + attribution the customer will approve.
+        $pdo->prepare("UPDATE survey_testimonials SET customer_token_hash = ?, customer_token_expires = DATE_ADD(NOW(), INTERVAL 30 DAY),
+            status = 'pending_approval', review_text = proposed_text, review_attribution = attribution_pref,
+            language = COALESCE(language, ?) WHERE id = ?")
+            ->execute([$tok['hash'], $row['user_locale'] ?: 'en-US', $id]);
         $url = rtrim($appConfig['app_base_url'], '/') . '/testimonial-review.php?t=' . rawurlencode($tok['token']);
         require_once __DIR__ . '/survey-email.php';
-        $attrLabel = ['name_practice' => 'Your name and practice', 'practice_only' => 'Your practice name', 'anonymous' => 'Anonymous'][$row['attribution_pref']] ?? 'Anonymous';
-        $send = dtSurveySendTestimonialApproval($appConfig, $row['email'], $row['first_name'] ?? '', $url, $row['proposed_text'] ?? '', $attrLabel);
+        $lang = $row['user_locale'] ?: 'en-US';
+        $attrLabel = dtSurveyT($lang, 'survey.testimonial.attr_' . ($row['attribution_pref'] ?: 'anonymous'));
+        $send = dtSurveySendTestimonialApproval($appConfig, $row['email'], $row['first_name'] ?? '', $url,
+            $row['proposed_text'] ?? '', $attrLabel, $lang);
         dtSurveyAudit($pdo, $actorId, 'testimonial_send_approval', 'testimonial', $id, ['recorded' => !empty($appConfig['test_record_emails'])]);
         dtAOk(['email_result' => $send, 'url' => $url]);
     }
@@ -436,20 +463,42 @@ switch ($action) {
         $st = $body['status'] ?? '';
         if (!in_array($st, ['draft', 'pending_approval', 'approved', 'published', 'rejected', 'withdrawn'], true)) dtAErr('bad_status');
         if ($st === 'published') {
-            $chk = $pdo->prepare("SELECT t.status, con.status AS cs FROM survey_testimonials t JOIN survey_consents con ON con.id = t.consent_id WHERE t.id = ?");
+            // Publish requires: customer-approved status, active consent, exact
+            // approved wording still in place, and no flagged content on the
+            // source response (flagging may have happened after approval).
+            $chk = $pdo->prepare("SELECT t.status, t.proposed_text, t.approved_text, con.status AS cs, r.has_flagged_content,
+                    (SELECT COUNT(*) FROM survey_answers a WHERE a.response_id = t.response_id AND a.phi_flag = 1 AND a.reviewed_at IS NULL) AS unreviewed_flags
+                FROM survey_testimonials t
+                JOIN survey_consents con ON con.id = t.consent_id
+                JOIN survey_responses r ON r.id = t.response_id
+                WHERE t.id = ?");
             $chk->execute([$id]);
             $r = $chk->fetch(PDO::FETCH_ASSOC);
             if (!$r || $r['status'] !== 'approved' || $r['cs'] !== 'active') dtAErr('requires_approved_status_and_active_consent');
+            if ((int)$r['has_flagged_content'] === 1 || (int)$r['unreviewed_flags'] > 0) dtAErr('flagged_content');
+            if ($r['approved_text'] !== null && $r['proposed_text'] !== $r['approved_text']) dtAErr('wording_changed_requires_reapproval');
         }
-        $pdo->prepare("UPDATE survey_testimonials SET status = ?, approved_at = IF(? = 'approved', NOW(), approved_at) WHERE id = ?")
-            ->execute([$st, $st, $id]);
+        $pdo->prepare("UPDATE survey_testimonials SET status = ?,
+            approved_at = IF(? = 'approved', NOW(), approved_at),
+            published_at = IF(? = 'published', NOW(), published_at) WHERE id = ?")
+            ->execute([$st, $st, $st, $id]);
         dtSurveyAudit($pdo, $actorId, 'testimonial_' . $st, 'testimonial', $id);
+        dtAOk();
+    }
+    case 'unpublish_testimonial': {
+        // Unpublish keeps the approval + history; the testimonial drops out of
+        // public surfaces immediately (status published -> approved).
+        $id = (int)($body['id'] ?? 0);
+        $pdo->prepare("UPDATE survey_testimonials SET status = 'approved', unpublished_at = NOW() WHERE id = ? AND status = 'published'")
+            ->execute([$id]);
+        dtSurveyAudit($pdo, $actorId, 'testimonial_unpublish', 'testimonial', $id);
         dtAOk();
     }
     case 'withdraw_consent': {
         $rid = (int)($body['response_id'] ?? 0);
         $pdo->prepare("UPDATE survey_consents SET status = 'withdrawn', withdrawn_at = NOW() WHERE response_id = ?")->execute([$rid]);
-        $pdo->prepare("UPDATE survey_testimonials SET status = 'withdrawn' WHERE response_id = ? AND status IN ('candidate','draft','pending_approval','approved','published')")->execute([$rid]);
+        $pdo->prepare("UPDATE survey_testimonials SET status = 'withdrawn', unpublished_at = COALESCE(unpublished_at, NOW())
+            WHERE response_id = ? AND status IN ('candidate','draft','pending_approval','approved','published')")->execute([$rid]);
         dtSurveyAudit($pdo, $actorId, 'consent_withdraw', 'response', $rid);
         dtAOk();
     }
@@ -461,22 +510,59 @@ switch ($action) {
         $camp = $pdo->prepare("SELECT c.*, v.survey_id FROM survey_campaigns c JOIN survey_versions v ON v.id = c.survey_version_id WHERE c.id = ?");
         $camp->execute([$cid]);
         $cr = $camp->fetch(PDO::FETCH_ASSOC) ?: dtAErr('not_found', 404);
-        $agg = dtSurveyAggregate($pdo, ['campaign_id' => $cid]);
-        $value = $body['metric_value'] ?? null;
-        if ($value === null && isset($agg['per_question'][$key])) {
-            $value = $agg['per_question'][$key]['avg_num'];
-        }
+        $calc = dtSurveyComputeStat($pdo, $cid, $key);
         $pdo->prepare("INSERT INTO survey_marketing_stats
-            (survey_id, survey_version_id, campaign_id, metric_key, metric_value, sample_size, methodology, period_end, computed_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, CURDATE(), ?)")
-            ->execute([$cr['survey_id'], $cr['survey_version_id'], $cid, $key, $value,
-                $agg['responses'], $body['methodology'] ?? 'avg of non-N/A numeric answers; test invites excluded', $actorId]);
+            (survey_id, survey_version_id, campaign_id, metric_key, metric_value, claim_text,
+             sample_size, respondent_count, practice_count, eligible_count,
+             methodology, population_notes, supporting_json, period_end, computed_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), ?)")
+            ->execute([$cr['survey_id'], $cr['survey_version_id'], $cid, $key,
+                $body['metric_value'] ?? $calc['metric_value'],
+                mb_substr((string)($body['claim_text'] ?? ''), 0, 500),
+                $calc['respondent_count'], $calc['respondent_count'], $calc['practice_count'], $calc['eligible_count'],
+                $calc['methodology'],
+                mb_substr((string)($body['population_notes'] ?? 'Respondents are self-selected survey completers; results are not a representative sample of all customers.'), 0, 500),
+                json_encode(['campaign' => $cr['name'], 'survey_version' => $cr['survey_version_id'],
+                    'question' => $key, 'eligible_answers' => $calc['eligible_count']]),
+                $actorId]);
         dtSurveyAudit($pdo, $actorId, 'marketing_stat_record', 'campaign', $cid, ['metric' => $key]);
-        dtAOk(['stat_id' => (int)$pdo->lastInsertId()]);
+        dtAOk(['stat_id' => (int)$pdo->lastInsertId(), 'calc' => $calc]);
     }
     case 'list_marketing_stats': {
-        $rows = $pdo->query("SELECT * FROM survey_marketing_stats ORDER BY computed_at DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $pdo->query("SELECT s.*, c.name AS campaign_name, sv.title AS survey_title, v.version_no
+            FROM survey_marketing_stats s
+            LEFT JOIN survey_campaigns c ON c.id = s.campaign_id
+            LEFT JOIN survey_versions v ON v.id = s.survey_version_id
+            LEFT JOIN surveys sv ON sv.id = s.survey_id
+            ORDER BY s.computed_at DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
         dtAOk(['stats' => $rows]);
+    }
+    case 'set_stat_status': {
+        $id = (int)($body['id'] ?? 0);
+        $st = $body['status'] ?? '';
+        if (!in_array($st, ['approved', 'retracted'], true)) dtAErr('bad_status');
+        $pdo->prepare("UPDATE survey_marketing_stats SET status = ?, reviewed_by = ?, reviewed_at = NOW(), review_notes = ? WHERE id = ?")
+            ->execute([$st, $actorId, mb_substr((string)($body['notes'] ?? ''), 0, 500), $id]);
+        dtSurveyAudit($pdo, $actorId, 'marketing_stat_' . $st, 'stat', $id);
+        dtAOk();
+    }
+    case 'trends': {
+        dtAOk(['trends' => dtSurveyTrends($pdo)]);
+    }
+    case 'preview_email': {
+        // Renders a localized template with sample personalization — never
+        // sends email or touches invitations.
+        $type = in_array($body['type'] ?? '', ['invite', 'reminder', 'testimonial'], true) ? $body['type'] : 'invite';
+        $lang = preg_match('/^[a-z]{2}-[A-Z]{2}$/', (string)($body['lang'] ?? '')) ? $body['lang'] : 'en-US';
+        require_once __DIR__ . '/survey-email.php';
+        $m = dtSurveyEmailBuild($type, $lang, [
+            'first_name' => (string)($body['first_name'] ?? 'Jordan'),
+            'url' => '#survey-link',
+            'optout_url' => '#opt-out',
+            'proposed_text' => (string)($body['proposed_text'] ?? 'Sample testimonial wording shown for preview.'),
+            'attribution_label' => dtSurveyT($lang, 'survey.testimonial.attr_anonymous'),
+        ]);
+        dtAOk(['subject' => $m['subject'], 'html' => $m['html'], 'lang' => $lang, 'type' => $type]);
     }
     case 'campaign_report': {
         $cid = (int)($body['campaign_id'] ?? $_GET['campaign_id'] ?? 0);

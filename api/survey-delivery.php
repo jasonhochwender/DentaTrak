@@ -69,10 +69,11 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
             $claim->execute([$inv['id']]);
             if ($claim->rowCount() === 0) continue;
 
-            $uq = $pdo->prepare("SELECT email, first_name FROM users WHERE id = ?");
+            $uq = $pdo->prepare("SELECT email, first_name, locale FROM users WHERE id = ?");
             $uq->execute([$inv['user_id']]);
             $u = $uq->fetch(PDO::FETCH_ASSOC);
             if (!$u) continue;
+            $uLocale = $u['locale'] ?: 'en-US';
 
             $channels = dtSurveyDecodeJson($campaign['channels_json'] ?? null);
             $notificationId = null;
@@ -80,16 +81,23 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
             $url = '';
             $res = null;
 
-            $t = dtSurveyTokenNew();
-            $pdo->prepare("UPDATE survey_invitations SET token_hash = ? WHERE id = ?")->execute([$t['hash'], $inv['id']]);
-            $url = dtSurveyInviteUrl($appConfig, $t['token']);
+            // Reuse the materialized token so previously delivered links stay
+            // valid; only mint a new one when token_enc is absent (legacy rows).
+            $rawToken = dtSurveyTokenDecrypt($inv['token_enc'] ?? null, $appConfig);
+            if (!$rawToken) {
+                $t = dtSurveyTokenNew();
+                $rawToken = $t['token'];
+                $pdo->prepare("UPDATE survey_invitations SET token_hash = ?, token_enc = ? WHERE id = ?")
+                    ->execute([$t['hash'], dtSurveyTokenEncrypt($t['token'], $appConfig), $inv['id']]);
+            }
+            $url = dtSurveyInviteUrl($appConfig, $rawToken);
 
             if (!empty($channels['email'])) {
                 if (!userWantsEmailNotification($pdo, (int)$inv['user_id'], (int)$inv['practice_id'], ['survey'])) {
                     $emailOk = false;
                 } elseif (!$dryRun) {
                     $optOut = dtSurveyOptOutUrl($appConfig, (int)$inv['user_id'], $u['email']);
-                    $res = dtSurveySendInvite($appConfig, $u['email'], $u['first_name'] ?? '', $url, $optOut);
+                    $res = dtSurveySendInvite($appConfig, $u['email'], $u['first_name'] ?? '', $url, $optOut, $uLocale);
                     $emailOk = !empty($res['success']);
                 }
             }
@@ -131,20 +139,28 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
                 $skip = dtSurveyRevalidate($pdo, $inv, $campaign, $eligibleUsers);
                 if ($skip) { $stats['skipped'][] = ['invitation' => $inv['id'], 'reason' => $skip]; continue; }
 
-                $uq = $pdo->prepare("SELECT email, first_name FROM users WHERE id = ?");
+                $uq = $pdo->prepare("SELECT email, first_name, locale FROM users WHERE id = ?");
                 $uq->execute([$inv['user_id']]);
                 $u = $uq->fetch(PDO::FETCH_ASSOC);
                 if (!$u) continue;
+                $uLocale = $u['locale'] ?: 'en-US';
                 if (!userWantsEmailNotification($pdo, (int)$inv['user_id'], (int)$inv['practice_id'], ['survey'])) continue;
                 $channels = dtSurveyDecodeJson($campaign['channels_json'] ?? null);
                 if (empty($channels['email'])) continue;
 
-                $t = dtSurveyTokenNew();
-                $pdo->prepare("UPDATE survey_invitations SET token_hash = ? WHERE id = ?")->execute([$t['hash'], $inv['id']]);
-                $url = dtSurveyInviteUrl($appConfig, $t['token']);
+                // Same token as the original invite — the reminder link must
+                // not invalidate the previously delivered invitation link.
+                $rawToken = dtSurveyTokenDecrypt($inv['token_enc'] ?? null, $appConfig);
+                if (!$rawToken) {
+                    $t = dtSurveyTokenNew();
+                    $rawToken = $t['token'];
+                    $pdo->prepare("UPDATE survey_invitations SET token_hash = ?, token_enc = ? WHERE id = ?")
+                        ->execute([$t['hash'], dtSurveyTokenEncrypt($t['token'], $appConfig), $inv['id']]);
+                }
+                $url = dtSurveyInviteUrl($appConfig, $rawToken);
                 if (!$dryRun) {
                     $optOut = dtSurveyOptOutUrl($appConfig, (int)$inv['user_id'], $u['email']);
-                    $res = dtSurveySendReminder($appConfig, $u['email'], $u['first_name'] ?? '', $url, $optOut);
+                    $res = dtSurveySendReminder($appConfig, $u['email'], $u['first_name'] ?? '', $url, $optOut, $uLocale);
                     if (empty($res['success'])) $stats['skipped'][] = ['invitation' => $inv['id'], 'reason' => 'reminder email failed'];
                 }
                 $stats['reminded']++;

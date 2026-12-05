@@ -678,3 +678,192 @@ function dtSurveyReporting(PDO $pdo, int $campaignId): array
 
     return $out;
 }
+
+// ============================================================
+// Phase 3 — localized strings, token cookie exchange, trends,
+// testimonial lifecycle helpers, published-testimonial query.
+// ============================================================
+
+/** Localized survey string for an arbitrary locale (emails/pages where the
+ *  request locale differs from the session locale). Falls back to en-US. */
+function dtSurveyT(string $locale, string $key, array $params = []): string
+{
+    $val = getNestedTranslation(loadLocale($locale), $key);
+    if ($val === null) $val = getNestedTranslation(loadLocale('en-US'), $key);
+    if ($val === null) return $key;
+    foreach ($params as $k => $v) $val = str_replace('{' . $k . '}', (string)$v, $val);
+    return $val;
+}
+
+/**
+ * Token exchange: after a valid GET ?t= hit, the raw token is moved into an
+ * encrypted, HttpOnly cookie and the browser is redirected to the clean URL.
+ * This keeps the token out of repeat request lines (access logs), referers,
+ * and makes refreshes/navigation token-free.
+ */
+function dtSurveyTokenCookieSet(array $appConfig, string $rawToken): void
+{
+    $enc = dtSurveyTokenEncrypt($rawToken, $appConfig);
+    if (!$enc) return;
+    $path = parse_url($appConfig['app_base_url'] ?? '/', PHP_URL_PATH) ?: '/';
+    setcookie('dt_svy', $enc, [
+        'expires'  => 0,
+        'path'     => $path,
+        'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/** Resolve a token from the exchange cookie when ?t= is absent. */
+function dtSurveyTokenFromCookie(array $appConfig): string
+{
+    return dtSurveyTokenDecrypt($_COOKIE['dt_svy'] ?? null, $appConfig) ?? '';
+}
+
+function dtSurveyTokenCookieClear(array $appConfig): void
+{
+    $path = parse_url($appConfig['app_base_url'] ?? '/', PHP_URL_PATH) ?: '/';
+    setcookie('dt_svy', '', ['expires' => time() - 3600, 'path' => $path]);
+}
+
+/** Attribution options permitted by a marketing-consent choice. */
+function dtSurveyAttributionAllowed(string $consentChoice): array
+{
+    switch ($consentChoice) {
+        case 'name_practice': return ['name_practice', 'practice_only', 'anonymous'];
+        case 'practice_only': return ['practice_only', 'anonymous'];
+        default:              return ['anonymous'];
+    }
+}
+
+/** Human-readable attribution label snapshotted at approval/publish time so
+ *  nothing downstream can render more identifying info than consented. */
+function dtSurveyAttributionLabel(array $testimonial, PDO $pdo): string
+{
+    $attr = $testimonial['approved_attribution'] ?? $testimonial['attribution_pref'] ?? 'anonymous';
+    if ($attr === 'name_practice') {
+        $u = $pdo->prepare("SELECT first_name, last_name FROM users WHERE id = ?");
+        $u->execute([(int)$testimonial['user_id']]);
+        $ur = $u->fetch(PDO::FETCH_ASSOC) ?: [];
+        $name = trim(($ur['first_name'] ?? '') . ' ' . ($ur['last_name'] ?? ''));
+        return trim(($name ?: 'DentaTrak user') . ', ' . ($testimonial['practice_name'] ?? 'dental practice'));
+    }
+    if ($attr === 'practice_only') return (string)($testimonial['practice_name'] ?? 'Dental practice');
+    return 'DentaTrak customer';
+}
+
+/** Published testimonials for public rendering — consent-gated, localized,
+ *  attribution snapshotted. Returns [] when nothing qualifies. */
+function dtSurveyPublishedTestimonials(PDO $pdo, ?string $locale = null, int $limit = 6): array
+{
+    $lang = $locale ? strtolower(strtok(str_replace('_', '-', $locale), '-')) : null;
+    $rows = $pdo->query("SELECT t.id, t.approved_text, t.approved_attribution, t.customer_attribution,
+            t.language, t.country_code, t.published_at, t.user_id, p.practice_name
+        FROM survey_testimonials t
+        JOIN survey_consents con ON con.id = t.consent_id AND con.status = 'active'
+        JOIN practices p ON p.id = t.practice_id
+        JOIN survey_responses r ON r.id = t.response_id AND r.has_flagged_content = 0
+        WHERE t.status = 'published' AND t.unpublished_at IS NULL
+        ORDER BY t.published_at DESC LIMIT 50")->fetchAll(PDO::FETCH_ASSOC);
+    $out = [];
+    foreach ($rows as $t) {
+        if ($lang && $t['language'] && strtolower(strtok(str_replace('_', '-', $t['language']), '-')) !== $lang) continue;
+        $attr = $t['customer_attribution'] ?: ($t['approved_attribution'] ?: 'anonymous');
+        $label = dtSurveyAttributionLabel($t + ['approved_attribution' => $attr], $pdo);
+        $out[] = ['text' => $t['approved_text'] ?? '', 'attribution' => $label,
+            'attribution_type' => $attr, 'country_code' => $t['country_code']];
+        if (count($out) >= $limit) break;
+    }
+    return $out;
+}
+
+/** Global trends for the Overview tab (test responses excluded throughout). */
+function dtSurveyTrends(PDO $pdo): array
+{
+    $out = [];
+    $out['satisfaction_series'] = $pdo->query(
+        "SELECT DATE_FORMAT(r.submitted_at, '%Y-%m') AS m,
+                COUNT(DISTINCT r.id) AS responses,
+                ROUND(AVG(a.value_num), 2) AS avg_rating, COUNT(a.id) AS rated
+        FROM survey_responses r
+        JOIN survey_answers a ON a.response_id = r.id AND a.value_num IS NOT NULL AND a.na_flag = 0
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE COALESCE(i.is_test, 0) = 0
+        GROUP BY m ORDER BY m")->fetchAll(PDO::FETCH_ASSOC);
+
+    $out['per_campaign'] = $pdo->query(
+        "SELECT c.id, c.name, c.status,
+            (SELECT COUNT(*) FROM survey_invitations i WHERE i.campaign_id = c.id AND COALESCE(i.is_test,0)=0 AND i.status != 'pending') AS sent,
+            (SELECT COUNT(*) FROM survey_invitations i WHERE i.campaign_id = c.id AND COALESCE(i.is_test,0)=0 AND i.status = 'completed') AS completed,
+            (SELECT COUNT(DISTINCT r.practice_id) FROM survey_responses r WHERE r.campaign_id = c.id) AS practices
+        FROM survey_campaigns c ORDER BY c.created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
+
+    $out['by_role'] = $pdo->query(
+        "SELECT r.respondent_role AS seg, COUNT(*) AS n
+        FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE COALESCE(i.is_test, 0) = 0 GROUP BY r.respondent_role")->fetchAll(PDO::FETCH_ASSOC);
+
+    $out['by_subscription'] = $pdo->query(
+        "SELECT CASE WHEN r.context_json IS NULL THEN 'unknown'
+                WHEN JSON_UNQUOTE(JSON_EXTRACT(r.context_json,'$.subscription_status')) = 'active' THEN 'paid'
+                ELSE 'trial_or_unpaid' END AS seg, COUNT(*) AS n
+        FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE COALESCE(i.is_test, 0) = 0 GROUP BY seg")->fetchAll(PDO::FETCH_ASSOC);
+
+    $out['question_dist'] = $pdo->query(
+        "SELECT a.question_key, a.value_text AS val, COUNT(*) AS n
+        FROM survey_answers a
+        JOIN survey_responses r ON r.id = a.response_id
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE a.value_text IS NOT NULL AND a.value_text != '' AND a.phi_flag = 0
+          AND COALESCE(i.is_test, 0) = 0
+        GROUP BY a.question_key, a.value_text ORDER BY a.question_key, n DESC")->fetchAll(PDO::FETCH_ASSOC);
+
+    $out['followups'] = $pdo->query(
+        "SELECT followup_status AS st, COUNT(*) AS n,
+            SUM(followup_due IS NOT NULL AND followup_due < CURDATE()
+                AND followup_status IN ('new','required','in_progress')) AS overdue
+        FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE COALESCE(i.is_test, 0) = 0 GROUP BY followup_status")->fetchAll(PDO::FETCH_ASSOC);
+
+    $out['practice_participation'] = (int)$pdo->query(
+        "SELECT COUNT(DISTINCT r.practice_id) FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id WHERE COALESCE(i.is_test,0)=0")->fetchColumn();
+
+    $out['adoption'] = $pdo->query(
+        "SELECT JSON_UNQUOTE(JSON_EXTRACT(r.context_json,'$.subscription_status')) AS seg, COUNT(*) AS n
+        FROM survey_responses r LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE COALESCE(i.is_test,0)=0 AND r.context_json IS NOT NULL GROUP BY seg")->fetchAll(PDO::FETCH_ASSOC);
+
+    return $out;
+}
+
+/** Full-provenance marketing stat computation for a campaign + metric key.
+ *  Test responses and flagged content excluded; counts kept distinct. */
+function dtSurveyComputeStat(PDO $pdo, int $campaignId, string $metricKey): array
+{
+    $agg = dtSurveyAggregate($pdo, ['campaign_id' => $campaignId]);
+    $respondents = (int)$pdo->query("SELECT COUNT(*) FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = " . (int)$campaignId . " AND COALESCE(i.is_test,0)=0")->fetchColumn();
+    $practices = (int)$pdo->query("SELECT COUNT(DISTINCT r.practice_id) FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = " . (int)$campaignId . " AND COALESCE(i.is_test,0)=0")->fetchColumn();
+    $eligible = (int)$pdo->query("SELECT COUNT(*) FROM survey_answers a
+        JOIN survey_responses r ON r.id = a.response_id
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = " . (int)$campaignId . " AND a.question_key = " . $pdo->quote($metricKey) . "
+          AND a.na_flag = 0 AND a.phi_flag = 0 AND a.redacted_at IS NULL AND COALESCE(i.is_test,0)=0")->fetchColumn();
+    $value = null;
+    if (isset($agg['per_question'][$metricKey])) $value = $agg['per_question'][$metricKey]['avg_num'];
+    return [
+        'metric_key' => $metricKey, 'metric_value' => $value,
+        'respondent_count' => $respondents, 'practice_count' => $practices,
+        'eligible_count' => $eligible,
+        'methodology' => 'avg of non-N/A, unflagged numeric answers; test invites and PHI-flagged answers excluded',
+    ];
+}
