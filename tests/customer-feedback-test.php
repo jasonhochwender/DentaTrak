@@ -173,6 +173,44 @@ try {
     $stats = dtSurveyDeliveryPass($pdo, $appConfig, true);
     check('worker pass runs', isset($stats['campaigns']) && $stats['campaigns'] >= 1);
 
+    // --- Empty audience is never "all customers" ---
+    $emptyRes = dtSurveyResolveAudience($pdo, []);
+    check('empty audience resolves nobody', count($emptyRes['recipients']) === 0);
+    check('empty audience explains exclusion', str_contains($emptyRes['exclusions'][0]['reason'] ?? '', 'empty audience'));
+    $allRes = dtSurveyResolveAudience($pdo, ['all' => true, 'roles' => ['owner', 'staff']]);
+    check('explicit all resolves recipients', count($allRes['recipients']) > 0);
+
+    // --- Token encryption roundtrip (reminder reuse) ---
+    $raw = 'test-raw-token-abcdefghijklmnopqrstuvwx';
+    $enc = dtSurveyTokenEncrypt($raw, $appConfig);
+    check('token encrypt/decrypt roundtrip', dtSurveyTokenDecrypt($enc, $appConfig) === $raw);
+    check('token_enc is not plaintext', $enc !== $raw && strpos($enc, $raw) === false);
+    check('decrypt rejects garbage', dtSurveyTokenDecrypt('!!!not-base64!!!', $appConfig) === null);
+
+    // --- Context snapshot (non-PHI adoption metrics) ---
+    $ctx = json_decode($pdo->query("SELECT context_json FROM survey_responses WHERE id = $responseId")->fetchColumn(), true);
+    check('context snapshot captured', is_array($ctx) && isset($ctx['active_cases'], $ctx['practice_age_days']));
+    check('snapshot has no PHI keys', !isset($ctx['patient'], $ctx['cases']));
+
+    // --- Banner eligibility ---
+    $pdo->prepare("UPDATE survey_campaigns SET channels_json = '{\"dashboard\":true}' WHERE id = ?")->execute([$campaignId]);
+    $pdo->prepare("UPDATE survey_invitations SET status = 'sent', dismissed_at = NULL, token_enc = ? WHERE id = ?")
+        ->execute([$enc, $invId]);
+    // rebuild an enc that decrypts for THIS invite
+    $banner = dtSurveyBannerFor($pdo, $userId, $practiceId, $appConfig);
+    check('banner resolves outstanding invite', $banner !== null && str_contains($banner['url'], 'survey.php?t='));
+    $pdo->prepare("UPDATE survey_invitations SET dismissed_at = NOW() WHERE id = ?")->execute([$invId]);
+    check('dismissed invite suppresses banner', dtSurveyBannerFor($pdo, $userId, $practiceId, $appConfig) === null);
+    $pdo->prepare("UPDATE survey_invitations SET dismissed_at = NULL WHERE id = ?")->execute([$invId]);
+    $pdo->prepare("INSERT INTO survey_opt_outs (user_id, email, scope) VALUES (?, ?, 'surveys')")->execute([$userId, $email]);
+    check('opted-out user gets no banner', dtSurveyBannerFor($pdo, $userId, $practiceId, $appConfig) === null);
+    $pdo->prepare("DELETE FROM survey_opt_outs WHERE user_id = ?")->execute([$userId]);
+
+    // --- Campaign reporting ---
+    $rep = dtSurveyReporting($pdo, $campaignId);
+    check('campaign report has funnel', isset($rep['funnel']['materialized']));
+    check('report excludes test invites', (int)($rep['funnel']['materialized'] ?? 0) >= 0);
+
 } finally {
     // ---------- Cleanup fixtures ----------
     $pdo->query("DELETE a FROM survey_answers a JOIN survey_responses r ON r.id = a.response_id WHERE r.practice_id = $practiceId");

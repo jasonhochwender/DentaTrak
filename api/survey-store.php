@@ -84,6 +84,9 @@ function dtSurveyResolveAudience(PDO $pdo, array $criteria): array
     $countries = $criteria['countries'] ?? [];
     $excludePractices = array_map('intval', $criteria['exclude_practice_ids'] ?? []);
     $activeOnly = ($criteria['active_only'] ?? true) !== false;
+    $all = !empty($criteria['all']); // explicit "All Customers" opt-in — never implied by empty config
+    $hasAnyCriteria = $practiceIds || $userIds || $groups || $plans || $countries
+        || $paid !== null || $trialStatus !== 'any' || $expiresIn || $excludePractices;
     $now = time();
 
     foreach ($rows as $r) {
@@ -96,6 +99,8 @@ function dtSurveyResolveAudience(PDO $pdo, array $criteria): array
             $why = 'inactive account or practice';
         } elseif (in_array($pid, $excludePractices, true)) {
             $why = 'excluded practice';
+        } elseif (!$all && !$hasAnyCriteria) {
+            $why = 'empty audience configuration (All Customers must be selected explicitly)';
         } else {
             $explicit = ($practiceIds && in_array($pid, $practiceIds, true))
                 || ($userIds && in_array($uid, $userIds, true));
@@ -127,7 +132,7 @@ function dtSurveyResolveAudience(PDO $pdo, array $criteria): array
             $matchesRole = in_array($rRole, $roles, true)
                 || ($rRole === 'staff' && in_array('staff', $roles, true) && in_array($r['pu_role'], ['admin', 'user'], true));
 
-            if (!($explicit || ($matchesGroup && $matchesPlan && $matchesCountry && $matchesPaid && $matchesTrial && $matchesWindow && $matchesRole))) {
+            if (!($explicit || $all || ($matchesGroup && $matchesPlan && $matchesCountry && $matchesPaid && $matchesTrial && $matchesWindow && $matchesRole))) {
                 $why = 'does not match targeting criteria';
             }
         }
@@ -214,7 +219,7 @@ function dtSurveyComputeReminderDue(array $schedule, array $recipient, int $sent
  * Materialize pending invitations for a campaign (idempotent via unique key).
  * Returns [created, skipped_fatigue].
  */
-function dtSurveyMaterialize(PDO $pdo, array $campaign): array
+function dtSurveyMaterialize(PDO $pdo, array $campaign, array $appConfig = []): array
 {
     $audience = dtSurveyDecodeJson($campaign['audience_json'] ?? null);
     $schedule = dtSurveyDecodeJson($campaign['schedule_json'] ?? null);
@@ -224,8 +229,8 @@ function dtSurveyMaterialize(PDO $pdo, array $campaign): array
     $created = 0;
     $fatigued = 0;
     $ins = $pdo->prepare("INSERT IGNORE INTO survey_invitations
-        (campaign_id, practice_id, user_id, respondent_role, token_hash, status, send_after, reminder_due_at, expires_at)
-        VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)");
+        (campaign_id, practice_id, user_id, respondent_role, token_hash, token_enc, status, send_after, reminder_due_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)");
     foreach ($resolved['recipients'] as $r) {
         if (!empty($campaign['fatigue_guard']) && dtSurveyHasOutstandingInvite($pdo, (int)$r['user_id'], (int)$campaign['id'])) {
             $fatigued++;
@@ -236,8 +241,9 @@ function dtSurveyMaterialize(PDO $pdo, array $campaign): array
         $expiresAt = $sendAfter ? date('Y-m-d H:i:s', $sendAfter + $ttlDays * 86400)
             : date('Y-m-d H:i:s', $now + $ttlDays * 86400);
         $t = dtSurveyTokenNew();
+        $enc = $appConfig ? dtSurveyTokenEncrypt($t['token'], $appConfig) : null;
         $ins->execute([
-            $campaign['id'], $r['practice_id'], $r['user_id'], $r['respondent_role'], $t['hash'],
+            $campaign['id'], $r['practice_id'], $r['user_id'], $r['respondent_role'], $t['hash'], $enc,
             $sendAfter ? date('Y-m-d H:i:s', $sendAfter) : null,
             $reminderDue ? date('Y-m-d H:i:s', $reminderDue) : null,
             $expiresAt,
@@ -248,13 +254,15 @@ function dtSurveyMaterialize(PDO $pdo, array $campaign): array
 }
 
 /** Revalidate a pending invitation right before delivery. Returns reason string or null. */
-function dtSurveyRevalidate(PDO $pdo, array $inv, array $campaign): ?string
+function dtSurveyRevalidate(PDO $pdo, array $inv, array $campaign, ?array $eligibleUsers = null): ?string
 {
     $q = $pdo->prepare("SELECT u.is_active AS ua, p.is_active AS pa, u.email
         FROM users u JOIN practices p ON p.id = ? WHERE u.id = ?");
     $q->execute([$inv['practice_id'], $inv['user_id']]);
     $r = $q->fetch(PDO::FETCH_ASSOC);
     if (!$r || !$r['ua'] || !$r['pa']) return 'inactive user or practice';
+    // Send-time re-check against the campaign audience as resolved now.
+    if ($eligibleUsers !== null && !isset($eligibleUsers[(int)$inv['user_id']])) return 'no longer matches audience';
     if (dtSurveyUserOptedOut($pdo, (int)$inv['user_id'], $r['email'])) return 'opted out';
     if (!empty($campaign['fatigue_guard']) && dtSurveyHasOutstandingInvite($pdo, (int)$inv['user_id'], (int)$campaign['id'])) return 'outstanding invite in another campaign';
     return null;
@@ -394,8 +402,9 @@ function dtSurveySubmit(PDO $pdo, array $inv, array $version, array $answers, ?s
 
         $reasons = dtSurveyFlagReasons($def, $answers);
         $followup = $reasons ? 'required' : 'new';
-        $pdo->prepare("UPDATE survey_responses SET flag_reasons_json = ?, followup_status = ?, has_flagged_content = ? WHERE id = ?")
-            ->execute([$reasons ? json_encode($reasons) : null, $followup, $hasFlagged ? 1 : 0, $responseId]);
+        $ctx = dtSurveyContextSnapshot($pdo, (int)$inv['practice_id']);
+        $pdo->prepare("UPDATE survey_responses SET flag_reasons_json = ?, followup_status = ?, has_flagged_content = ?, context_json = ? WHERE id = ?")
+            ->execute([$reasons ? json_encode($reasons) : null, $followup, $hasFlagged ? 1 : 0, json_encode($ctx), $responseId]);
 
         $choice = in_array($consentChoice, ['name_practice', 'practice_only', 'anonymous', 'private'], true)
             ? $consentChoice : 'private';
@@ -501,4 +510,171 @@ function dtSurveyAggregate(PDO $pdo, array $f): array
         'per_question' => $perQ,
         'funnel' => $funnel,
     ];
+}
+
+// ---------------- Phase 2 additions ----------------
+
+/** Encrypt/decrypt a raw invitation token so reminder emails can reuse the same link. */
+function dtSurveyTokenKey(array $appConfig): string
+{
+    $k = getenv('SURVEY_TOKEN_KEY') ?: ($_ENV['SURVEY_TOKEN_KEY'] ?? '');
+    if ($k === '') {
+        $k = hash('sha256', ($appConfig['resend_api_key'] ?? 'dt-local') . '|survey-token-v1');
+    }
+    return substr(hash('sha256', $k, true), 0, 32);
+}
+
+function dtSurveyTokenEncrypt(string $raw, array $appConfig): ?string
+{
+    $key = dtSurveyTokenKey($appConfig);
+    $iv = random_bytes(12);
+    $tag = '';
+    $ct = openssl_encrypt($raw, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    if ($ct === false) return null;
+    return base64_encode($iv . $tag . $ct);
+}
+
+function dtSurveyTokenDecrypt(?string $enc, array $appConfig): ?string
+{
+    if (!$enc) return null;
+    $bin = base64_decode($enc, true);
+    if ($bin === false || strlen($bin) < 29) return null;
+    $iv = substr($bin, 0, 12);
+    $tag = substr($bin, 12, 16);
+    $ct = substr($bin, 28);
+    $pt = openssl_decrypt($ct, 'aes-256-gcm', dtSurveyTokenKey($appConfig), OPENSSL_RAW_DATA, $iv, $tag);
+    return $pt === false ? null : $pt;
+}
+
+/** Non-PHI adoption context snapshot stored with the response at submission time. */
+function dtSurveyContextSnapshot(PDO $pdo, int $practiceId): array
+{
+    $ctx = [];
+    $p = $pdo->prepare("SELECT created_at, trial_ends_at, subscription_status, subscription_plan, last_activity_at FROM practices WHERE id = ?");
+    $p->execute([$practiceId]);
+    $pr = $p->fetch(PDO::FETCH_ASSOC) ?: [];
+    $now = time();
+    if (!empty($pr['created_at'])) $ctx['practice_age_days'] = (int)floor(($now - strtotime($pr['created_at'])) / 86400);
+    if (!empty($pr['trial_ends_at'])) $ctx['trial_days_remaining'] = (int)floor((strtotime($pr['trial_ends_at']) - $now) / 86400);
+    $ctx['subscription_status'] = $pr['subscription_status'] ?? null;
+    $ctx['last_activity_at'] = $pr['last_activity_at'] ?? null;
+
+    $c = $pdo->prepare("SELECT COUNT(*) FROM cases_cache WHERE practice_id = ? AND archived = 0");
+    $c->execute([$practiceId]);
+    $ctx['active_cases'] = (int)$c->fetchColumn();
+    $c = $pdo->prepare("SELECT COUNT(*) FROM cases_cache WHERE practice_id = ? AND creation_date >= DATE_SUB(NOW(), INTERVAL 30 DAY)");
+    $c->execute([$practiceId]);
+    $ctx['cases_last_30d'] = (int)$c->fetchColumn();
+
+    $u = $pdo->prepare("SELECT COUNT(*) FROM practice_users pu JOIN users u ON u.id = pu.user_id WHERE pu.practice_id = ? AND u.is_active = 1");
+    $u->execute([$practiceId]);
+    $ctx['active_users'] = (int)$u->fetchColumn();
+
+    $l = $pdo->prepare("SELECT COUNT(DISTINCT case_id) FROM case_lab_assignment_periods WHERE practice_id = ? AND is_lab_snapshot = 1");
+    $l->execute([$practiceId]);
+    $ctx['lab_collaborated_cases'] = (int)$l->fetchColumn();
+
+    try {
+        $i = $pdo->prepare("SELECT provider, status FROM integration_connections WHERE practice_id = ?");
+        $i->execute([$practiceId]);
+        $ctx['integrations'] = [];
+        foreach ($i->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $ctx['integrations'][$r['provider']] = $r['status'];
+        }
+        $ctx['scanner_connected'] = !empty(array_intersect(['ds_core', 'medit'], array_keys(array_filter($ctx['integrations'], fn($s) => $s === 'active'))));
+    } catch (Throwable $e) {
+        $ctx['integrations'] = [];
+        $ctx['scanner_connected'] = false;
+    }
+    $ctx['captured_at'] = date('c');
+    return $ctx;
+}
+
+/** Outstanding, dashboard-eligible invitation for a user (banner source). */
+function dtSurveyBannerFor(PDO $pdo, int $userId, ?int $practiceId, array $appConfig): ?array
+{
+    if (!dtSurveySchemaReady($pdo)) return null;
+    $q = $pdo->prepare("SELECT i.*, c.name AS campaign_name, c.channels_json
+        FROM survey_invitations i JOIN survey_campaigns c ON c.id = i.campaign_id
+        WHERE i.user_id = ? AND c.status = 'active'
+          AND i.status IN ('sent','opened','pending')
+          AND i.dismissed_at IS NULL
+          AND (i.expires_at IS NULL OR i.expires_at > NOW())
+          AND JSON_UNQUOTE(JSON_EXTRACT(c.channels_json, '$.dashboard')) IN ('true', '1', '1.0')
+        ORDER BY i.created_at DESC LIMIT 1");
+    $q->execute([$userId]);
+    $inv = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$inv) return null;
+    if ($practiceId !== null && (int)$inv['practice_id'] !== $practiceId) return null;
+    if (dtSurveyUserOptedOut($pdo, $userId, null)) return null;
+    $raw = dtSurveyTokenDecrypt($inv['token_enc'] ?? null, $appConfig);
+    if (!$raw) return null; // cannot build link without raw token
+    return [
+        'invitation_id' => (int)$inv['id'],
+        'campaign_name' => $inv['campaign_name'],
+        'url' => dtSurveyInviteUrl($appConfig, $raw),
+    ];
+}
+
+/**
+ * Reporting aggregation (Phase 2): funnel, distributions, owner/staff, trial/paid, trends.
+ * All figures exclude test invitations.
+ */
+function dtSurveyReporting(PDO $pdo, int $campaignId): array
+{
+    $out = ['campaign_id' => $campaignId];
+    $f = $pdo->prepare("SELECT
+        COUNT(*) AS materialized,
+        SUM(status IN ('sent','opened','completed','expired','bounced')) AS sent,
+        SUM(status = 'completed') AS completed,
+        COUNT(DISTINCT practice_id) AS practices
+        FROM survey_invitations WHERE campaign_id = ? AND is_test = 0");
+    $f->execute([$campaignId]);
+    $out['funnel'] = $f->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $dist = $pdo->prepare("SELECT a.question_key, a.value_num AS v, COUNT(*) AS n
+        FROM survey_answers a
+        JOIN survey_responses r ON r.id = a.response_id
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = ? AND COALESCE(i.is_test, 0) = 0 AND a.na_flag = 0 AND a.value_num IS NOT NULL
+        GROUP BY a.question_key, a.value_num");
+    $dist->execute([$campaignId]);
+    $out['distributions'] = $dist->fetchAll(PDO::FETCH_ASSOC);
+
+    $split = $pdo->prepare("SELECT r.respondent_role, COUNT(*) AS n,
+            AVG(CASE WHEN a.question_key = 'ease_of_use' AND a.na_flag = 0 THEN a.value_num END) AS avg_ease,
+            AVG(CASE WHEN a.question_key = 'responsiveness' AND a.na_flag = 0 THEN a.value_num END) AS avg_resp
+        FROM survey_responses r
+        JOIN survey_answers a ON a.response_id = r.id
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = ? AND COALESCE(i.is_test, 0) = 0
+        GROUP BY r.respondent_role");
+    $split->execute([$campaignId]);
+    $out['by_role'] = $split->fetchAll(PDO::FETCH_ASSOC);
+
+    $tp = $pdo->prepare("SELECT CASE WHEN COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.context_json,'$.trial_days_remaining')), '') != ''
+            THEN 'trial_or_unpaid' ELSE COALESCE(JSON_UNQUOTE(JSON_EXTRACT(r.context_json,'$.subscription_status')),'unknown') END AS seg,
+            COUNT(DISTINCT r.id) AS n
+        FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = ? AND COALESCE(i.is_test, 0) = 0
+        GROUP BY seg");
+    $tp->execute([$campaignId]);
+    $out['by_subscription'] = $tp->fetchAll(PDO::FETCH_ASSOC);
+
+    $trend = $pdo->prepare("SELECT DATE(r.submitted_at) AS d, COUNT(*) AS n
+        FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = ? AND COALESCE(i.is_test, 0) = 0
+        GROUP BY d ORDER BY d");
+    $trend->execute([$campaignId]);
+    $out['trend'] = $trend->fetchAll(PDO::FETCH_ASSOC);
+
+    $fu = $pdo->prepare("SELECT followup_status, COUNT(*) AS n FROM survey_responses r
+        LEFT JOIN survey_invitations i ON i.id = r.invitation_id
+        WHERE r.campaign_id = ? AND COALESCE(i.is_test, 0) = 0 GROUP BY followup_status");
+    $fu->execute([$campaignId]);
+    $out['followups'] = $fu->fetchAll(PDO::FETCH_ASSOC);
+
+    return $out;
 }

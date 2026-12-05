@@ -7389,6 +7389,27 @@
         "menu_item": "Platform Administration",
         "marketing": "Marketing Outreach"
     },
+    "survey": {
+    "unavailable": "This survey is not currently available.",
+    "optout_done": "You have been opted out of DentaTrak surveys.",
+    "optout_invalid": "This opt-out link is invalid.",
+    "link_invalid": "This survey link is invalid.",
+    "link_invalid_revoked": "This survey link is invalid or has been revoked.",
+    "link_expired": "This survey link has expired.",
+    "link_closed": "This survey is no longer available.",
+    "not_found": "Survey not found.",
+    "preview_requires_admin": "Preview requires administrator access.",
+    "confirmation": "Thank you for sharing your feedback. We appreciate your time and your help in making DentaTrak better.",
+    "validation_required": "Please complete the required questions.",
+    "submit_error": "Something went wrong submitting your response. Please try again.",
+    "preview_banner": "Administrator preview — submissions are not recorded.",
+    "phi_notice": "Please do not include patient names, patient information or other protected health information in your responses.",
+    "required_aria": "required",
+    "optional": "(optional)",
+    "disclosure": "Your response is associated with you and your practice so we can follow up appropriately.",
+    "preview_submit": "Preview submit (not recorded)",
+    "submit": "Submit feedback"
+},
     "announcements": {
         "region_label": "Announcements",
         "dismiss": "Dismiss announcement"

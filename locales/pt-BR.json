@@ -7336,6 +7336,27 @@
         "announcements": "Anúncios",
         "announcements_subtitle": "Avisos agendados direcionados a públicos específicos, exibidos aos usuários abaixo do cabeçalho do aplicativo."
     },
+    "survey": {
+    "unavailable": "Esta pesquisa não está disponível no momento.",
+    "optout_done": "Você cancelou o recebimento de pesquisas do DentaTrak.",
+    "optout_invalid": "Este link de cancelamento é inválido.",
+    "link_invalid": "Este link de pesquisa é inválido.",
+    "link_invalid_revoked": "Este link de pesquisa é inválido ou foi revogado.",
+    "link_expired": "Este link de pesquisa expirou.",
+    "link_closed": "Esta pesquisa não está mais disponível.",
+    "not_found": "Pesquisa não encontrada.",
+    "preview_requires_admin": "A visualização requer acesso de administrador.",
+    "confirmation": "Obrigado por compartilhar seu feedback. Agradecemos seu tempo e sua ajuda para melhorar o DentaTrak.",
+    "validation_required": "Responda às perguntas obrigatórias.",
+    "submit_error": "Ocorreu um erro ao enviar sua resposta. Tente novamente.",
+    "preview_banner": "Visualização de administrador — as respostas não são registradas.",
+    "phi_notice": "Não inclua nomes de pacientes, informações de pacientes ou outras informações de saúde protegidas em suas respostas.",
+    "required_aria": "obrigatório",
+    "optional": "(opcional)",
+    "disclosure": "Sua resposta está associada a você e ao seu consultório para que possamos acompanhar adequadamente.",
+    "preview_submit": "Enviar visualização (não registrada)",
+    "submit": "Enviar feedback"
+},
     "announcements": {
         "region_label": "Anúncios",
         "dismiss": "Dispensar anúncio"

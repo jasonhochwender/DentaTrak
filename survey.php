@@ -16,9 +16,14 @@ require_once __DIR__ . '/api/session.php';
 require_once __DIR__ . '/api/rate-limit.php';
 require_once __DIR__ . '/api/survey-store.php';
 require_once __DIR__ . '/api/dev-tools-access.php';
+require_once __DIR__ . '/api/feature-flags.php';
+require_once __DIR__ . '/api/i18n.php';
 
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+header('X-Robots-Tag: noindex, nofollow');
 
 $appName = 'DentaTrak';
 $message = '';
@@ -38,12 +43,12 @@ if (isset($_GET['optout'])) {
         if ($email && hash_equals(hash_hmac('sha256', $email, 'dt-survey-optout'), $sig)) {
             $pdo->prepare("INSERT INTO survey_opt_outs (user_id, email, scope) VALUES (?, ?, 'surveys')")
                 ->execute([(int)$uid, $email]);
-            $message = 'You have been opted out of DentaTrak surveys.';
+            $message = t("survey.optout_done");
         } else {
-            $error = 'This opt-out link is invalid.';
+            $error = t("survey.optout_invalid");
         }
     } else {
-        $error = 'This opt-out link is invalid.';
+        $error = t("survey.optout_invalid");
     }
     renderSurveyShell($appName, $message, $error);
     exit;
@@ -55,6 +60,9 @@ if (function_exists('checkRateLimit')) {
     checkRateLimit($pdo, 'survey_' . $ip, 20, 300); // 20 requests / 5 min per IP
 }
 
+$feedbackEnabled = !function_exists("isFeatureEnabled") || isFeatureEnabled("CUSTOMER_FEEDBACK");
+if (!$feedbackEnabled) { renderSurveyShell($appName, "", t("survey.unavailable")); exit; }
+
 $isPreview = false;
 $inv = null;
 $version = null;
@@ -63,9 +71,9 @@ $survey = null;
 // ---------- Admin preview ----------
 if (isset($_GET['preview'])) {
     $userEmail = $_SESSION['user_email'] ?? '';
-    if (!$dev && !isSuperUser($appConfig, $userEmail)) {
+    if (empty($_SESSION['db_user_id']) || !isSuperUser($appConfig, $userEmail)) {
         http_response_code(403);
-        renderSurveyShell($appName, '', 'Preview requires administrator access.');
+        renderSurveyShell($appName, '', t("survey.preview_requires_admin"));
         exit;
     }
     $sid = (int)($_GET['sid'] ?? 0);
@@ -78,7 +86,7 @@ if (isset($_GET['preview'])) {
         $version = $v->fetch(PDO::FETCH_ASSOC);
     }
     if (!$survey || !$version) {
-        renderSurveyShell($appName, '', 'Survey not found.');
+        renderSurveyShell($appName, '', t("survey.not_found"));
         exit;
     }
     $isPreview = true;
@@ -86,7 +94,7 @@ if (isset($_GET['preview'])) {
     // ---------- Token access ----------
     $token = $_GET['t'] ?? ($_POST['t'] ?? '');
     if (!is_string($token) || strlen($token) < 20 || strlen($token) > 200) {
-        renderSurveyShell($appName, '', 'This survey link is invalid.');
+        renderSurveyShell($appName, '', t("survey.link_invalid"));
         exit;
     }
     $q = $pdo->prepare("SELECT i.*, c.status AS campaign_status, c.name AS campaign_name
@@ -95,21 +103,21 @@ if (isset($_GET['preview'])) {
     $q->execute([hash('sha256', $token)]);
     $inv = $q->fetch(PDO::FETCH_ASSOC);
     if (!$inv) {
-        renderSurveyShell($appName, '', 'This survey link is invalid or has been revoked.');
+        renderSurveyShell($appName, '', t("survey.link_invalid_revoked"));
         exit;
     }
     if ($inv['expires_at'] && strtotime($inv['expires_at']) < time() && $inv['status'] !== 'completed') {
         $pdo->prepare("UPDATE survey_invitations SET status = 'expired' WHERE id = ? AND status NOT IN ('completed','expired')")
             ->execute([$inv['id']]);
-        renderSurveyShell($appName, '', 'This survey link has expired.');
+        renderSurveyShell($appName, '', t("survey.link_expired"));
         exit;
     }
     if ($inv['status'] === 'revoked' || $inv['status'] === 'cancelled' || $inv['campaign_status'] === 'cancelled') {
-        renderSurveyShell($appName, '', 'This survey is no longer available.');
+        renderSurveyShell($appName, '', t("survey.link_closed"));
         exit;
     }
     if ($inv['status'] === 'completed') {
-        renderSurveyShell($appName, 'Thank you for sharing your feedback. We appreciate your time and your help in making DentaTrak better.', '');
+        renderSurveyShell($appName, t("survey.confirmation"), '');
         exit;
     }
     if ($inv['status'] === 'sent' || $inv['status'] === 'pending') {
@@ -121,7 +129,7 @@ if (isset($_GET['preview'])) {
     $v->execute([$inv['campaign_id']]);
     $version = $v->fetch(PDO::FETCH_ASSOC);
     if (!$version) {
-        renderSurveyShell($appName, '', 'Survey not found.');
+        renderSurveyShell($appName, '', t("survey.not_found"));
         exit;
     }
     $survey = ['title' => $version['title'], 'intro_text' => $version['intro_text']];
@@ -149,16 +157,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isPreview) {
     $consentChoice = $_POST['consent'] ?? 'private';
     $res = dtSurveySubmit($pdo, $inv, $version, $answers, $consentChoice);
     if ($res['ok']) {
-        renderSurveyShell($appName, 'Thank you for sharing your feedback. We appreciate your time and your help in making DentaTrak better.', '');
+        renderSurveyShell($appName, t("survey.confirmation"), '');
         exit;
     }
     if (($res['error'] ?? '') === 'already_completed') {
-        renderSurveyShell($appName, 'Thank you for sharing your feedback. We appreciate your time and your help in making DentaTrak better.', '');
+        renderSurveyShell($appName, t("survey.confirmation"), '');
         exit;
     }
     $error = ($res['error'] ?? '') === 'validation'
-        ? 'Please complete the required questions.'
-        : 'Something went wrong submitting your response. Please try again.';
+        ? t("survey.validation_required")
+        : t("survey.submit_error");
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $isPreview) {
     $message = 'Preview mode — your answers were not recorded.';
 }
@@ -225,7 +233,7 @@ function renderSurveyForm(string $appName, array $survey, array $def, array $que
     </style></head><body><div class="wrap">
     <div class="brand"><?= htmlspecialchars($appName) ?></div>
     <div class="card">
-    <?php if ($isPreview): ?><p class="preview">Administrator preview — submissions are not recorded.</p><?php endif; ?>
+    <?php if ($isPreview): ?><p class="preview"><?= htmlspecialchars(t('survey.preview_banner')) ?></p><?php endif; ?>
     <h1><?= htmlspecialchars($survey['title']) ?></h1>
     <?php if (!empty($survey['intro_text'])): ?><p class="intro"><?= nl2br(htmlspecialchars($survey['intro_text'])) ?></p><?php endif; ?>
     </div>
@@ -235,14 +243,14 @@ function renderSurveyForm(string $appName, array $survey, array $def, array $que
     <?php if ($error): ?><p class="err" role="alert"><?= htmlspecialchars($error) ?></p><?php endif; ?>
     <?php if ($message): ?><p class="ok"><?= htmlspecialchars($message) ?></p><?php endif; ?>
     <div class="card">
-    <p class="phinote">Please do not include patient names, patient information or other protected health information in your responses.</p>
+    <p class="phinote"><?= htmlspecialchars(t('survey.phi_notice')) ?></p>
     <?php foreach ($questions as $i => $q):
         $key = 'q_' . $q['key'];
         $posted = $_POST[$key] ?? null;
     ?>
     <fieldset>
         <legend><?= ($i + 1) . '. ' . htmlspecialchars($q['label']) ?>
-            <?php if (!empty($q['required'])): ?><span class="req" aria-label="required">*</span><?php else: ?><span class="opt">(optional)</span><?php endif; ?>
+            <?php if (!empty($q['required'])): ?><span class="req" aria-label="<?= htmlspecialchars(t('survey.required_aria')) ?>">*</span><?php else: ?><span class="opt"><?= htmlspecialchars(t('survey.optional')) ?></span><?php endif; ?>
         </legend>
         <div class="labels">
         <?php if ($q['type'] === 'rating5'): ?>
@@ -289,8 +297,8 @@ function renderSurveyForm(string $appName, array $survey, array $def, array $que
     </div>
     <?php endif; ?>
 
-    <p class="disclosure">Your response is associated with you and your practice so we can follow up appropriately.</p>
-    <button type="submit"><?= $isPreview ? 'Preview submit (not recorded)' : 'Submit feedback' ?></button>
+    <p class="disclosure"><?= htmlspecialchars(t('survey.disclosure')) ?></p>
+    <button type="submit"><?= $isPreview ? t('survey.preview_submit') : t('survey.submit') ?></button>
     </div>
     </form>
     </div></body></html>

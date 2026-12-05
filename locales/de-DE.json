@@ -7336,6 +7336,27 @@
         "announcements": "Ankündigungen",
         "announcements_subtitle": "Geplante Mitteilungen an definierte Zielgruppen, die Benutzern unterhalb der App-Kopfzeile angezeigt werden."
     },
+    "survey": {
+    "unavailable": "Diese Umfrage ist derzeit nicht verfügbar.",
+    "optout_done": "Sie wurden von DentaTrak-Umfragen abgemeldet.",
+    "optout_invalid": "Dieser Abmeldelink ist ungültig.",
+    "link_invalid": "Dieser Umfragelink ist ungültig.",
+    "link_invalid_revoked": "Dieser Umfragelink ist ungültig oder wurde widerrufen.",
+    "link_expired": "Dieser Umfragelink ist abgelaufen.",
+    "link_closed": "Diese Umfrage ist nicht mehr verfügbar.",
+    "not_found": "Umfrage nicht gefunden.",
+    "preview_requires_admin": "Die Vorschau erfordert Administratorzugriff.",
+    "confirmation": "Vielen Dank für Ihr Feedback. Wir schätzen Ihre Zeit und Ihre Hilfe, DentaTrak zu verbessern.",
+    "validation_required": "Bitte beantworten Sie die Pflichtfragen.",
+    "submit_error": "Beim Senden Ihrer Antwort ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+    "preview_banner": "Administratorvorschau — Antworten werden nicht gespeichert.",
+    "phi_notice": "Bitte geben Sie in Ihren Antworten keine Patientennamen, Patienteninformationen oder andere geschützte Gesundheitsdaten an.",
+    "required_aria": "erforderlich",
+    "optional": "(optional)",
+    "disclosure": "Ihre Antwort wird Ihnen und Ihrer Praxis zugeordnet, damit wir angemessen nachfassen können.",
+    "preview_submit": "Vorschau absenden (wird nicht gespeichert)",
+    "submit": "Feedback senden"
+},
     "announcements": {
         "region_label": "Ankündigungen",
         "dismiss": "Ankündigung schließen"

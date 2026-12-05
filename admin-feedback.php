@@ -22,11 +22,12 @@ require_once __DIR__ . '/api/survey-store.php';
 require_once __DIR__ . '/admin-layout.php';
 
 $userEmail = $_SESSION['user_email'] ?? '';
-$isDev = ($appConfig['current_environment'] ?? '') === 'development';
-if (!isSuperUser($appConfig, $userEmail) && !$isDev) {
+if (!isSuperUser($appConfig, $userEmail)) {
     header('Location: main.php');
     exit;
 }
+require_once __DIR__ . '/api/feature-flags.php';
+if (!isFeatureEnabled('CUSTOMER_FEEDBACK')) { echo 'Customer Feedback is disabled (CUSTOMER_FEEDBACK flag).'; exit; }
 if (!dtSurveySchemaReady($pdo)) {
     echo 'Survey schema not installed — run migrations/2026_12_04_customer_feedback.php';
     exit;
@@ -89,7 +90,9 @@ details{margin-top:6px}
 
 <?php
 // ---------- Shared data ----------
-$campaigns = $pdo->query("SELECT c.*, s.title AS survey_title, s.id AS survey_id
+$campaigns = $pdo->query("SELECT c.*, s.title AS survey_title, s.id AS survey_id,
+    (SELECT COUNT(*) FROM survey_invitations i WHERE i.campaign_id = c.id) AS invitations,
+    (SELECT COUNT(*) FROM survey_invitations i WHERE i.campaign_id = c.id AND i.status = 'completed') AS completed
     FROM survey_campaigns c JOIN survey_versions v ON v.id = c.survey_version_id JOIN surveys s ON s.id = v.survey_id
     ORDER BY c.updated_at DESC")->fetchAll(PDO::FETCH_ASSOC);
 $surveys = $pdo->query("SELECT s.*, v.version_no FROM surveys s LEFT JOIN survey_versions v ON v.id = s.current_version_id ORDER BY s.updated_at DESC")->fetchAll(PDO::FETCH_ASSOC);
@@ -174,6 +177,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         <td>
             <button class="small" onclick="editCampaign(<?= (int)$c['id'] ?>)">Edit</button>
             <button class="small gray" onclick="audiencePreview(<?= (int)$c['id'] ?>)">Audience</button>
+            <button class="small gray" onclick="campaignReport(<?= (int)$c['id'] ?>)">Report</button>
             <button class="small gray" onclick="testInvite(<?= (int)$c['id'] ?>)">Test invite</button>
             <?php if ($c['status'] === 'draft' || $c['status'] === 'paused'): ?><button class="small" onclick="campStatus(<?= (int)$c['id'] ?>,'active')">Activate</button><?php endif; ?>
             <?php if ($c['status'] === 'active'): ?><button class="small gray" onclick="campStatus(<?= (int)$c['id'] ?>,'paused')">Pause</button>
@@ -433,7 +437,13 @@ async function saveCampaign() {
 }
 async function campStatus(id, status) {
     if (status === 'active' && !confirm('Activate this campaign? Customer invitations may be delivered on the next worker pass.')) return;
-    const j = await api('set_campaign_status', {id, status}); if (j.ok) reload('Campaign ' + status);
+    let j = await api('set_campaign_status', {id, status});
+    if (!j.ok && j.error === 'broad_audience_confirm_required') {
+        if (confirm(`Broad audience: ${j.recipients} recipients (${j.exclusions} excluded). Activate anyway?`)) {
+            j = await api('set_campaign_status', {id, status, broad_confirm: true});
+        }
+    }
+    if (j.ok) reload('Campaign ' + status);
 }
 async function audiencePreview(id) {
     const j = await api('audience_preview', {id});
@@ -447,6 +457,43 @@ async function audiencePreview(id) {
         j.exclusions.map(e => `<tr><td>${e.practice_name || ''}</td><td>${e.email || ''}</td><td>${e.reason}</td></tr>`).join('') +
         `</table></details>`;
 }
+async function campaignReport(id) {
+    const j = await api('campaign_report', {campaign_id: id});
+    if (!j.ok) return;
+    const r = j.report, f = r.funnel || {};
+    document.getElementById('audience-panel').style.display = 'block';
+    let html = `<h4>Campaign report</h4><div class="fb-grid">` +
+        `<div class="fb-kpi"><div class="n">${f.materialized||0}</div><div class="l">Invitations</div></div>` +
+        `<div class="fb-kpi"><div class="n">${f.sent||0}</div><div class="l">Sent</div></div>` +
+        `<div class="fb-kpi"><div class="n">${f.completed||0}</div><div class="l">Completed</div></div>` +
+        `<div class="fb-kpi"><div class="n">${f.sent ? Math.round(100*f.completed/f.sent)+'%' : '—'}</div><div class="l">Rate (${f.completed||0}/${f.sent||0})</div></div>` +
+        `<div class="fb-kpi"><div class="n">${f.practices||0}</div><div class="l">Practices</div></div></div>`;
+    if (r.distributions && r.distributions.length) {
+        html += '<details open><summary>Score distributions</summary><table class="fb"><tr><th>Question</th><th>Value</th><th>n</th></tr>' +
+            r.distributions.map(d => `<tr><td>${d.question_key}</td><td>${d.v}</td><td>${d.n}</td></tr>`).join('') + '</table></details>';
+    }
+    if (r.by_role && r.by_role.length) {
+        html += '<details open><summary>Owner vs staff</summary><table class="fb"><tr><th>Role</th><th>n</th><th>Avg ease</th><th>Avg responsiveness</th></tr>' +
+            r.by_role.map(d => `<tr><td>${d.respondent_role}</td><td>${d.n}</td><td>${d.avg_ease?Number(d.avg_ease).toFixed(2):'—'}</td><td>${d.avg_resp?Number(d.avg_resp).toFixed(2):'—'}</td></tr>`).join('') + '</table></details>';
+    }
+    if (r.by_subscription && r.by_subscription.length) {
+        html += '<details><summary>By subscription segment</summary><table class="fb"><tr><th>Segment</th><th>n</th></tr>' +
+            r.by_subscription.map(d => `<tr><td>${d.seg}</td><td>${d.n}</td></tr>`).join('') + '</table></details>';
+    }
+    if (r.trend && r.trend.length) {
+        html += '<details><summary>Response trend</summary><table class="fb"><tr><th>Date</th><th>n</th></tr>' +
+            r.trend.map(d => `<tr><td>${d.d}</td><td>${d.n}</td></tr>`).join('') + '</table></details>';
+    }
+    html += `<p><button class="small" onclick="recordStat(${id})">Record marketing statistic (provenance)</button></p>`;
+    document.getElementById('audience-out').innerHTML = html;
+}
+async function recordStat(cid) {
+    const key = prompt('Metric key (e.g. ease_of_use, value):', 'ease_of_use');
+    if (!key) return;
+    const j = await api('record_marketing_stat', {campaign_id: cid, metric_key: key});
+    if (j.ok) flash('ok', 'Statistic recorded with provenance (not published)');
+}
+
 async function testInvite(id) {
     const email = prompt('Send a test invitation to which admin email?', '<?= h($userEmail) ?>');
     if (!email) return;
@@ -476,7 +523,10 @@ async function viewResponse(id) {
             `</div>`).join('') +
         `<p><strong>Follow-up:</strong> <select id="fu_${d.id}">` +
         ['new','required','in_progress','resolved','no_action'].map(s => `<option ${d.followup_status===s?'selected':''}>${s}</option>`).join('') +
-        `</select> <input type="text" id="fun_${d.id}" placeholder="note" style="width:300px">
+        `</select> <select id="fp_${d.id}">` +
+        ['low','normal','high','urgent'].map(p => `<option ${d.followup_priority===p?'selected':''}>${p}</option>`).join('') +
+        `</select> <input type="date" id="fd_${d.id}" value="${d.followup_due||''}">
+        <input type="text" id="fun_${d.id}" placeholder="note" style="width:220px">
          <button class="small" onclick="setFollowup(${d.id})">Update</button>
          <button class="small red" onclick="withdrawConsent(${d.id})">Withdraw marketing consent</button></p>`;
 }
@@ -490,6 +540,7 @@ async function redactAnswer(id) {
 async function reviewed(id) { const j = await api('mark_reviewed', {answer_id: id}); if (j.ok) reload('Marked reviewed'); }
 async function setFollowup(id) {
     const j = await api('set_followup', {id, status: document.getElementById('fu_' + id).value, notes: document.getElementById('fun_' + id).value});
+    await api('set_followup_meta', {id, priority: document.getElementById('fp_' + id).value, due: document.getElementById('fd_' + id).value});
     if (j.ok) reload('Follow-up updated');
 }
 async function withdrawConsent(rid) {

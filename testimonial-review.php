@@ -9,6 +9,10 @@ require_once __DIR__ . '/api/appConfig.php';
 require_once __DIR__ . '/api/survey-store.php';
 
 header('Referrer-Policy: no-referrer');
+header('Cache-Control: no-store');
+header('X-Robots-Tag: noindex, nofollow');
+require_once __DIR__ . '/api/feature-flags.php';
+if (function_exists('isFeatureEnabled') && !isFeatureEnabled('CUSTOMER_FEEDBACK')) { http_response_code(404); exit; }
 
 $token = $_GET['t'] ?? ($_POST['t'] ?? '');
 $message = '';

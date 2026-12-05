@@ -7336,6 +7336,27 @@
         "announcements": "Annonces",
         "announcements_subtitle": "Avis planifiés ciblés par audience, affichés aux utilisateurs sous l’en-tête de l’application."
     },
+    "survey": {
+    "unavailable": "Ce sondage n'est pas disponible actuellement.",
+    "optout_done": "Vous avez été désinscrit des sondages DentaTrak.",
+    "optout_invalid": "Ce lien de désinscription est invalide.",
+    "link_invalid": "Ce lien de sondage est invalide.",
+    "link_invalid_revoked": "Ce lien de sondage est invalide ou a été révoqué.",
+    "link_expired": "Ce lien de sondage a expiré.",
+    "link_closed": "Ce sondage n'est plus disponible.",
+    "not_found": "Sondage introuvable.",
+    "preview_requires_admin": "L'aperçu nécessite un accès administrateur.",
+    "confirmation": "Merci d'avoir partagé vos commentaires. Nous apprécions votre temps et votre aide pour améliorer DentaTrak.",
+    "validation_required": "Veuillez répondre aux questions obligatoires.",
+    "submit_error": "Une erreur s'est produite lors de l'envoi de votre réponse. Veuillez réessayer.",
+    "preview_banner": "Aperçu administrateur — les réponses ne sont pas enregistrées.",
+    "phi_notice": "Veuillez ne pas inclure de noms de patients, de renseignements sur les patients ou d'autres renseignements de santé protégées dans vos réponses.",
+    "required_aria": "obligatoire",
+    "optional": "(facultatif)",
+    "disclosure": "Votre réponse est associée à vous et à votre cabinet afin que nous puissions assurer un suivi approprié.",
+    "preview_submit": "Envoyer l'aperçu (non enregistré)",
+    "submit": "Envoyer mes commentaires"
+},
     "announcements": {
         "region_label": "Annonces",
         "dismiss": "Fermer l’annonce"

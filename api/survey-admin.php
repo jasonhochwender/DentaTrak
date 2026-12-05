@@ -14,8 +14,7 @@ require_once __DIR__ . '/survey-store.php';
 header('Content-Type: application/json');
 
 $userEmail = $_SESSION['user_email'] ?? '';
-$isDev = ($appConfig['current_environment'] ?? '') === 'development';
-if (!isSuperUser($appConfig, $userEmail) && !$isDev) {
+if (empty($_SESSION['db_user_id']) || !isSuperUser($appConfig, $userEmail)) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'forbidden']);
     exit;
@@ -188,6 +187,20 @@ switch ($action) {
             'archived' => [],
         ];
         if (!in_array($st, $allowed[$from] ?? [], true)) dtAErr('transition_not_allowed');
+        if ($st === 'active') {
+            $cRow = $pdo->prepare("SELECT audience_json FROM survey_campaigns WHERE id = ?");
+            $cRow->execute([$id]);
+            $aud = dtSurveyDecodeJson($cRow->fetchColumn() ?: null);
+            $resolved = dtSurveyResolveAudience($pdo, $aud);
+            $count = count($resolved['recipients']);
+            if ($count === 0) dtAErr('no_eligible_recipients');
+            $broad = !empty($aud['all']) || $count > 50;
+            if ($broad && empty($body['broad_confirm'])) {
+                echo json_encode(['ok' => false, 'error' => 'broad_audience_confirm_required',
+                    'recipients' => $count, 'exclusions' => count($resolved['exclusions'])]);
+                exit;
+            }
+        }
         $pdo->prepare("UPDATE survey_campaigns SET status = ?, activated_at = IF(? = 'active' AND activated_at IS NULL, NOW(), activated_at) WHERE id = ?")
             ->execute([$st, $st, $id]);
         if ($st === 'cancelled' || $st === 'completed') {
@@ -221,6 +234,7 @@ switch ($action) {
             (campaign_id, practice_id, user_id, respondent_role, token_hash, status, is_test, send_after, sent_at, expires_at)
             VALUES (?, ?, ?, 'staff', ?, 'sent', 1, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 45 DAY))")
             ->execute([$id, $pid ?: 1, $user['id'], $t['hash']]);
+        $pdo->prepare("UPDATE survey_invitations SET token_enc = ? WHERE id = ?")->execute([dtSurveyTokenEncrypt($t['token'], $appConfig), (int)$pdo->lastInsertId()]);
         $invId = (int)$pdo->lastInsertId();
         $url = dtSurveyInviteUrl($appConfig, $t['token']);
         require_once __DIR__ . '/survey-email.php';
@@ -437,6 +451,52 @@ switch ($action) {
         $pdo->prepare("UPDATE survey_consents SET status = 'withdrawn', withdrawn_at = NOW() WHERE response_id = ?")->execute([$rid]);
         $pdo->prepare("UPDATE survey_testimonials SET status = 'withdrawn' WHERE response_id = ? AND status IN ('candidate','draft','pending_approval','approved','published')")->execute([$rid]);
         dtSurveyAudit($pdo, $actorId, 'consent_withdraw', 'response', $rid);
+        dtAOk();
+    }
+
+    case 'record_marketing_stat': {
+        $cid = (int)($body['campaign_id'] ?? 0);
+        $key = preg_replace('/[^a-z0-9_.]/', '', strtolower((string)($body['metric_key'] ?? '')));
+        if (!$cid || $key === '') dtAErr('campaign_and_metric_required');
+        $camp = $pdo->prepare("SELECT c.*, v.survey_id FROM survey_campaigns c JOIN survey_versions v ON v.id = c.survey_version_id WHERE c.id = ?");
+        $camp->execute([$cid]);
+        $cr = $camp->fetch(PDO::FETCH_ASSOC) ?: dtAErr('not_found', 404);
+        $agg = dtSurveyAggregate($pdo, ['campaign_id' => $cid]);
+        $value = $body['metric_value'] ?? null;
+        if ($value === null && isset($agg['per_question'][$key])) {
+            $value = $agg['per_question'][$key]['avg_num'];
+        }
+        $pdo->prepare("INSERT INTO survey_marketing_stats
+            (survey_id, survey_version_id, campaign_id, metric_key, metric_value, sample_size, methodology, period_end, computed_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, CURDATE(), ?)")
+            ->execute([$cr['survey_id'], $cr['survey_version_id'], $cid, $key, $value,
+                $agg['responses'], $body['methodology'] ?? 'avg of non-N/A numeric answers; test invites excluded', $actorId]);
+        dtSurveyAudit($pdo, $actorId, 'marketing_stat_record', 'campaign', $cid, ['metric' => $key]);
+        dtAOk(['stat_id' => (int)$pdo->lastInsertId()]);
+    }
+    case 'list_marketing_stats': {
+        $rows = $pdo->query("SELECT * FROM survey_marketing_stats ORDER BY computed_at DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+        dtAOk(['stats' => $rows]);
+    }
+    case 'campaign_report': {
+        $cid = (int)($body['campaign_id'] ?? $_GET['campaign_id'] ?? 0);
+        dtAOk(['report' => dtSurveyReporting($pdo, $cid)]);
+    }
+    case 'set_followup_meta': {
+        $id = (int)($body['id'] ?? 0);
+        $prio = in_array($body['priority'] ?? '', ['low','normal','high','urgent'], true) ? $body['priority'] : 'normal';
+        $due = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($body['due'] ?? '')) ? $body['due'] : null;
+        $pdo->prepare("UPDATE survey_responses SET followup_priority = ?, followup_due = ? WHERE id = ?")
+            ->execute([$prio, $due, $id]);
+        dtSurveyAudit($pdo, $actorId, 'followup_meta', 'response', $id);
+        dtAOk();
+    }
+    case 'dismiss_invite': {
+        // Authenticated user dismisses their own dashboard invite.
+        $iid = (int)($body['invitation_id'] ?? 0);
+        $uid = (int)($_SESSION['db_user_id'] ?? 0);
+        $pdo->prepare("UPDATE survey_invitations SET dismissed_at = NOW() WHERE id = ? AND user_id = ? AND status IN ('pending','sent','opened')")
+            ->execute([$iid, $uid]);
         dtAOk();
     }
 

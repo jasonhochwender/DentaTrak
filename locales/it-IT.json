@@ -7336,6 +7336,27 @@
         "announcements": "Annunci",
         "announcements_subtitle": "Avvisi programmati con pubblico specifico, mostrati agli utenti sotto l’intestazione dell’app."
     },
+    "survey": {
+    "unavailable": "Questo sondaggio non è attualmente disponibile.",
+    "optout_done": "È stata annullata l'iscrizione ai sondaggi DentaTrak.",
+    "optout_invalid": "Questo link di annullamento non è valido.",
+    "link_invalid": "Questo link del sondaggio non è valido.",
+    "link_invalid_revoked": "Questo link del sondaggio non è valido o è stato revocato.",
+    "link_expired": "Questo link del sondaggio è scaduto.",
+    "link_closed": "Questo sondaggio non è più disponibile.",
+    "not_found": "Sondage non trouvé.",
+    "preview_requires_admin": "L'anteprima richiede l'accesso amministratore.",
+    "confirmation": "Grazie per aver condiviso il tuo feedback. Apprezziamo il tuo tempo e il tuo aiuto per migliorare DentaTrak.",
+    "validation_required": "Completa le domande obbligatorie.",
+    "submit_error": "Si è verificato un errore durante l'invio della risposta. Riprova.",
+    "preview_banner": "Anteprima amministratore — le risposte non vengono registrate.",
+    "phi_notice": "Non includere nomi di pazienti, informazioni sui pazienti o altre informazioni sanitarie protette nelle tue risposte.",
+    "required_aria": "obbligatorio",
+    "optional": "(facoltativo)",
+    "disclosure": "La tua risposta è associata a te e al tuo studio in modo da poter effettuare un follow-up appropriato.",
+    "preview_submit": "Invia anteprima (non registrata)",
+    "submit": "Invia feedback"
+},
     "announcements": {
         "region_label": "Annunci",
         "dismiss": "Chiudi annuncio"

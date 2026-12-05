@@ -7380,6 +7380,27 @@
         "announcements": "Anuncios",
         "announcements_subtitle": "Avisos programados dirigidos a audiencias específicas que se muestran a los usuarios debajo del encabezado de la aplicación."
     },
+    "survey": {
+    "unavailable": "Esta encuesta no está disponible actualmente.",
+    "optout_done": "Ha cancelado la suscripción a las encuestas de DentaTrak.",
+    "optout_invalid": "Este enlace de cancelación no es válido.",
+    "link_invalid": "Este enlace de encuesta no es válido.",
+    "link_invalid_revoked": "Este enlace de encuesta no es válido o ha sido revocado.",
+    "link_expired": "Este enlace de encuesta ha caducado.",
+    "link_closed": "Esta encuesta ya no está disponible.",
+    "not_found": "Encuesta no encontrada.",
+    "preview_requires_admin": "La vista previa requiere acceso de administrador.",
+    "confirmation": "Gracias por compartir sus comentarios. Agradecemos su tiempo y su ayuda para mejorar DentaTrak.",
+    "validation_required": "Complete las preguntas obligatorias.",
+    "submit_error": "Se produjo un error al enviar su respuesta. Inténtelo de nuevo.",
+    "preview_banner": "Vista previa de administrador: las respuestas no se registran.",
+    "phi_notice": "No incluya nombres de pacientes, información de pacientes ni otra información de salud protegida en sus respuestas.",
+    "required_aria": "obligatorio",
+    "optional": "(opcional)",
+    "disclosure": "Su respuesta está asociada con usted y su consulta para que podamos dar seguimiento adecuadamente.",
+    "preview_submit": "Enviar vista previa (no se registra)",
+    "submit": "Enviar comentarios"
+},
     "announcements": {
         "region_label": "Anuncios",
         "dismiss": "Descartar anuncio"

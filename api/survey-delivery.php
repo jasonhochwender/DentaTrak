@@ -7,6 +7,7 @@
 require_once __DIR__ . '/survey-store.php';
 require_once __DIR__ . '/survey-email.php';
 require_once __DIR__ . '/notification-preferences.php';
+require_once __DIR__ . '/feature-flags.php';
 
 function dtSurveyOptOutUrl(array $appConfig, int $userId, string $email): string
 {
@@ -45,7 +46,10 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
     $campaigns = $pdo->query("SELECT * FROM survey_campaigns WHERE status = 'active'")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($campaigns as $campaign) {
         $stats['campaigns']++;
-        $m = dtSurveyMaterialize($pdo, $campaign);
+        $m = dtSurveyMaterialize($pdo, $campaign, $appConfig);
+        $resolved = dtSurveyResolveAudience($pdo, dtSurveyDecodeJson($campaign["audience_json"] ?? null));
+        $eligibleUsers = [];
+        foreach ($resolved["recipients"] as $r) $eligibleUsers[(int)$r["user_id"]] = true;
         $stats['materialized'] += $m['created'];
 
         $due = $pdo->prepare("SELECT * FROM survey_invitations
@@ -53,7 +57,7 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
             LIMIT 200");
         $due->execute([$campaign['id']]);
         foreach ($due->fetchAll(PDO::FETCH_ASSOC) as $inv) {
-            $skip = dtSurveyRevalidate($pdo, $inv, $campaign);
+            $skip = dtSurveyRevalidate($pdo, $inv, $campaign, $eligibleUsers);
             if ($skip) {
                 $pdo->prepare("UPDATE survey_invitations SET status = 'cancelled' WHERE id = ? AND status = 'pending'")
                     ->execute([$inv['id']]);
@@ -124,7 +128,7 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
                     WHERE id = ? AND status IN ('sent','opened') AND reminder_count < ?");
                 $claim->execute([$inv['id'], $maxR]);
                 if ($claim->rowCount() === 0) continue;
-                $skip = dtSurveyRevalidate($pdo, $inv, $campaign);
+                $skip = dtSurveyRevalidate($pdo, $inv, $campaign, $eligibleUsers);
                 if ($skip) { $stats['skipped'][] = ['invitation' => $inv['id'], 'reason' => $skip]; continue; }
 
                 $uq = $pdo->prepare("SELECT email, first_name FROM users WHERE id = ?");
