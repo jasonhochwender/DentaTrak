@@ -519,6 +519,10 @@ function dtSurveyTokenKey(array $appConfig): string
 {
     $k = getenv('SURVEY_TOKEN_KEY') ?: ($_ENV['SURVEY_TOKEN_KEY'] ?? '');
     if ($k === '') {
+        // Production REQUIRES a dedicated SURVEY_TOKEN_KEY — never derive
+        // from another secret. The dev-only derivation below exists solely
+        // so local fixtures work without provisioning a key.
+        if (($appConfig['current_environment'] ?? '') !== 'development') return null;
         $k = hash('sha256', ($appConfig['resend_api_key'] ?? 'dt-local') . '|survey-token-v1');
     }
     return substr(hash('sha256', $k, true), 0, 32);
@@ -527,6 +531,7 @@ function dtSurveyTokenKey(array $appConfig): string
 function dtSurveyTokenEncrypt(string $raw, array $appConfig): ?string
 {
     $key = dtSurveyTokenKey($appConfig);
+    if ($key === null) return null;
     $iv = random_bytes(12);
     $tag = '';
     $ct = openssl_encrypt($raw, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
@@ -542,7 +547,9 @@ function dtSurveyTokenDecrypt(?string $enc, array $appConfig): ?string
     $iv = substr($bin, 0, 12);
     $tag = substr($bin, 12, 16);
     $ct = substr($bin, 28);
-    $pt = openssl_decrypt($ct, 'aes-256-gcm', dtSurveyTokenKey($appConfig), OPENSSL_RAW_DATA, $iv, $tag);
+    $key = dtSurveyTokenKey($appConfig);
+    if ($key === null) return null;
+    $pt = openssl_decrypt($ct, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
     return $pt === false ? null : $pt;
 }
 
@@ -701,10 +708,10 @@ function dtSurveyT(string $locale, string $key, array $params = []): string
  * This keeps the token out of repeat request lines (access logs), referers,
  * and makes refreshes/navigation token-free.
  */
-function dtSurveyTokenCookieSet(array $appConfig, string $rawToken): void
+function dtSurveyTokenCookieSet(array $appConfig, string $rawToken): bool
 {
     $enc = dtSurveyTokenEncrypt($rawToken, $appConfig);
-    if (!$enc) return;
+    if (!$enc) return false;
     $path = parse_url($appConfig['app_base_url'] ?? '/', PHP_URL_PATH) ?: '/';
     setcookie('dt_svy', $enc, [
         'expires'  => 0,
@@ -713,6 +720,7 @@ function dtSurveyTokenCookieSet(array $appConfig, string $rawToken): void
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    return true;
 }
 
 /** Resolve a token from the exchange cookie when ?t= is absent. */

@@ -45,8 +45,8 @@ if ($row) {
     if ($expired) {
         $error = $tt('link_expired');
         $row = null;
-    } elseif (isset($_GET['t']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
-        dtSurveyTokenCookieSet($appConfig, $token);
+    } elseif (isset($_GET['t']) && $_SERVER['REQUEST_METHOD'] === 'GET'
+        && dtSurveyTokenCookieSet($appConfig, $token)) {
         header('Location: testimonial-review.php', true, 302);
         exit;
     } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && $row['status'] === 'pending_approval') {
@@ -61,10 +61,12 @@ if ($row) {
                     approved_text = review_text, approved_attribution = ?, customer_attribution = ?,
                     customer_token_hash = NULL WHERE id = ? AND status = 'pending_approval'")
                 ->execute([$chosen, $chosen, $row['id']]);
+            dtSurveyTokenCookieClear($appConfig);
             $message = $tt('approved_msg');
             $row = null;
         } elseif ($decision === 'decline') {
             $pdo->prepare("UPDATE survey_testimonials SET status = 'rejected', customer_token_hash = NULL WHERE id = ?")->execute([$row['id']]);
+            dtSurveyTokenCookieClear($appConfig);
             $message = $tt('declined_msg');
             $row = null;
         }

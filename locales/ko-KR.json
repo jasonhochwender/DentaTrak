@@ -7396,7 +7396,10 @@
             "link_invalid": "유효하지 않은 승인 링크입니다.",
             "link_expired": "승인 링크가 만료되었습니다."
         },
-        "preview_not_recorded": "미리보기 모드 — 응답이 기록되지 않았습니다."
+        "preview_not_recorded": "미리보기 모드 — 응답이 기록되지 않았습니다.",
+        "banner_text": "1분 만의 의견을 들려주세요.",
+        "banner_cta": "의견 보내기",
+        "banner_dismiss": "닫기"
     },
     "announcements": {
         "region_label": "공지사항",

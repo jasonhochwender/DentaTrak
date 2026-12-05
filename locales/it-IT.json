@@ -7396,7 +7396,10 @@
             "link_invalid": "Questo link di approvazione non è valido.",
             "link_expired": "Questo link di approvazione è scaduto."
         },
-        "preview_not_recorded": "Modalità anteprima — le tue risposte non sono state registrate."
+        "preview_not_recorded": "Modalità anteprima — le tue risposte non sono state registrate.",
+        "banner_text": "ci piacerebbe il tuo feedback di 1 minuto.",
+        "banner_cta": "Condividi il tuo feedback",
+        "banner_dismiss": "Ignora"
     },
     "announcements": {
         "region_label": "Annunci",

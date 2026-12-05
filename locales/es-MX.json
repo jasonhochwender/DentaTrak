@@ -7440,7 +7440,10 @@
             "link_invalid": "Este enlace de aprobación no es válido.",
             "link_expired": "Este enlace de aprobación ha caducado."
         },
-        "preview_not_recorded": "Modo de vista previa — tus respuestas no se registraron."
+        "preview_not_recorded": "Modo de vista previa — tus respuestas no se registraron.",
+        "banner_text": "nos encantaría tu opinión de 1 minuto.",
+        "banner_cta": "Comparte tu opinión",
+        "banner_dismiss": "Descartar"
     },
     "announcements": {
         "region_label": "Anuncios",

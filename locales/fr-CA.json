@@ -7396,7 +7396,10 @@
             "link_invalid": "Ce lien d'approbation n'est pas valide.",
             "link_expired": "Ce lien d'approbation a expiré."
         },
-        "preview_not_recorded": "Mode aperçu — vos réponses n'ont pas été enregistrées."
+        "preview_not_recorded": "Mode aperçu — vos réponses n'ont pas été enregistrées.",
+        "banner_text": "nous aimerions votre avis en 1 minute.",
+        "banner_cta": "Partagez votre avis",
+        "banner_dismiss": "Ignorer"
     },
     "announcements": {
         "region_label": "Annonces",

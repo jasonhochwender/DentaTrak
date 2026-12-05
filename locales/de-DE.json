@@ -7396,7 +7396,10 @@
             "link_invalid": "Dieser Genehmigungslink ist ungültig.",
             "link_expired": "Dieser Genehmigungslink ist abgelaufen."
         },
-        "preview_not_recorded": "Vorschau-Modus — Ihre Antworten wurden nicht gespeichert."
+        "preview_not_recorded": "Vorschau-Modus — Ihre Antworten wurden nicht gespeichert.",
+        "banner_text": "wir würden uns über 1 Minute Feedback freuen.",
+        "banner_cta": "Feedback geben",
+        "banner_dismiss": "Ausblenden"
     },
     "announcements": {
         "region_label": "Ankündigungen",

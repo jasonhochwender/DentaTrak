@@ -42,6 +42,12 @@ function dtSurveyDeliveryPass(PDO $pdo, array $appConfig, bool $dryRun = false):
 {
     $stats = ['campaigns' => 0, 'materialized' => 0, 'sent' => 0, 'reminded' => 0, 'skipped' => [], 'errors' => []];
     if (!dtSurveySchemaReady($pdo)) return $stats;
+    // Production fails safe without a dedicated SURVEY_TOKEN_KEY — no
+    // deliveries are attempted rather than minting undecryptable tokens.
+    if (dtSurveyTokenKey($appConfig) === null) {
+        $stats['errors'][] = 'SURVEY_TOKEN_KEY missing — delivery aborted';
+        return $stats;
+    }
 
     $campaigns = $pdo->query("SELECT * FROM survey_campaigns WHERE status = 'active'")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($campaigns as $campaign) {

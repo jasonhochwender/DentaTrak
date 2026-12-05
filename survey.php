@@ -126,8 +126,11 @@ if (isset($_GET['preview'])) {
         renderSurveyShell($appName, t("survey.confirmation"), '');
         exit;
     }
-    if (isset($_GET['t']) && $_SERVER['REQUEST_METHOD'] === 'GET') {
-        dtSurveyTokenCookieSet($appConfig, $token);
+    if (isset($_GET['t']) && $_SERVER['REQUEST_METHOD'] === 'GET'
+        && dtSurveyTokenCookieSet($appConfig, $token)) {
+        // Cookie exchange succeeded — serve the form from the clean URL.
+        // If encryption is unavailable we fall through and render here;
+        // no-store + no-referrer headers still apply.
         header('Location: survey.php', true, 302);
         exit;
     }
@@ -168,10 +171,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isPreview) {
     $consentChoice = $_POST['consent'] ?? 'private';
     $res = dtSurveySubmit($pdo, $inv, $version, $answers, $consentChoice);
     if ($res['ok']) {
+        dtSurveyTokenCookieClear($appConfig); // invitation consumed — drop token cookie
         renderSurveyShell($appName, t("survey.confirmation"), '');
         exit;
     }
     if (($res['error'] ?? '') === 'already_completed') {
+        dtSurveyTokenCookieClear($appConfig);
         renderSurveyShell($appName, t("survey.confirmation"), '');
         exit;
     }

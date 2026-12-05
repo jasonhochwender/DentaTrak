@@ -7396,7 +7396,10 @@
             "link_invalid": "Este link de aprovação é inválido.",
             "link_expired": "Este link de aprovação expirou."
         },
-        "preview_not_recorded": "Modo de visualização — suas respostas não foram registradas."
+        "preview_not_recorded": "Modo de visualização — suas respostas não foram registradas.",
+        "banner_text": "adoraríamos sua opinião de 1 minuto.",
+        "banner_cta": "Compartilhe sua opinião",
+        "banner_dismiss": "Dispensar"
     },
     "announcements": {
         "region_label": "Anúncios",
