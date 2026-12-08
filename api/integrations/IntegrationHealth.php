@@ -84,11 +84,20 @@ class IntegrationHealth {
 
     const ALERT_SUB_STOPPED        = 'subscription_stopped';
     const ALERT_SUB_DEGRADED       = 'subscription_delivery_failing';
+    const ALERT_SUB_ORPHANED       = 'subscription_orphaned';
     const ALERT_CHECK_FAILING      = 'health_check_failing';
     const ALERT_EVENTS_FAILING     = 'event_processing_failing';
     const ALERT_QUEUE_BACKLOG      = 'queue_backlog';
     const ALERT_RECONCILE_PENDING  = 'reconciliation_pending';
     const ALERT_RECOVERED          = 'subscription_recovered';
+    // Token-provider credential health (medit, ds_core) - shared generic
+    // types so one policy covers every provider and dedup holds whoever
+    // raises first (health check vs the provider's own refresh sweep).
+    const ALERT_AUTH_EXPIRING      = 'auth_expiring';
+    const ALERT_RECONNECT_REQUIRED = 'auth_reconnect_required';
+    const ALERT_CONNECTION_ERROR   = 'connection_error';
+    /** Refresh-token expiry this close counts as the actionable window. */
+    const AUTH_EXPIRY_ALERT_SECONDS = 86400; // 24h
 
     // ----------------------------------------------------------------------
     // Worker entry point (per-minute pass; interval-gated + locked)
@@ -105,16 +114,26 @@ class IntegrationHealth {
 
         $conns = $pdo->query("
             SELECT * FROM integration_connections
-            WHERE provider = 'open_dental' AND status = 'active' AND sync_enabled = 1
+            WHERE (provider = 'open_dental' AND status = 'active' AND sync_enabled = 1)
+               OR (provider IN ('medit', 'ds_core') AND status IN ('active', 'error', 'reconnect_required') AND sync_enabled = 1)
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         $summary = ['checked' => 0, 'skipped_fresh' => 0, 'locked' => 0, 'errors' => 0];
         foreach ($conns as $connection) {
-            $sub = IntegrationEvents::getSubscriptionConfig($connection);
-            if ($sub === null || empty($sub['enabled'])) {
-                continue;
+            $provider = (string)($connection['provider'] ?? '');
+            $isOpenDental = $provider === 'open_dental';
+            if ($isOpenDental) {
+                $sub = IntegrationEvents::getSubscriptionConfig($connection);
+                if ($sub === null || empty($sub['enabled'])) {
+                    continue;
+                }
+                $healthCfg = is_array($sub['health_check'] ?? null) ? $sub['health_check'] : [];
+            } else {
+                // Token providers have no subscription block - bookkeeping
+                // lives at config_json.health_check instead.
+                $cfg = json_decode((string)($connection['config_json'] ?? ''), true);
+                $healthCfg = is_array($cfg) && is_array($cfg['health_check'] ?? null) ? $cfg['health_check'] : [];
             }
-            $healthCfg = is_array($sub['health_check'] ?? null) ? $sub['health_check'] : [];
             $lastCheck = strtotime((string)($healthCfg['last_check_at'] ?? '')) ?: 0;
             if ($lastCheck > 0 && (time() - $lastCheck) < $interval) {
                 $summary['skipped_fresh']++;
@@ -128,7 +147,11 @@ class IntegrationHealth {
                 continue;
             }
             try {
-                self::checkConnection($pdo, $connection);
+                if ($isOpenDental) {
+                    self::checkConnection($pdo, $connection);
+                } else {
+                    self::checkTokenConnection($pdo, $connection);
+                }
                 $summary['checked']++;
             } catch (Throwable $e) {
                 $summary['errors']++;
@@ -142,6 +165,83 @@ class IntegrationHealth {
             }
         }
         return $summary;
+    }
+
+    /**
+     * Local-only health evaluation for token-based providers (medit,
+     * ds_core): reads the connection row's stored credential metadata -
+     * NO remote calls, so this can never mutate provider data or customer
+     * cases. Open Dental uses checkConnection() with a remote
+     * subscription poll instead.
+     *
+     * Signals evaluated:
+     *   - status 'reconnect_required'   -> critical auth_reconnect_required
+     *   - refresh_token_exp already past -> critical (dead credential not
+     *     yet flipped - e.g. flagged before the sweep's next attempt)
+     *   - refresh_token_exp within 24h   -> warning auth_expiring (the
+     *     rotation sweep is already trying; this is the actionable window)
+     *   - status 'error'                 -> warning connection_error
+     *   - otherwise                      -> all three resolved
+     */
+    public static function checkTokenConnection(PDO $pdo, array $connection): array {
+        $connectionId = (int)$connection['id'];
+        $practiceId   = (int)$connection['practice_id'];
+        $provider     = (string)($connection['provider'] ?? 'unknown');
+        $label        = $provider === 'medit' ? 'Medit Link' : ($provider === 'ds_core' ? 'DS Core' : $provider);
+        $status       = (string)($connection['status'] ?? '');
+        $cfg          = json_decode((string)($connection['config_json'] ?? ''), true);
+        if (!is_array($cfg)) {
+            $cfg = [];
+        }
+        $refreshExp = isset($cfg['refresh_token_exp']) && is_numeric($cfg['refresh_token_exp'])
+            ? (int)$cfg['refresh_token_exp'] : null;
+
+        // Bookkeeping: token providers record the check at top-level
+        // config.health_check (no subscription block exists for them).
+        $healthCfg = is_array($cfg['health_check'] ?? null) ? $cfg['health_check'] : [];
+        $cfg['health_check'] = array_merge($healthCfg, [
+            'last_check_at'    => gmdate('Y-m-d H:i:s'),
+            'last_check_ok_at' => gmdate('Y-m-d H:i:s'),
+        ]);
+        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
+            ->execute([':c' => json_encode($cfg), ':id' => $connectionId]);
+
+        $now = time();
+        if ($status === 'reconnect_required'
+            || ($refreshExp !== null && $refreshExp <= $now)) {
+            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                self::ALERT_RECONNECT_REQUIRED, IntegrationAlerts::SEVERITY_CRITICAL,
+                $label . ' connection requires re-authorization',
+                'The ' . $label . ' connection cannot refresh its credentials'
+                . ($refreshExp !== null && $refreshExp <= $now
+                    ? ' - the refresh token expired ' . gmdate('Y-m-d H:i:s', $refreshExp) . ' UTC.'
+                    : ' and is flagged reconnect_required.'),
+                'A practice admin must reconnect ' . $label . ' from Settings > Integrations.');
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_AUTH_EXPIRING, 'superseded');
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_CONNECTION_ERROR, 'superseded');
+            return ['outcome' => 'checked', 'state' => 'reconnect_required'];
+        }
+        if ($refreshExp !== null && $refreshExp <= $now + self::AUTH_EXPIRY_ALERT_SECONDS) {
+            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                self::ALERT_AUTH_EXPIRING, IntegrationAlerts::SEVERITY_WARNING,
+                $label . ' authorization expiring',
+                'The ' . $label . ' refresh credential expires ' . gmdate('Y-m-d H:i:s', $refreshExp)
+                . ' UTC; rotation is being attempted automatically.',
+                'If rotation does not recover before expiry, reconnect the integration from Settings > Integrations.');
+        } else {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_AUTH_EXPIRING, 'auto_recovered');
+        }
+        if ($status === 'error') {
+            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                self::ALERT_CONNECTION_ERROR, IntegrationAlerts::SEVERITY_WARNING,
+                $label . ' connection in error state',
+                'The ' . $label . ' connection reports an error: ' . substr((string)($connection['last_error'] ?? 'unspecified'), 0, 200),
+                'Inspect the integration card and recent worker logs.');
+        } else {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_CONNECTION_ERROR, 'auto_recovered');
+        }
+        IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_RECONNECT_REQUIRED, 'auto_recovered');
+        return ['outcome' => 'checked', 'state' => $status];
     }
 
     /**
@@ -217,26 +317,68 @@ class IntegrationHealth {
                 'Remote Open Dental API is reachable again.');
         }
 
+        // Registered subscriptions are the ones DentaTrak actually
+        // re-registered and uses - the numbers stored in subscription
+        // config. Anything else remotely present (an older registration
+        // left stopped upstream, or a third-party watch on the same key)
+        // is an ORPHAN: it cannot be the live delivery path, so a stopped
+        // orphan is administrative noise, not a critical outage.
+        $registeredNums = array_filter([
+            (int)($sub['subscription_num'] ?? 0),
+            (int)($sub['deleted_subscription_num'] ?? 0),
+        ]);
+
         $seenNums = [];
+        $registeredStopped = 0;
+        $registeredDegraded = 0;
+        $orphans = [];
         foreach ($remoteSubs as $remote) {
             if (!is_array($remote) || empty($remote['SubscriptionNum'])) {
                 continue;
             }
             $num = (int)$remote['SubscriptionNum'];
             $seenNums[] = $num;
+            $registered = in_array($num, $registeredNums, true);
             $eval = self::evaluateRemoteSubscription($remote);
             $prior = self::healthRow($pdo, $connectionId, $num);
             self::upsertHealthRow($pdo, $connectionId, $num, $remote, $eval);
-            self::alertOnTransition($pdo, $connectionId, $practiceId, $remote, $eval, $prior);
+            self::alertOnTransition($pdo, $connectionId, $practiceId, $remote, $eval, $prior, $registered);
+            if (!$registered) {
+                $orphans[] = ['num' => $num, 'watch' => (string)($remote['WatchTable'] ?? ''), 'status' => $eval['status']];
+            } elseif ($eval['stopped']) {
+                $registeredStopped++;
+            } elseif ($eval['status'] === 'degraded') {
+                $registeredDegraded++;
+            }
+        }
+
+        // No registered subscription stopped -> any standing critical is
+        // stale (covers reclassification of previously-alerting orphans
+        // and ordinary recovery).
+        if ($registeredStopped === 0) {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_STOPPED, 'auto_recovered');
+        }
+        if ($registeredDegraded === 0) {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_DEGRADED, 'auto_recovered');
+        }
+        if ($orphans) {
+            $active = array_filter($orphans, fn($o) => $o['status'] !== 'stopped');
+            $desc = implode(', ', array_map(
+                fn($o) => '#' . $o['num'] . ' ' . $o['watch'] . ' (' . $o['status'] . ')', $orphans));
+            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                self::ALERT_SUB_ORPHANED,
+                $active ? IntegrationAlerts::SEVERITY_WARNING : IntegrationAlerts::SEVERITY_INFO,
+                $active ? 'Unregistered remote subscription active' : 'Unregistered remote subscriptions present',
+                'Remote subscription(s) not registered to this connection: ' . $desc . '.'
+                . ($active ? ' An active unregistered watch may conflict with the registered subscription.' : ''),
+                'Review the remote subscription list; unregistered watches are managed outside DentaTrak.');
+        } else {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_ORPHANED, 'auto_recovered');
         }
 
         // A locally-registered watch whose remote row vanished is a real
         // problem (deleted upstream, wrong customer key, etc).
-        $expected = array_filter([
-            (int)($sub['subscription_num'] ?? 0),
-            (int)($sub['deleted_subscription_num'] ?? 0),
-        ]);
-        $missing = array_diff($expected, $seenNums);
+        $missing = array_diff($registeredNums, $seenNums);
         if ($missing) {
             IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                 self::ALERT_SUB_STOPPED, IntegrationAlerts::SEVERITY_CRITICAL,
@@ -310,9 +452,21 @@ class IntegrationHealth {
             return self::STATUS_UNKNOWN;
         }
 
+        // Only registered subscriptions drive operational health. Orphan
+        // remote watches (prior registrations, third-party watches) are
+        // surfaced separately via the orphan alert, not the status.
+        $registeredNums = array_filter([
+            (int)($sub['subscription_num'] ?? 0),
+            (int)($sub['deleted_subscription_num'] ?? 0),
+        ]);
         $primaryStopped = false;
         $anyUnhealthy   = false;
+        $anyRegistered  = false;
         foreach ($healthRows as $row) {
+            if ($registeredNums && !in_array((int)($row['subscription_num'] ?? 0), $registeredNums, true)) {
+                continue;
+            }
+            $anyRegistered = true;
             $st = (string)($row['status'] ?? 'unknown');
             if ($st === 'stopped' && strcasecmp((string)($row['watch_table'] ?? ''), 'LabCase') === 0) {
                 $primaryStopped = true;
@@ -320,6 +474,11 @@ class IntegrationHealth {
             if ($st !== 'healthy') {
                 $anyUnhealthy = true;
             }
+        }
+        if (!$anyRegistered) {
+            // Registered watches were never observed remotely - the missing
+            // check in checkConnection reports the real problem.
+            return self::STATUS_UNKNOWN;
         }
         if ($primaryStopped) {
             return self::STATUS_STOPPED;
@@ -349,10 +508,15 @@ class IntegrationHealth {
         $healthCfg = is_array($sub['health_check'] ?? null) ? $sub['health_check'] : [];
         $status = self::aggregateStatus($connection, $sub, $rows, $healthCfg);
 
+        $registeredNums = array_filter([
+            (int)($sub['subscription_num'] ?? 0),
+            (int)($sub['deleted_subscription_num'] ?? 0),
+        ]);
         $watches = [];
         foreach ($rows as $row) {
             $watches[] = [
                 'watch_table'         => $row['watch_table'],
+                'registered'          => !$registeredNums || in_array((int)($row['subscription_num'] ?? 0), $registeredNums, true),
                 'status'              => $row['status'],
                 'remote_active'       => (bool)$row['remote_active'],
                 'subsequent_failures' => (int)$row['subsequent_failures'],
@@ -472,9 +636,21 @@ class IntegrationHealth {
             return ['success' => false, 'code' => 'remote_missing',
                     'message' => 'The registered subscription no longer exists remotely. Use Subscribe to re-register; a new subscription will not be created automatically.'];
         }
-        if (count($matching) > 1 || count($sameWatch) > 1) {
+        if (count($matching) > 1) {
             return ['success' => false, 'code' => 'duplicate_remote',
-                    'message' => 'Multiple remote subscriptions exist for this watch table. Manual investigation is required before changing anything.'];
+                    'message' => 'Multiple remote subscriptions share the registered number. Manual investigation is required before changing anything.'];
+        }
+        // Another same-watch subscription that is still ACTIVE could double
+        // deliver to the callback - that is a real conflict. Stopped rows
+        // (orphaned prior registrations) deliver nothing and do not block.
+        foreach ($sameWatch as $other) {
+            if ((int)($other['SubscriptionNum'] ?? 0) === $subNum) {
+                continue;
+            }
+            if (!self::evaluateRemoteSubscription($other)['stopped']) {
+                return ['success' => false, 'code' => 'duplicate_remote',
+                        'message' => 'Another active remote subscription exists for this watch table. Manual investigation is required before changing anything.'];
+            }
         }
 
         $remote = $matching[0];
@@ -967,10 +1143,19 @@ class IntegrationHealth {
 
     /** Raise/resolve alerts when a watch's evaluated status changes. */
     private static function alertOnTransition(PDO $pdo, int $connectionId, int $practiceId,
-                                              array $remote, array $eval, ?array $prior): void {
+                                              array $remote, array $eval, ?array $prior,
+                                              bool $registered = true): void {
         $watch   = (string)($remote['WatchTable'] ?? 'LabCase');
         $priorSt = $prior['status'] ?? null;
         $newSt   = $eval['status'];
+
+        // Unregistered (orphan) remote subscriptions are not the delivery
+        // path DentaTrak uses: their state never warrants the critical
+        // stopped alert or the recovered marker. They are surfaced once
+        // per pass by the orphan check in checkConnection.
+        if (!$registered) {
+            return;
+        }
 
         if ($newSt === 'stopped') {
             IntegrationAlerts::raise($pdo, $connectionId, $practiceId,

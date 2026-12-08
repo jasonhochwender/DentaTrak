@@ -71,7 +71,7 @@ log alerts are the paging layer on top.
 
 Auto-close: enable with a reasonable window (e.g. 7 days) so recovered
 conditions clear themselves. `incident` naming below is a suggestion;
-group all five under a "Integration Reliability" policy set.
+group all eight under a "Integration Reliability" policy set.
 
 ### 2a. WAF denial on integration webhook endpoints
 
@@ -80,14 +80,17 @@ Filter (load-balancer request log):
 ```
 resource.type="http_load_balancer"
 jsonPayload.enforcedSecurityPolicy.outcome="DENY"
-httpRequest.requestUrl=~"/api/integrations/.*"
+httpRequest.requestUrl=~"/api/(integrations/.*|medit-webhook.php|stripe-webhook.php)"
 ```
 
 Condition: count > 0 over a 5-minute alignment window. A single denial on
-`/api/integrations/*` is already noteworthy — legitimate provider
-deliveries must never be denied. (Other webhook paths — medit, stripe,
-OAuth callbacks — may be added to the same regex if desired; the OD path
-is the one with observed false-positive history.)
+any push-style webhook path is already noteworthy — legitimate provider
+deliveries must never be denied. The regex covers the three raw-body
+receivers: Open Dental events (`/api/integrations/*`), Medit case events
+(`/api/medit-webhook.php`), and Stripe billing events
+(`/api/stripe-webhook.php`). OAuth callbacks (dscore/medit/google) are
+browser GET redirects, not push deliveries, and are intentionally out of
+scope.
 
 Dedup note: one policy → one incident per firing window regardless of
 denial count; the log entries carry the matched rule for triage. No PHI
@@ -139,7 +142,46 @@ Condition: count > 0 over 6 hours — fires on open and on each reminder;
 resolves when the last candidate is actioned (`resolution=resolved`
 marker, not matched by this filter).
 
-### 2f. Alert-fatigue controls (already in code — verify, don't duplicate)
+### 2f. Integration authorization expiring
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=auth_expiring"
+```
+
+Raised when a token-based integration's refresh credential is inside the
+actionable window — either proactive rotation is failing (severity
+escalates `warning`→`critical` inside 24 h of expiry) or the stored
+metadata shows an expiring credential on a healthy connection. Condition:
+count > 0 over 15 minutes. Live policy:
+`integration-auth-expiring` (`alertPolicies/6151778776172130827`).
+
+### 2g. Integration requires re-authorization
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=auth_reconnect_required"
+```
+
+Critical — the stored credentials were rejected and the connection
+cannot recover on its own; a practice admin must re-authorize. Condition:
+count > 0 over 15 minutes. Live policy:
+`integration-auth-reconnect-required` (`alertPolicies/13162869608896541164`).
+
+### 2h. Integration connection error
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=connection_error"
+```
+
+Warning — a token-based integration (Medit/DS Core) is in an `error`
+state per its stored connection metadata (monitoring is metadata-only —
+it never calls the provider or touches case data). Condition: count > 0
+over 15 minutes. Live policy:
+`integration-connection-error` (`alertPolicies/14729937688478108812`).
+
+### 2i. Alert-fatigue controls (already in code — verify, don't duplicate)
 
 - Dedup key `(connection_id, alert_type)`: repeat firings update one row
   and emit at most one marker per `LOG_COOLDOWN_SECONDS` (6 h).
@@ -149,7 +191,7 @@ marker, not matched by this filter).
   credentials, callback tokens, or patient identifiers in any payload
   (asserted in `tests/integration-health-test.php`).
 
-### 2g. Worker budget check (verified)
+### 2j. Worker budget check (verified)
 
 Health polling runs inside the per-minute worker AFTER the event drain
 (`IntegrationEvents::processDue` first, `IntegrationHealth::processDue`

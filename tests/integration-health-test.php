@@ -95,40 +95,40 @@ $sub  = ['enabled' => true, 'subscription_num' => 1, 'watch_table' => 'LabCase',
          'deleted_subscription_num' => 2];
 
 $s = IntegrationHealth::aggregateStatus($conn, $sub, [
-    ['watch_table' => 'LabCase', 'status' => 'healthy'],
-    ['watch_table' => 'LabCaseDeleted', 'status' => 'healthy'],
+    ['subscription_num' => 1, 'watch_table' => 'LabCase', 'status' => 'healthy'],
+    ['subscription_num' => 2, 'watch_table' => 'LabCaseDeleted', 'status' => 'healthy'],
 ], []);
 ok('all watches healthy -> healthy', $s === IntegrationHealth::STATUS_HEALTHY);
 
 // The Dec 2026 masking bug: a healthy delete-watch must NOT hide a stopped
 // primary watch.
 $s = IntegrationHealth::aggregateStatus($conn, $sub, [
-    ['watch_table' => 'LabCase', 'status' => 'stopped'],
-    ['watch_table' => 'LabCaseDeleted', 'status' => 'healthy'],
+    ['subscription_num' => 1, 'watch_table' => 'LabCase', 'status' => 'stopped'],
+    ['subscription_num' => 2, 'watch_table' => 'LabCaseDeleted', 'status' => 'healthy'],
 ], []);
 ok('stopped primary + healthy secondary -> stopped (no masking)',
     $s === IntegrationHealth::STATUS_STOPPED);
 
 $s = IntegrationHealth::aggregateStatus($conn, $sub, [
-    ['watch_table' => 'LabCase', 'status' => 'healthy'],
-    ['watch_table' => 'LabCaseDeleted', 'status' => 'stopped'],
+    ['subscription_num' => 1, 'watch_table' => 'LabCase', 'status' => 'healthy'],
+    ['subscription_num' => 2, 'watch_table' => 'LabCaseDeleted', 'status' => 'stopped'],
 ], []);
 ok('healthy primary + stopped secondary -> degraded',
     $s === IntegrationHealth::STATUS_DEGRADED);
 
 $s = IntegrationHealth::aggregateStatus($conn, $sub, [
-    ['watch_table' => 'LabCase', 'status' => 'degraded'],
+    ['subscription_num' => 1, 'watch_table' => 'LabCase', 'status' => 'degraded'],
 ], []);
 ok('degraded watch -> degraded', $s === IntegrationHealth::STATUS_DEGRADED);
 
 $s = IntegrationHealth::aggregateStatus($conn, $sub, [
-    ['watch_table' => 'LabCase', 'status' => 'healthy'],
+    ['subscription_num' => 1, 'watch_table' => 'LabCase', 'status' => 'healthy'],
 ], ['consecutive_failures' => IntegrationHealth::UNAVAILABLE_THRESHOLD]);
 ok('repeated check failures -> unavailable',
     $s === IntegrationHealth::STATUS_UNAVAILABLE);
 
 $s = IntegrationHealth::aggregateStatus($conn, $sub, [
-    ['watch_table' => 'LabCase', 'status' => 'stopped'],
+    ['subscription_num' => 1, 'watch_table' => 'LabCase', 'status' => 'stopped'],
 ], ['consecutive_failures' => IntegrationHealth::UNAVAILABLE_THRESHOLD]);
 ok('unavailable check wins over stored stopped (state unknowable)',
     $s === IntegrationHealth::STATUS_UNAVAILABLE);
@@ -381,6 +381,82 @@ try {
     $GLOBALS['__test_remote_subs'] = [makeSub(1, 'LabCase', true), makeSub(9, 'LabCase')];
     $res = IntegrationHealth::repairSubscription($pdo, IntegrationManager::findConnection($pdo, $cid), 7);
     ok('duplicate remote subs -> refuses', $res['success'] === false && $res['code'] === 'duplicate_remote');
+
+    // A STOPPED orphan on the same watch does not block repair - only an
+    // active conflicting watch does.
+    $pdo->exec("UPDATE integration_connections SET config_json = JSON_SET(config_json, '$.subscription.last_repair_at', '2020-01-01 00:00:00') WHERE id = " . $cid);
+    $GLOBALS['__test_remote_subs'] = [makeSub(1, 'LabCase', true), makeSub(9, 'LabCase', true)];
+    $res = IntegrationHealth::repairSubscription($pdo, IntegrationManager::findConnection($pdo, $cid), 7);
+    ok('stopped orphan same-watch does not block repair', $res['success'] === true, json_encode($res));
+
+    // --- B3b: orphaned remote subscriptions (prod conn-2 scenario) ---
+    // Registered subs 9/10 active; older registrations 7/8 left stopped
+    // remotely. Orphans must not drive operational health or the critical
+    // alert - they surface as an administrative notice instead.
+    $pdo->exec("UPDATE integration_connections SET config_json = JSON_SET(config_json,
+        '$.subscription.subscription_num', 9, '$.subscription.deleted_subscription_num', 10)
+        WHERE id = " . $cid);
+    $GLOBALS['__test_remote_subs'] = [
+        makeSub(7, 'LabCase', true), makeSub(8, 'LabCaseDeleted', true),
+        makeSub(9, 'LabCase'), makeSub(10, 'LabCaseDeleted'),
+    ];
+    IntegrationHealth::checkConnection($pdo, IntegrationManager::findConnection($pdo, $cid));
+
+    $hp = IntegrationHealth::healthProjection($pdo, IntegrationManager::findConnection($pdo, $cid));
+    ok('orphan-stopped subs do not degrade aggregate status',
+        ($hp['status'] ?? '') === IntegrationHealth::STATUS_HEALTHY, $hp['status'] ?? 'null');
+    $alts = IntegrationAlerts::openForConnection($pdo, $cid);
+    ok('no critical sub-stopped alert for stopped orphans',
+        count(array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_stopped')) === 0);
+    $orphanAlerts = array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_orphaned');
+    ok('orphan subscriptions surface as administrative notice', count($orphanAlerts) === 1);
+    $oa = reset($orphanAlerts);
+    ok('stopped-only orphans are info severity', $oa['severity'] === IntegrationAlerts::SEVERITY_INFO,
+        $oa['severity'] ?? 'null');
+    ok('health rows still recorded for orphan subs', count($hp['watches']) >= 4
+        && count(array_filter($hp['watches'], fn($w) => !$w['registered'])) >= 2);
+
+    // An ACTIVE unregistered subscription is potentially conflicting -
+    // it must raise a warning, never be silently ignored.
+    $GLOBALS['__test_remote_subs'] = [
+        makeSub(7, 'LabCase'), // orphan now active
+        makeSub(9, 'LabCase'), makeSub(10, 'LabCaseDeleted'),
+    ];
+    IntegrationHealth::checkConnection($pdo, IntegrationManager::findConnection($pdo, $cid));
+    $alts = IntegrationAlerts::openForConnection($pdo, $cid);
+    $orphanAlerts = array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_orphaned');
+    ok('active orphan surfaces as warning (conflict risk)', count($orphanAlerts) === 1
+        && reset($orphanAlerts)['severity'] === IntegrationAlerts::SEVERITY_WARNING);
+    ok('active orphan still does not raise critical sub-stopped',
+        count(array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_stopped')) === 0);
+
+    // A stopped REGISTERED sub still alerts critically even with orphans
+    // present - registration state, not remote enumeration, drives it.
+    $GLOBALS['__test_remote_subs'] = [
+        makeSub(7, 'LabCase', true),
+        makeSub(9, 'LabCase', true), makeSub(10, 'LabCaseDeleted'),
+    ];
+    IntegrationHealth::checkConnection($pdo, IntegrationManager::findConnection($pdo, $cid));
+    $hp = IntegrationHealth::healthProjection($pdo, IntegrationManager::findConnection($pdo, $cid));
+    $alts = IntegrationAlerts::openForConnection($pdo, $cid);
+    ok('registered stopped sub still critical + aggregate stopped',
+        count(array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_stopped')) === 1
+        && ($hp['status'] ?? '') === IntegrationHealth::STATUS_STOPPED);
+
+    // Orphans gone remotely -> orphan notice resolves.
+    $GLOBALS['__test_remote_subs'] = [makeSub(9, 'LabCase'), makeSub(10, 'LabCaseDeleted')];
+    IntegrationHealth::checkConnection($pdo, IntegrationManager::findConnection($pdo, $cid));
+    $alts = IntegrationAlerts::openForConnection($pdo, $cid);
+    ok('orphan notice resolves when remote orphans disappear',
+        count(array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_orphaned')) === 0
+        && count(array_filter($alts, fn($a) => $a['alert_type'] === 'subscription_stopped')) === 0);
+
+    // Restore the fixture registration + remote state for downstream sections.
+    $pdo->exec("UPDATE integration_connections SET config_json = JSON_SET(config_json,
+        '$.subscription.subscription_num', 1, '$.subscription.deleted_subscription_num', 2)
+        WHERE id = " . $cid);
+    $GLOBALS['__test_remote_subs'] = [makeSub(1, 'LabCase'), makeSub(2, 'LabCaseDeleted')];
+    IntegrationHealth::checkConnection($pdo, IntegrationManager::findConnection($pdo, $cid));
 
     // --- B4: reconciliation candidates ---
     // Manual case matching the incoming patient (same name + dob).
