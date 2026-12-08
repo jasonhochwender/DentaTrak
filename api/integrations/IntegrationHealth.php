@@ -84,6 +84,7 @@ class IntegrationHealth {
 
     const ALERT_SUB_STOPPED        = 'subscription_stopped';
     const ALERT_SUB_DEGRADED       = 'subscription_delivery_failing';
+    const ALERT_SUB_ORPHANED       = 'subscription_orphaned';
     const ALERT_CHECK_FAILING      = 'health_check_failing';
     const ALERT_EVENTS_FAILING     = 'event_processing_failing';
     const ALERT_QUEUE_BACKLOG      = 'queue_backlog';
@@ -316,26 +317,68 @@ class IntegrationHealth {
                 'Remote Open Dental API is reachable again.');
         }
 
+        // Registered subscriptions are the ones DentaTrak actually
+        // re-registered and uses - the numbers stored in subscription
+        // config. Anything else remotely present (an older registration
+        // left stopped upstream, or a third-party watch on the same key)
+        // is an ORPHAN: it cannot be the live delivery path, so a stopped
+        // orphan is administrative noise, not a critical outage.
+        $registeredNums = array_filter([
+            (int)($sub['subscription_num'] ?? 0),
+            (int)($sub['deleted_subscription_num'] ?? 0),
+        ]);
+
         $seenNums = [];
+        $registeredStopped = 0;
+        $registeredDegraded = 0;
+        $orphans = [];
         foreach ($remoteSubs as $remote) {
             if (!is_array($remote) || empty($remote['SubscriptionNum'])) {
                 continue;
             }
             $num = (int)$remote['SubscriptionNum'];
             $seenNums[] = $num;
+            $registered = in_array($num, $registeredNums, true);
             $eval = self::evaluateRemoteSubscription($remote);
             $prior = self::healthRow($pdo, $connectionId, $num);
             self::upsertHealthRow($pdo, $connectionId, $num, $remote, $eval);
-            self::alertOnTransition($pdo, $connectionId, $practiceId, $remote, $eval, $prior);
+            self::alertOnTransition($pdo, $connectionId, $practiceId, $remote, $eval, $prior, $registered);
+            if (!$registered) {
+                $orphans[] = ['num' => $num, 'watch' => (string)($remote['WatchTable'] ?? ''), 'status' => $eval['status']];
+            } elseif ($eval['stopped']) {
+                $registeredStopped++;
+            } elseif ($eval['status'] === 'degraded') {
+                $registeredDegraded++;
+            }
+        }
+
+        // No registered subscription stopped -> any standing critical is
+        // stale (covers reclassification of previously-alerting orphans
+        // and ordinary recovery).
+        if ($registeredStopped === 0) {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_STOPPED, 'auto_recovered');
+        }
+        if ($registeredDegraded === 0) {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_DEGRADED, 'auto_recovered');
+        }
+        if ($orphans) {
+            $active = array_filter($orphans, fn($o) => $o['status'] !== 'stopped');
+            $desc = implode(', ', array_map(
+                fn($o) => '#' . $o['num'] . ' ' . $o['watch'] . ' (' . $o['status'] . ')', $orphans));
+            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                self::ALERT_SUB_ORPHANED,
+                $active ? IntegrationAlerts::SEVERITY_WARNING : IntegrationAlerts::SEVERITY_INFO,
+                $active ? 'Unregistered remote subscription active' : 'Unregistered remote subscriptions present',
+                'Remote subscription(s) not registered to this connection: ' . $desc . '.'
+                . ($active ? ' An active unregistered watch may conflict with the registered subscription.' : ''),
+                'Review the remote subscription list; unregistered watches are managed outside DentaTrak.');
+        } else {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_ORPHANED, 'auto_recovered');
         }
 
         // A locally-registered watch whose remote row vanished is a real
         // problem (deleted upstream, wrong customer key, etc).
-        $expected = array_filter([
-            (int)($sub['subscription_num'] ?? 0),
-            (int)($sub['deleted_subscription_num'] ?? 0),
-        ]);
-        $missing = array_diff($expected, $seenNums);
+        $missing = array_diff($registeredNums, $seenNums);
         if ($missing) {
             IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                 self::ALERT_SUB_STOPPED, IntegrationAlerts::SEVERITY_CRITICAL,
@@ -409,9 +452,21 @@ class IntegrationHealth {
             return self::STATUS_UNKNOWN;
         }
 
+        // Only registered subscriptions drive operational health. Orphan
+        // remote watches (prior registrations, third-party watches) are
+        // surfaced separately via the orphan alert, not the status.
+        $registeredNums = array_filter([
+            (int)($sub['subscription_num'] ?? 0),
+            (int)($sub['deleted_subscription_num'] ?? 0),
+        ]);
         $primaryStopped = false;
         $anyUnhealthy   = false;
+        $anyRegistered  = false;
         foreach ($healthRows as $row) {
+            if ($registeredNums && !in_array((int)($row['subscription_num'] ?? 0), $registeredNums, true)) {
+                continue;
+            }
+            $anyRegistered = true;
             $st = (string)($row['status'] ?? 'unknown');
             if ($st === 'stopped' && strcasecmp((string)($row['watch_table'] ?? ''), 'LabCase') === 0) {
                 $primaryStopped = true;
@@ -419,6 +474,11 @@ class IntegrationHealth {
             if ($st !== 'healthy') {
                 $anyUnhealthy = true;
             }
+        }
+        if (!$anyRegistered) {
+            // Registered watches were never observed remotely - the missing
+            // check in checkConnection reports the real problem.
+            return self::STATUS_UNKNOWN;
         }
         if ($primaryStopped) {
             return self::STATUS_STOPPED;
@@ -448,10 +508,15 @@ class IntegrationHealth {
         $healthCfg = is_array($sub['health_check'] ?? null) ? $sub['health_check'] : [];
         $status = self::aggregateStatus($connection, $sub, $rows, $healthCfg);
 
+        $registeredNums = array_filter([
+            (int)($sub['subscription_num'] ?? 0),
+            (int)($sub['deleted_subscription_num'] ?? 0),
+        ]);
         $watches = [];
         foreach ($rows as $row) {
             $watches[] = [
                 'watch_table'         => $row['watch_table'],
+                'registered'          => !$registeredNums || in_array((int)($row['subscription_num'] ?? 0), $registeredNums, true),
                 'status'              => $row['status'],
                 'remote_active'       => (bool)$row['remote_active'],
                 'subsequent_failures' => (int)$row['subsequent_failures'],
@@ -571,9 +636,21 @@ class IntegrationHealth {
             return ['success' => false, 'code' => 'remote_missing',
                     'message' => 'The registered subscription no longer exists remotely. Use Subscribe to re-register; a new subscription will not be created automatically.'];
         }
-        if (count($matching) > 1 || count($sameWatch) > 1) {
+        if (count($matching) > 1) {
             return ['success' => false, 'code' => 'duplicate_remote',
-                    'message' => 'Multiple remote subscriptions exist for this watch table. Manual investigation is required before changing anything.'];
+                    'message' => 'Multiple remote subscriptions share the registered number. Manual investigation is required before changing anything.'];
+        }
+        // Another same-watch subscription that is still ACTIVE could double
+        // deliver to the callback - that is a real conflict. Stopped rows
+        // (orphaned prior registrations) deliver nothing and do not block.
+        foreach ($sameWatch as $other) {
+            if ((int)($other['SubscriptionNum'] ?? 0) === $subNum) {
+                continue;
+            }
+            if (!self::evaluateRemoteSubscription($other)['stopped']) {
+                return ['success' => false, 'code' => 'duplicate_remote',
+                        'message' => 'Another active remote subscription exists for this watch table. Manual investigation is required before changing anything.'];
+            }
         }
 
         $remote = $matching[0];
@@ -1066,10 +1143,19 @@ class IntegrationHealth {
 
     /** Raise/resolve alerts when a watch's evaluated status changes. */
     private static function alertOnTransition(PDO $pdo, int $connectionId, int $practiceId,
-                                              array $remote, array $eval, ?array $prior): void {
+                                              array $remote, array $eval, ?array $prior,
+                                              bool $registered = true): void {
         $watch   = (string)($remote['WatchTable'] ?? 'LabCase');
         $priorSt = $prior['status'] ?? null;
         $newSt   = $eval['status'];
+
+        // Unregistered (orphan) remote subscriptions are not the delivery
+        // path DentaTrak uses: their state never warrants the critical
+        // stopped alert or the recovered marker. They are surfaced once
+        // per pass by the orphan check in checkConnection.
+        if (!$registered) {
+            return;
+        }
 
         if ($newSt === 'stopped') {
             IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
