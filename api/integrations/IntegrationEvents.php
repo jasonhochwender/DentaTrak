@@ -61,6 +61,7 @@ class IntegrationEvents {
     const STATUS_PROCESSED   = 'processed';
     const STATUS_ENTITY_GONE = 'entity_gone';
     const STATUS_FAILED      = 'failed';
+    const STATUS_HELD        = 'held';
 
     /** Default retry delay when Open Dental supplies no Retry-After. */
     const DEFAULT_RETRY_SECONDS = 60;
@@ -120,7 +121,7 @@ class IntegrationEvents {
         if (!$event) {
             return ['outcome' => 'failed', 'message' => 'Event not found.'];
         }
-        if (in_array($event['status'], [self::STATUS_PROCESSED, self::STATUS_ENTITY_GONE, self::STATUS_FAILED], true)) {
+        if (in_array($event['status'], [self::STATUS_PROCESSED, self::STATUS_ENTITY_GONE, self::STATUS_FAILED, self::STATUS_HELD], true)) {
             return ['outcome' => 'duplicate', 'message' => 'Event already finalized.'];
         }
 
@@ -258,7 +259,7 @@ class IntegrationEvents {
                 $holds = []; // reconciliation must never block imports on error
             }
             if (!empty($holds)) {
-                return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
+                return self::finalize($pdo, $eventId, self::STATUS_HELD,
                     'Held for reconciliation: ' . count($holds) . ' possible existing case match(es).');
             }
         }
@@ -401,7 +402,11 @@ class IntegrationEvents {
      *
      * Updatable fields and their null policy:
      *   due_date                  <- DateTimeDue        null clears the field
-     *   patient_appointment_date  <- AptDateTime        null clears the field
+     *   patient_appointment_date  <- AptDateTime        null keeps the stored
+     *                                                     value unless the
+     *                                                     removal is provable
+     *                                                     (dangling link or
+     *                                                     N->0 transition)
      *   notes                     <- Instructions       empty/null clears
      *   dentist_name              <- provider identity  null/empty KEEPS the
      *                                                     stored value (never
@@ -468,10 +473,36 @@ class IntegrationEvents {
             }
         }
 
+        // Appointment-date keep-on-absent policy (Dec 2026 incident review):
+        // Open Dental cannot send an explicit "appointment unlinked" flag -
+        // AptNum/PlannedAptNum simply go to 0. An absent upstream value
+        // therefore only clears a stored date when there is positive
+        // evidence of removal:
+        //   a) a live appointment link whose record no longer resolves
+        //      (transient fetch failures retry the event instead, so this
+        //      means the referenced appointment is gone upstream), or
+        //   b) an N -> 0 transition vs the appointment ids last recorded
+        //      in the mapping provenance (link explicitly removed).
+        // Never-linked upstream records keep any stored date - offices
+        // routinely enter appointment dates in DentaTrak before the case
+        // is scheduled in OD, and clearing them caused real data loss.
+        $appointmentClear = false;
+        if ($canonical->appointmentDate === null) {
+            if ($canonical->externalAppointmentId !== null && $canonical->externalAppointmentId !== '') {
+                $appointmentClear = true; // linked id, record gone upstream
+            } else {
+                $priorMeta = json_decode((string)($mapping['metadata_json'] ?? ''), true);
+                if (is_array($priorMeta)
+                    && (!empty($priorMeta['apt_num']) || !empty($priorMeta['planned_apt_num']))) {
+                    $appointmentClear = true; // previously linked, link now removed
+                }
+            }
+        }
+
         // column => [canonical value, is-encrypted, null-means-keep]
         $fieldSpec = [
             'due_date'                 => [$canonical->dueDate, false, false],
-            'patient_appointment_date' => [$canonical->appointmentDate, false, false],
+            'patient_appointment_date' => [$canonical->appointmentDate, false, !$appointmentClear],
             'notes'                    => [$canonical->instructions, true, false],
             'dentist_name'             => [$canonical->providerName, true, true],
         ];
@@ -896,6 +927,7 @@ class IntegrationEvents {
                 SUM(CASE WHEN status = 'processed' AND (last_error IS NULL OR last_error = '') THEN 1 ELSE 0 END) AS imported,
                 SUM(CASE WHEN status = 'processed' AND last_error IS NOT NULL AND last_error <> '' THEN 1 ELSE 0 END) AS existing,
                 SUM(CASE WHEN status = 'entity_gone' THEN 1 ELSE 0 END) AS skipped,
+                SUM(CASE WHEN status = 'held' THEN 1 ELSE 0 END) AS held,
                 SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
             FROM integration_external_events
             WHERE connection_id = :id AND provider_event_id LIKE :prefix
@@ -1108,7 +1140,7 @@ class IntegrationEvents {
             ':stale'     => self::PROCESSING_STALE_MINUTES,
         ]);
 
-        $summary = ['claimed' => 0, 'processed' => 0, 'entity_gone' => 0, 'retry' => 0, 'failed' => 0, 'duplicate' => 0];
+        $summary = ['claimed' => 0, 'processed' => 0, 'entity_gone' => 0, 'retry' => 0, 'failed' => 0, 'duplicate' => 0, 'held' => 0];
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
             $summary['claimed']++;
             $outcome = self::processEvent($pdo, (int)$id)['outcome'] ?? 'failed';
@@ -1164,7 +1196,8 @@ class IntegrationEvents {
             ':id'     => $eventId,
         ]);
         $outcome = $status === self::STATUS_PROCESSED ? 'processed'
-            : ($status === self::STATUS_ENTITY_GONE ? 'entity_gone' : 'failed');
+            : ($status === self::STATUS_ENTITY_GONE ? 'entity_gone'
+            : ($status === self::STATUS_HELD ? 'held' : 'failed'));
         self::logEventOutcome($pdo, $eventId, $outcome, $error ?? '');
         return ['outcome' => $outcome, 'message' => $error ?? ''];
     }

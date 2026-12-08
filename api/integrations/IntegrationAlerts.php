@@ -61,11 +61,12 @@ class IntegrationAlerts {
             $pdo->prepare("
                 UPDATE integration_admin_alerts
                 SET occurrence_count = occurrence_count + 1, last_seen_at = NOW(),
-                    message = :m, recommended_action = :a
+                    message = :m, recommended_action = :a, severity = :s
                 WHERE id = :id
             ")->execute([
                 ':m'  => substr($message, 0, 1000),
                 ':a'  => $recommendedAction !== null ? substr($recommendedAction, 0, 500) : null,
+                ':s'  => $severity,
                 ':id' => (int)$existing['id'],
             ]);
             $inCooldown = !empty($existing['cooldown_until'])

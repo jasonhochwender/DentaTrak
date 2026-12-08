@@ -71,6 +71,9 @@ class IntegrationHealth {
     const EVENT_FAILURE_THRESHOLD = 3;
     /** A 'received' event older than this is a backlog signal. */
     const QUEUE_BACKLOG_MINUTES = 30;
+
+    /** Pending reconciliation candidates older than this escalate severity. */
+    const RECONCILE_STALE_SECONDS = 172800; // 48h
     /** Minimum seconds between repair attempts (per connection). */
     const REPAIR_COOLDOWN_SECONDS = 900;
     /** Open Dental's "not set" datetime sentinel. */
@@ -567,6 +570,31 @@ class IntegrationHealth {
                     'Verify the event worker scheduler is running and the connection is entitled.');
             } else {
                 IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_QUEUE_BACKLOG, 'auto_recovered');
+            }
+
+            // Unresolved reconciliation candidates: keep the alert open and
+            // re-emit the marker every log cooldown (a standing reminder);
+            // escalate severity once the oldest candidate is stale.
+            $pending = $pdo->prepare("
+                SELECT COUNT(*) AS n, MIN(created_at) AS oldest
+                FROM integration_reconciliation_candidates
+                WHERE connection_id = :c AND status = 'pending'
+            ");
+            $pending->execute([':c' => $connectionId]);
+            $pendingRow = $pending->fetch(PDO::FETCH_ASSOC) ?: [];
+            $pendingCount = (int)($pendingRow['n'] ?? 0);
+            if ($pendingCount > 0) {
+                $stale = !empty($pendingRow['oldest'])
+                    && strtotime((string)$pendingRow['oldest']) <= time() - self::RECONCILE_STALE_SECONDS;
+                IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                    self::ALERT_RECONCILE_PENDING,
+                    $stale ? IntegrationAlerts::SEVERITY_WARNING : IntegrationAlerts::SEVERITY_INFO,
+                    'Possible manually-created case needs review',
+                    $pendingCount . ' reconciliation candidate(s) await admin review'
+                        . ($stale ? ' - open over ' . (int)(self::RECONCILE_STALE_SECONDS / 3600) . 'h.' : '.'),
+                    'Open Integrations > review pending reconciliations.');
+            } else {
+                IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_RECONCILE_PENDING, 'resolved');
             }
         } catch (Throwable $e) {
             // Pipeline evaluation must never break the health pass.

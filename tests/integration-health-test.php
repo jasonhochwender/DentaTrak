@@ -500,6 +500,74 @@ try {
     $st = $pdo->query("SELECT status, attempts FROM integration_external_events WHERE id={$fid}")->fetch(PDO::FETCH_ASSOC);
     ok('requeued event reset to received/0', $st && $st['status'] === 'received' && (int)$st['attempts'] === 0);
 
+    // --- B8b: appointment-date keep-on-absent policy ---
+    // updateCaseFromCanonical is private; drive it via reflection with real
+    // case/mapping/event fixtures. Fixture helper creates all three rows.
+    $ucfc = new ReflectionMethod('IntegrationEvents', 'updateCaseFromCanonical');
+    $ucfc->setAccessible(true);
+    $makeSyncFixture = function (?string $priorMeta, string $caseId) use ($pdo, $cid, $practiceId, &$fixtureIds) {
+        $pdo->prepare("
+            INSERT INTO cases_cache (case_id, practice_id, patient_appointment_date,
+                status, case_type, created_by_user_id, created_at, updated_at)
+            VALUES (:id, :p, '2026-12-20 09:00', 'Originated', 'Crown', 99999, NOW(), NOW())
+        ")->execute([':id' => $caseId, ':p' => $practiceId]);
+        $fixtureIds['cases'][] = $caseId;
+        $pdo->prepare("
+            INSERT INTO integration_entity_mappings
+                (connection_id, entity_type, external_id, internal_type, internal_id, metadata_json)
+            VALUES (:c, 'case', :e, 'case', :iid, :meta)
+        ")->execute([':c' => $cid, ':e' => 'apttest:' . $caseId, ':iid' => $caseId, ':meta' => $priorMeta]);
+        $pdo->prepare("
+            INSERT INTO integration_external_events
+                (connection_id, provider_event_id, external_entity_type, external_entity_id, status, attempts)
+            VALUES (:c, :pe, 'labcase', :ee, 'processing', 1)
+        ")->execute([':c' => $cid, ':pe' => 'aptev:' . $caseId, ':ee' => 'apttest:' . $caseId]);
+        $evId = (int)$pdo->lastInsertId();
+        $fixtureIds['events'][] = $evId;
+        $mapping = SyncEngine::findMapping($pdo, $cid, SyncEngine::ENTITY_CASE, 'apttest:' . $caseId);
+        return [$evId, $mapping];
+    };
+    $caseAppt = function (string $caseId) use ($pdo) {
+        return $pdo->query("SELECT patient_appointment_date FROM cases_cache WHERE case_id='{$caseId}'")->fetchColumn();
+    };
+    $connRow = IntegrationManager::findConnection($pdo, $cid);
+
+    // 1. Never linked upstream -> stored date preserved.
+    $cidCase = 'apttest' . substr(bin2hex(random_bytes(6)), 0, 8);
+    [$evId, $mapping] = $makeSyncFixture('{"pat_num":"1"}', $cidCase);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase, $mapping]);
+    ok('absent upstream appt date keeps stored value (never linked)',
+        $caseAppt($cidCase) !== null);
+
+    // 2. N -> 0 link transition (metadata had apt_num, now none) -> clears.
+    $cidCase2 = 'apttest' . substr(bin2hex(random_bytes(6)), 0, 8);
+    [$evId, $mapping] = $makeSyncFixture('{"apt_num":"55","pat_num":"1"}', $cidCase2);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase2, $mapping]);
+    ok('N->0 apt link transition clears stored date (explicit removal)',
+        $caseAppt($cidCase2) === null);
+
+    // 3. Live link, record gone upstream (dangling FK) -> clears.
+    $cidCase3 = 'apttest' . substr(bin2hex(random_bytes(6)), 0, 8);
+    [$evId, $mapping] = $makeSyncFixture('{"pat_num":"1"}', $cidCase3);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => '55']), $cidCase3, $mapping]);
+    ok('dangling appt link clears stored date (record deleted upstream)',
+        $caseAppt($cidCase3) === null);
+
+    // 4. Valid upstream date still syncs.
+    $cidCase4 = 'apttest' . substr(bin2hex(random_bytes(6)), 0, 8);
+    [$evId, $mapping] = $makeSyncFixture('{"pat_num":"1"}', $cidCase4);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => '2027-01-05 14:00',
+        'externalAppointmentId' => '77']), $cidCase4, $mapping]);
+    ok('valid upstream appt date syncs',
+        strpos((string)$caseAppt($cidCase4), '2027-01-05') === 0);
+
     // --- B8: health check failure escalation ---
     $GLOBALS['__test_remote_subs'] = null; // simulate unreadable remote
     // Force the adapter path to "fail": listSubscriptions returning null.
@@ -514,6 +582,34 @@ try {
         count(array_filter($alerts, fn($a) => $a['alert_type'] === 'health_check_failing')) === 1);
     $hp = IntegrationHealth::healthProjection($pdo, IntegrationManager::findConnection($pdo, $cid));
     ok('aggregate reports unavailable', ($hp['status'] ?? '') === IntegrationHealth::STATUS_UNAVAILABLE);
+
+    // --- B9: unresolved reconciliation reminder + stale escalation ---
+    $caseId3 = 'recontest3' . substr(bin2hex(random_bytes(8)), 0, 10);
+    $pdo->prepare("
+        INSERT INTO cases_cache (case_id, practice_id, patient_first_name, patient_last_name,
+            patient_dob, status, case_type, created_by_user_id, created_at, updated_at)
+        VALUES (:id, :p, 'Test', 'Patient', '1980-01-15', 'Originated', 'Crown', 99999, NOW(), NOW())
+    ")->execute([':id' => $caseId3, ':p' => $practiceId]);
+    $fixtureIds['cases'][] = $caseId3;
+    IntegrationHealth::findPendingHolds($pdo, $conn, new CanonicalCase([
+        'externalCaseId' => '90004', 'patientFirstName' => 'Test',
+        'patientLastName' => 'Patient', 'patientDob' => '1980-01-15']), 0);
+
+    $eval = new ReflectionMethod('IntegrationHealth', 'evaluateEventPipeline');
+    $eval->setAccessible(true);
+    $pdo->exec("UPDATE integration_reconciliation_candidates SET created_at = DATE_SUB(NOW(), INTERVAL 3 DAY)
+                WHERE connection_id={$cid} AND status='pending'");
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $alerts = IntegrationAlerts::openForConnection($pdo, $cid);
+    $recon = array_values(array_filter($alerts, fn($a) => $a['alert_type'] === 'reconciliation_pending'));
+    ok('stale pending candidate escalates to warning',
+        count($recon) === 1 && $recon[0]['severity'] === IntegrationAlerts::SEVERITY_WARNING);
+
+    $pdo->exec("DELETE FROM integration_reconciliation_candidates WHERE connection_id={$cid}");
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $alerts = IntegrationAlerts::openForConnection($pdo, $cid);
+    ok('cleared candidates resolve the alert',
+        count(array_filter($alerts, fn($a) => $a['alert_type'] === 'reconciliation_pending')) === 0);
 
 } finally {
     // ---- cleanup: fixtures are throwaway, nothing persists ----
@@ -530,6 +626,8 @@ try {
     }
     foreach ($fixtureIds['cases'] as $c) {
         try {
+            $pdo->prepare('DELETE FROM case_activity_log WHERE case_id = :id')->execute([':id' => $c]);
+            $pdo->prepare('DELETE FROM case_updates WHERE case_id = :id')->execute([':id' => $c]);
             $pdo->prepare('DELETE FROM cases_cache WHERE case_id = :id')->execute([':id' => $c]);
         } catch (Throwable $e) { /* ignore */ }
     }

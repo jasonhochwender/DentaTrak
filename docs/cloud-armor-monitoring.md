@@ -59,43 +59,103 @@ gcloud compute security-policies rules update 1380 \
   --expression "<original expression from the backup file>"
 ```
 
-## 2. Recommended Cloud Logging alert policies (manual setup required)
+## 2. Cloud Logging alert policies (manual setup required)
 
-These are NOT provisioned by code — create them once in Cloud Monitoring.
+These are NOT provisioned by code — create them once in Cloud Monitoring
+(Logs-based metrics + alerting policies, or log-alert conditions).
+Every policy below routes to the notification channel
+**`dtk-integrations-alerts`** → email `support@dentatrak.com` (the
+`SUPPORT_EMAIL` env value — already the monitored support inbox). The
+`integration_admin_alerts` table remains the in-app system of record;
+log alerts are the paging layer on top.
 
-### 2a. Edge denial on integration webhooks
+Auto-close: enable with a reasonable window (e.g. 7 days) so recovered
+conditions clear themselves. `incident` naming below is a suggestion;
+group all five under a "Integration Reliability" policy set.
 
-Log filter (log `requests`, type `http_load_balancer`):
+### 2a. WAF denial on integration webhook endpoints
+
+Filter (load-balancer request log):
 
 ```
 resource.type="http_load_balancer"
 jsonPayload.enforcedSecurityPolicy.outcome="DENY"
-httpRequest.requestUrl=~"/api/(integrations|medit-webhook|stripe-webhook|dscore-callback|medit-callback|google-drive-callback|google-auth-callback)\.php"
+httpRequest.requestUrl=~"/api/integrations/.*"
 ```
 
-Recommended: alert if count > 0 over 5 minutes. A single denial on these
-paths is already noteworthy — legitimate deliveries should never be denied.
+Condition: count > 0 over a 5-minute alignment window. A single denial on
+`/api/integrations/*` is already noteworthy — legitimate provider
+deliveries must never be denied. (Other webhook paths — medit, stripe,
+OAuth callbacks — may be added to the same regex if desired; the OD path
+is the one with observed false-positive history.)
 
-### 2b. Application-level integration alerts
+Dedup note: one policy → one incident per firing window regardless of
+denial count; the log entries carry the matched rule for triage. No PHI
+— LB logs carry URL/status/rule ids only.
 
-Filter:
-
-```
-resource.type="cloud_run_revision"
-textPayload=~"\[IntegrationAlert\]"
-severity>=ERROR
-```
-
-The `IntegrationAlerts` service emits exactly one structured marker per
-alert open/dedup-window/resolve. To split severities, match
-`severity=critical` / `severity=warning` inside the marker text.
-
-### 2c. Event-worker failures
+### 2b. Remotely stopped subscription
 
 ```
 resource.type="cloud_run_revision"
-textPayload=~"\[IntegrationEvents\] .* outcome=failed"
+textPayload=~"\[IntegrationAlert\] type=subscription_stopped"
 ```
+
+Condition: count > 0 over 15 minutes (one health pass is enough — the
+marker only emits on state transitions, never repeats while unchanged).
+
+### 2c. Repeated health-check failures
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=health_check_failing"
+```
+
+The app raises this only after `UNAVAILABLE_THRESHOLD` (3) consecutive
+failures, so a single marker means a sustained (~45 min) outage —
+condition: count > 0 over 15 minutes.
+
+### 2d. Repeated event-processing failures
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=event_processing_failing"
+```
+
+Raised only after `EVENT_FAILURE_THRESHOLD` (3) failures inside a 60-min
+window; auto-resolves on recovery. Condition: count > 0 over 15 minutes.
+(Per-event diagnostics are the `[IntegrationEvents] ... outcome=failed`
+lines — useful for triage, too noisy to alert on directly.)
+
+### 2e. Unresolved reconciliation candidates
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=reconciliation_pending"
+```
+
+The app re-emits this marker at most once per 6 h while candidates stay
+pending (dedup cooldown) and escalates severity to `warning` after 48 h.
+Condition: count > 0 over 6 hours — fires on open and on each reminder;
+resolves when the last candidate is actioned (`resolution=resolved`
+marker, not matched by this filter).
+
+### 2f. Alert-fatigue controls (already in code — verify, don't duplicate)
+
+- Dedup key `(connection_id, alert_type)`: repeat firings update one row
+  and emit at most one marker per `LOG_COOLDOWN_SECONDS` (6 h).
+- Recovery notifications (`subscription_recovered`, `resolution=resolved`)
+  are single-shot state transitions — do not alert on them.
+- Markers carry `type`, `severity`, `conn`, `practice`, `title` — no PHI,
+  credentials, callback tokens, or patient identifiers in any payload
+  (asserted in `tests/integration-health-test.php`).
+
+### 2g. Worker budget check (verified)
+
+Health polling runs inside the per-minute worker AFTER the event drain
+(`IntegrationEvents::processDue` first, `IntegrationHealth::processDue`
+interval-gated at 15 min and `GET_LOCK`ed per connection). Queued events
+therefore wait ≤ one scheduler tick regardless of health-check duration;
+health work only ever occupies otherwise-idle worker time.
 
 ## 3. Other webhook endpoints — false-positive exposure review
 
