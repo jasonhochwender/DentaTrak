@@ -80,14 +80,17 @@ Filter (load-balancer request log):
 ```
 resource.type="http_load_balancer"
 jsonPayload.enforcedSecurityPolicy.outcome="DENY"
-httpRequest.requestUrl=~"/api/integrations/.*"
+httpRequest.requestUrl=~"/api/(integrations/.*|medit-webhook.php|stripe-webhook.php)"
 ```
 
 Condition: count > 0 over a 5-minute alignment window. A single denial on
-`/api/integrations/*` is already noteworthy — legitimate provider
-deliveries must never be denied. (Other webhook paths — medit, stripe,
-OAuth callbacks — may be added to the same regex if desired; the OD path
-is the one with observed false-positive history.)
+any push-style webhook path is already noteworthy — legitimate provider
+deliveries must never be denied. The regex covers the three raw-body
+receivers: Open Dental events (`/api/integrations/*`), Medit case events
+(`/api/medit-webhook.php`), and Stripe billing events
+(`/api/stripe-webhook.php`). OAuth callbacks (dscore/medit/google) are
+browser GET redirects, not push deliveries, and are intentionally out of
+scope.
 
 Dedup note: one policy → one incident per firing window regardless of
 denial count; the log entries carry the matched rule for triage. No PHI
