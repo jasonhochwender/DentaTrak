@@ -16033,12 +16033,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (conn.status === 'active' || conn.status === 'error') {
             // 2. Automatic lab case updates - driven by the real event
-            //    subscription state, not the connection.
+            //    subscription state, not the connection. The local enabled
+            //    flag alone does NOT prove sync works (Dec 2026 incident):
+            //    health_status reflects the polled remote subscription.
             var sub = conn.subscription || null;
             var subActive = !!(sub && sub.status === 'active');
-            html += row('settings.integrations.meta.auto_updates', esc(
-                subActive ? t('settings.integrations.meta.auto_updates_on')
-                          : t('settings.integrations.meta.auto_updates_off')));
+            var healthStatus = (sub && sub.health_status) || 'unknown';
+            var autoLabel;
+            if (!subActive) autoLabel = t('settings.integrations.meta.auto_updates_off');
+            else if (healthStatus === 'stopped') autoLabel = t('settings.integrations.meta.auto_updates_stopped');
+            else if (healthStatus === 'degraded') autoLabel = t('settings.integrations.meta.auto_updates_degraded');
+            else if (healthStatus === 'unavailable') autoLabel = t('settings.integrations.meta.auto_updates_unavailable');
+            else autoLabel = t('settings.integrations.meta.auto_updates_on');
+            html += row('settings.integrations.meta.auto_updates', esc(autoLabel));
+
+            // 2b. Truthful remote sync status - never inferred from
+            //     test_connection or delivery recency.
+            html += row('settings.integrations.meta.sync_status', esc(
+                t('settings.integrations.meta.sync_' + healthStatus)));
 
             // 3/4. Activity: when a lab case notification last arrived, and
             //      when it last created or updated a DentaTrak case.
@@ -16050,10 +16062,54 @@ document.addEventListener('DOMContentLoaded', function () {
             if (sub && sub.cases_imported !== undefined && sub.cases_imported !== null) {
                 html += row('settings.integrations.meta.cases_imported', esc(String(sub.cases_imported)));
             }
-            if (sub && sub.last_failure_reason) {
+            // Current delivery failure from the polled remote watch state.
+            // The legacy last_failure_reason is only shown when no remote
+            // health data exists - it is historical text, not proof of a
+            // current problem.
+            var health = (sub && sub.health) || null;
+            var watchFailure = null;
+            if (health && health.watches) {
+                health.watches.forEach(function (w) {
+                    if (!watchFailure && w.current_failure) watchFailure = w.current_failure;
+                });
+            }
+            if (watchFailure) {
+                html += '<div class="integration-meta-row"><span class="integration-meta-label">'
+                    + esc(t('settings.integrations.meta.delivery_issue')) + '</span><span class="integration-meta-error">'
+                    + esc(watchFailure) + '</span></div>';
+            } else if (sub && sub.last_failure_reason && healthStatus === 'unknown') {
                 html += '<div class="integration-meta-row"><span class="integration-meta-label">'
                     + esc(t('settings.integrations.meta.delivery_issue')) + '</span><span class="integration-meta-error">'
                     + esc(sub.last_failure_reason) + '</span></div>';
+            }
+
+            // Operational alerts raised by the health monitor (deduped
+            // server-side; shown newest-first, capped for layout).
+            var openAlerts = (health && health.open_alerts) || [];
+            openAlerts.slice(0, 3).forEach(function (a) {
+                html += '<div class="integration-meta-row"><span class="integration-meta-label">'
+                    + esc(a.title || t('settings.integrations.meta.alert')) + '</span><span class="integration-meta-error">'
+                    + esc(a.message || '') + '</span></div>';
+            });
+
+            // Held imports: possible matches between incoming lab cases and
+            // manually-created cases awaiting an admin decision.
+            var pending = (health && health.pending_reconciliations) || [];
+            if (pending.length) {
+                html += '<div class="integration-meta-row"><span class="integration-meta-label">'
+                    + esc(t('settings.integrations.reconcile.title')) + '</span></div>';
+                pending.forEach(function (c) {
+                    html += '<div class="integration-meta-row integration-reconcile-item"><span>'
+                        + esc(t('settings.integrations.reconcile.item', {
+                            external: c.external_id,
+                            created: c.case_created_at || '',
+                            type: c.case_type || t('settings.integrations.reconcile.unknown_type')
+                        })) + '</span><span class="integration-reconcile-actions">'
+                        + '<button type="button" class="btn-secondary integration-reconcile-btn" data-recon="' + c.id + '" data-resolution="link">' + esc(t('settings.integrations.reconcile.link')) + '</button>'
+                        + '<button type="button" class="btn-secondary integration-reconcile-btn" data-recon="' + c.id + '" data-resolution="import">' + esc(t('settings.integrations.reconcile.import')) + '</button>'
+                        + '<button type="button" class="btn-secondary integration-reconcile-btn" data-recon="' + c.id + '" data-resolution="dismiss">' + esc(t('settings.integrations.reconcile.dismiss')) + '</button>'
+                        + '</span></div>';
+                });
             }
 
             // Deletion watch state - only surfaced when relevant (not a
@@ -16090,12 +16146,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 + esc(conn.last_error) + '</span></div>';
         }
 
+        var sub2 = conn.subscription || {};
+        var healthProblem = sub2.health_status === 'stopped'
+            || sub2.health_status === 'degraded'
+            || sub2.health_status === 'unavailable';
+        var hasPendingRecon = !!(sub2.health && (sub2.health.pending_reconciliations || []).length);
+        var hasOpenAlerts = !!(sub2.health && (sub2.health.open_alerts || []).length);
+
         meta.innerHTML = html;
         // A sync/delivery error rendered inside the subsection must not stay
         // hidden behind a collapsed header.
-        if (metaHasError || (conn.subscription && conn.subscription.last_failure_reason)) {
+        if (metaHasError || healthProblem || hasPendingRecon || hasOpenAlerts
+            || (conn.subscription && conn.subscription.last_failure_reason)) {
             expandIntegrationSubsection(provider);
         }
+        meta.querySelectorAll('.integration-reconcile-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                resolveReconciliation(provider, parseInt(btn.dataset.recon, 10), btn.dataset.resolution);
+            });
+        });
     }
 
     function renderActions(provider, conn) {
@@ -16119,6 +16188,16 @@ document.addEventListener('DOMContentLoaded', function () {
         var delWatchMissing = subActive && delWatch !== 'active' && delWatch !== 'unsupported';
         show('subscribe',   status === 'active' && (!subActive || delWatchMissing));
         show('unsubscribe', subActive);
+
+        // Authorized repair of a remotely-stopped subscription - offered
+        // only when the health monitor reports the remote watch inactive.
+        var hs = (conn && conn.subscription && conn.subscription.health_status) || 'unknown';
+        var repairable = !!(conn && conn.subscription && conn.subscription.health
+            && conn.subscription.health.repairable);
+        show('repair', status === 'active' && repairable
+            && (hs === 'stopped' || hs === 'degraded' || hs === 'unavailable'));
+        show('retryfailed', status === 'active' && conn && conn.subscription
+            && (conn.subscription.failed_events || 0) > 0);
 
         // Historical import controls appear only on a verified connection;
         // the controls lock while an import run is in flight.
@@ -16946,6 +17025,76 @@ document.addEventListener('DOMContentLoaded', function () {
             .catch(function () { showToast(t('settings.integrations.messages.save_failed'), 'error'); });
     }
 
+    // --------------------- Health repair / reconciliation --------------
+
+    function repairSubscription(provider) {
+        var conn = integrationsState.connectionsByProvider[provider];
+        if (!conn) return;
+        showConfirmModal(
+            t('settings.integrations.repair'),
+            t('settings.integrations.repair_confirm'),
+            function () {
+                integrationsPost({ action: 'repair_subscription', connection_id: conn.id })
+                    .then(function (data) {
+                        if (data.success) {
+                            if (data.connection) {
+                                integrationsState.connectionsByProvider[provider] = data.connection;
+                                renderProvider(provider);
+                            }
+                            showToast(data.message || t('settings.integrations.messages.repaired'), 'success');
+                        } else {
+                            showToast(data.message || t('settings.integrations.messages.repair_failed'), 'error');
+                        }
+                    })
+                    .catch(function () { showToast(t('settings.integrations.messages.repair_failed'), 'error'); });
+            }
+        );
+    }
+
+    function retryFailedIntegrationEvents(provider) {
+        var conn = integrationsState.connectionsByProvider[provider];
+        if (!conn) return;
+        integrationsPost({ action: 'retry_failed_events', connection_id: conn.id })
+            .then(function (data) {
+                if (data.success) {
+                    if (data.connection) {
+                        integrationsState.connectionsByProvider[provider] = data.connection;
+                        renderProvider(provider);
+                    }
+                    showToast(t('settings.integrations.messages.retried', { count: data.requeued || 0 }), 'success');
+                } else {
+                    showToast(data.message || t('settings.integrations.messages.save_failed'), 'error');
+                }
+            })
+            .catch(function () { showToast(t('settings.integrations.messages.save_failed'), 'error'); });
+    }
+
+    function resolveReconciliation(provider, candidateId, resolution) {
+        var conn = integrationsState.connectionsByProvider[provider];
+        if (!conn) return;
+        var confirmKey = 'settings.integrations.reconcile.confirm_' + resolution;
+        showConfirmModal(
+            t('settings.integrations.reconcile.title'),
+            t(confirmKey),
+            function () {
+                integrationsPost({ action: 'resolve_reconciliation', connection_id: conn.id,
+                        candidate_id: candidateId, resolution: resolution })
+                    .then(function (data) {
+                        if (data.success) {
+                            if (data.connection) {
+                                integrationsState.connectionsByProvider[provider] = data.connection;
+                                renderProvider(provider);
+                            }
+                            showToast(data.message || t('settings.integrations.messages.reconciled'), 'success');
+                        } else {
+                            showToast(data.message || t('settings.integrations.messages.reconcile_failed'), 'error');
+                        }
+                    })
+                    .catch(function () { showToast(t('settings.integrations.messages.reconcile_failed'), 'error'); });
+            }
+        );
+    }
+
     // --------------------- Historical import ---------------------------
 
     function importExistingLabCases(provider) {
@@ -17069,6 +17218,20 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.dataset.integrationInit = '1';
             btn.addEventListener('click', function () {
                 importExistingLabCases(btn.getAttribute('data-provider'));
+            });
+        });
+        document.querySelectorAll('.integration-action-repair').forEach(function (btn) {
+            if (btn.dataset.integrationInit) return;
+            btn.dataset.integrationInit = '1';
+            btn.addEventListener('click', function () {
+                repairSubscription(btn.getAttribute('data-provider'));
+            });
+        });
+        document.querySelectorAll('.integration-action-retryfailed').forEach(function (btn) {
+            if (btn.dataset.integrationInit) return;
+            btn.dataset.integrationInit = '1';
+            btn.addEventListener('click', function () {
+                retryFailedIntegrationEvents(btn.getAttribute('data-provider'));
             });
         });
         // Two-way sync controls (present only on the Open Dental card, and

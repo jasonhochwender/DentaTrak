@@ -3666,6 +3666,23 @@ input#practiceName {
   word-break: break-word;
 }
 
+/* Reconciliation review rows (held imports matching manual cases) */
+.integration-reconcile-item {
+  align-items: flex-start;
+}
+
+.integration-reconcile-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.integration-reconcile-actions .btn-secondary {
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .integration-card-actions {
   display: flex;
   gap: 8px;

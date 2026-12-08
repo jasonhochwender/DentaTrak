@@ -1838,6 +1838,26 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     html += row('Connection (pre-downgrade)', connLabels[conn.status] || conn.status || '—');
                 }
                 html += row('Automatic lab case updates', integration.auto_updates_active ? 'Active' : 'Not active');
+                // Remote-verified health: the flag pair above reflects local
+                // state only; sync_status is what actually reports a stopped
+                // Open Dental subscription.
+                const syncLabels = {
+                    'healthy': 'Healthy', 'degraded': 'Degraded',
+                    'stopped': 'Stopped - not syncing', 'unavailable': 'Temporarily unavailable',
+                    'disconnected': 'Disconnected', 'disabled': 'Disabled', 'unknown': 'Unknown'
+                };
+                html += row('Sync status (remote)', syncLabels[integration.sync_status] || integration.sync_status || '—');
+                if (integration.failed_events > 0) {
+                    html += row('Failed events (30d)', String(integration.failed_events));
+                }
+                if (integration.pending_reconciliations > 0) {
+                    html += row('Pending reconciliations', String(integration.pending_reconciliations));
+                }
+                if (integration.open_alerts && integration.open_alerts.length) {
+                    integration.open_alerts.slice(0, 3).forEach(function (a) {
+                        html += row(a.title || 'Alert', a.message || '');
+                    });
+                }
                 html += row('Last event received', integration.last_event_received_at ? formatDate(integration.last_event_received_at) : '—');
                 html += row('Last case import/update', integration.last_case_write_at ? formatDate(integration.last_case_write_at) : '—');
                 html += row('Cases imported', String(integration.cases_imported || 0));

@@ -38,6 +38,7 @@ require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/integrations/IntegrationManager.php';
 require_once __DIR__ . '/integrations/IntegrationCredentials.php';
 require_once __DIR__ . '/integrations/IntegrationEvents.php';
+require_once __DIR__ . '/integrations/IntegrationHealth.php';
 require_once __DIR__ . '/integrations/IntegrationOutbound.php';
 require_once __DIR__ . '/integrations/OpenDentalPortalClient.php';
 require_once __DIR__ . '/integrations/register-adapters.php';
@@ -1114,6 +1115,127 @@ if ($action === 'retry_outbound_failed') {
 // adapter methods the send dialog uses. A remote failure returns 502 with
 // a category so the UI can show "Open Dental could not be reached".
 // -------------------------------------------------------------------------
+// -------------------------------------------------------------------------
+// POST repair_subscription: authorized recovery for a remotely-stopped
+// Open Dental watch subscription.
+//
+// Replaces the "unsubscribe + re-subscribe" workaround with a controlled
+// path: verifies remote state, clears DateTimeStop through the supported
+// PUT operation, verifies again, and refuses to create duplicates or
+// churn credentials. Cooldown-limited so a still-broken upstream cannot
+// loop repairs. See IntegrationHealth::repairSubscription for guarantees.
+// -------------------------------------------------------------------------
+if ($action === 'repair_subscription') {
+    $connectionId = (int)($body['connection_id'] ?? 0);
+    $connection = IntegrationManager::getConnectionForPractice($pdo, $currentPracticeId, $connectionId);
+    if (!$connection) {
+        integrationsFail(404, t('api.integrations.not_found'));
+    }
+
+    $result = IntegrationHealth::repairSubscription($pdo, $connection, $userId);
+    logIntegrationAdminAction($userId, 'integration_subscription_repair',
+        $currentPracticeId, $connection['provider'], $connectionId);
+
+    if (empty($result['success'])) {
+        integrationsFail(409, (string)($result['message'] ?? 'Repair failed.'),
+            (string)($result['code'] ?? 'repair_failed'));
+    }
+    echo json_encode([
+        'success'    => true,
+        'code'       => $result['code'],
+        'message'    => $result['message'],
+        'connection' => IntegrationManager::toPublicConnection($pdo, IntegrationManager::findConnection($pdo, $connectionId)),
+    ]);
+    exit;
+}
+
+// -------------------------------------------------------------------------
+// POST resolve_reconciliation: admin decision on a held import.
+//   resolution = link   -> bind external record to the existing case
+//   resolution = import -> import the external record as a new case
+//   resolution = dismiss-> this candidate is not a match
+// -------------------------------------------------------------------------
+if ($action === 'resolve_reconciliation') {
+    $connectionId = (int)($body['connection_id'] ?? 0);
+    $candidateId  = (int)($body['candidate_id'] ?? 0);
+    $resolution   = (string)($body['resolution'] ?? '');
+    if (!in_array($resolution, ['link', 'import', 'dismiss'], true)) {
+        integrationsFail(400, t('api.settings.invalid_data'));
+    }
+    $connection = IntegrationManager::getConnectionForPractice($pdo, $currentPracticeId, $connectionId);
+    if (!$connection) {
+        integrationsFail(404, t('api.integrations.not_found'));
+    }
+
+    try {
+        $result = IntegrationHealth::resolveReconciliation($pdo, $connection, $candidateId, $resolution, $userId);
+    } catch (Throwable $e) {
+        integrationsFail(503, t('api.integrations.error_generic'), 'reconciliation_unavailable');
+    }
+    logIntegrationAdminAction($userId, 'integration_reconciliation_' . $resolution,
+        $currentPracticeId, $connection['provider'], $connectionId);
+
+    if (empty($result['success'])) {
+        integrationsFail(409, (string)($result['message'] ?? 'Resolution failed.'), 'resolution_failed');
+    }
+    echo json_encode([
+        'success'    => true,
+        'message'    => $result['message'],
+        'connection' => IntegrationManager::toPublicConnection($pdo, IntegrationManager::findConnection($pdo, $connectionId)),
+    ]);
+    exit;
+}
+
+// -------------------------------------------------------------------------
+// POST retry_failed_events: requeue terminally-failed events so the normal
+// bounded-retry path re-attempts them (safe recovery after a transient
+// upstream outage). Only recent 'failed' rows; entity_gone is never
+// resurrected.
+// -------------------------------------------------------------------------
+if ($action === 'retry_failed_events') {
+    $connectionId = (int)($body['connection_id'] ?? 0);
+    $connection = IntegrationManager::getConnectionForPractice($pdo, $currentPracticeId, $connectionId);
+    if (!$connection) {
+        integrationsFail(404, t('api.integrations.not_found'));
+    }
+    $result = IntegrationHealth::retryFailedEvents($pdo, $connectionId);
+    logIntegrationAdminAction($userId, 'integration_events_retried',
+        $currentPracticeId, $connection['provider'], $connectionId);
+    echo json_encode([
+        'success'  => true,
+        'requeued' => $result['requeued'],
+        'connection' => IntegrationManager::toPublicConnection($pdo, IntegrationManager::findConnection($pdo, $connectionId)),
+    ]);
+    exit;
+}
+
+// -------------------------------------------------------------------------
+// POST acknowledge_alert: practice admin acknowledges an open health alert
+// on their own connection (stops re-surfacing; record stays for audit).
+// -------------------------------------------------------------------------
+if ($action === 'acknowledge_alert') {
+    $connectionId = (int)($body['connection_id'] ?? 0);
+    $alertId      = (int)($body['alert_id'] ?? 0);
+    $connection = IntegrationManager::getConnectionForPractice($pdo, $currentPracticeId, $connectionId);
+    if (!$connection) {
+        integrationsFail(404, t('api.integrations.not_found'));
+    }
+    $stmt = $pdo->prepare("
+        UPDATE integration_admin_alerts SET status = 'acknowledged'
+        WHERE id = :id AND connection_id = :c AND status = 'open'
+    ");
+    try {
+        $stmt->execute([':id' => $alertId, ':c' => $connectionId]);
+    } catch (Throwable $e) {
+        integrationsFail(503, t('api.integrations.error_generic'), 'alerts_unavailable');
+    }
+    if ($stmt->rowCount() === 0) {
+        integrationsFail(404, t('api.integrations.not_found'));
+    }
+    echo json_encode(['success' => true]);
+    exit;
+}
+
 if ($action === 'list_od_lookups') {
     $connectionId = (int)($body['connection_id'] ?? 0);
     $connection = IntegrationManager::getConnectionForPractice($pdo, $currentPracticeId, $connectionId);

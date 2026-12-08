@@ -33,6 +33,7 @@
 
 require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/SyncEngine.php';
+require_once __DIR__ . '/IntegrationHealth.php';
 require_once __DIR__ . '/../CaseService.php';
 require_once __DIR__ . '/../billing-bypass.php';
 require_once __DIR__ . '/../subscription-owner.php';
@@ -242,6 +243,24 @@ class IntegrationEvents {
         if (empty($canonical->externalCaseId)) {
             return self::finalize($pdo, $eventId, self::STATUS_FAILED,
                 'External record normalized without an identifier.');
+        }
+
+        // Manual-case reconciliation: when the practice has an unmapped,
+        // user-created case plausibly matching this record (created during
+        // an outage), hold the import instead of producing a duplicate
+        // card. An authorized admin resolves it (link / import / dismiss);
+        // a resolution enqueues a fresh event so the flow continues here.
+        if (!SyncEngine::findMapping($pdo, (int)$connection['id'], SyncEngine::ENTITY_CASE,
+                (string)$canonical->externalCaseId)) {
+            try {
+                $holds = IntegrationHealth::findPendingHolds($pdo, $connection, $canonical, $eventId);
+            } catch (Throwable $e) {
+                $holds = []; // reconciliation must never block imports on error
+            }
+            if (!empty($holds)) {
+                return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
+                    'Held for reconciliation: ' . count($holds) . ' possible existing case match(es).');
+            }
         }
 
         return self::importCanonicalCase($pdo, $eventId, $event, $connection, $canonical);
@@ -458,6 +477,7 @@ class IntegrationEvents {
         ];
 
         $changes = [];
+        $clearedNonempty = [];
         foreach ($fieldSpec as $column => [$newRaw, $encrypted, $nullKeeps]) {
             $newVal = is_string($newRaw) ? trim($newRaw) : $newRaw;
             if ($newVal === '') {
@@ -484,6 +504,14 @@ class IntegrationEvents {
 
             if ($currentVal !== $newVal) {
                 $changes[$column] = [$newVal, $encrypted];
+                // Visibility for the field-ownership policy: clearing a
+                // previously non-empty value with an absent upstream value
+                // is the most destructive sync outcome (upstream cannot
+                // distinguish "cleared" from "no data"), so it is called
+                // out distinctly in the audit detail.
+                if ($newVal === null && $currentVal !== null) {
+                    $clearedNonempty[] = $column;
+                }
             }
         }
 
@@ -573,6 +601,7 @@ class IntegrationEvents {
             logCaseActivity($caseId, 'case_updated', null, $row['status'] ?? null, [
                 'changed_fields'    => $changedFields,
                 'fields_count'      => count($changedFields),
+                'cleared_nonempty'  => $clearedNonempty,
                 'source'            => $source,
                 'integration'       => $provider,
                 'external_event_id' => $eventId,
@@ -1294,8 +1323,35 @@ class IntegrationEvents {
         ");
         $imported->execute([':id' => (int)$connection['id']]);
 
+        // Failed events the admin may want to retry (bounded visibility -
+        // count only, retried via the repair/retry actions).
+        $failedEvents = $pdo->prepare("
+            SELECT COUNT(*) FROM integration_external_events
+            WHERE connection_id = :id AND status = 'failed'
+              AND processed_at >= (NOW() - INTERVAL 30 DAY)
+        ");
+        $failedEvents->execute([':id' => (int)$connection['id']]);
+
+        // Truthful remote health: polled subscription state, aggregate
+        // status, open alerts and pending reconciliations. Null when the
+        // health tables are pre-migration - the legacy fields still apply.
+        $health = null;
+        try {
+            $health = IntegrationHealth::healthProjection($pdo, $connection);
+        } catch (Throwable $e) {
+            $health = null;
+        }
+
         return [
             'status'                => !empty($sub['enabled']) ? 'active' : 'disabled',
+            // Aggregate remote health: healthy | degraded | stopped |
+            // unavailable | disconnected | disabled | unknown. The legacy
+            // 'status' field above stays for backward compatibility - it
+            // only reflects the LOCAL enabled flag and must not be read as
+            // "sync is working".
+            'health_status'         => $health['status'] ?? 'unknown',
+            'health'                => $health,
+            'failed_events'         => (int)$failedEvents->fetchColumn(),
             'watch_table'           => $sub['watch_table'] ?? null,
             'polling_seconds'       => isset($sub['polling_seconds']) ? (int)$sub['polling_seconds'] : null,
             'subscribed_at'         => $sub['subscribed_at'] ?? null,

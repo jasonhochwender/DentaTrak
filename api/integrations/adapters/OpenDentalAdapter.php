@@ -225,6 +225,18 @@ class OpenDentalAdapter implements PmsAdapterInterface {
                     throw new OpenDentalApiException('unsupported_version', 400, $path,
                         'The office Open Dental version does not support this API method.');
                 }
+                // "An unexpected error occurred while processing your
+                // request." is an OD server-side failure masquerading as a
+                // 400 (observed intermittently on /labcases reads, Dec 2026).
+                // It is NOT a request validation problem and IS safely
+                // retryable - the bounded retry machinery absorbs the blip.
+                // Only this exact generic body is promoted; every other 400
+                // stays bad_request/terminal so genuine validation errors
+                // remain visible and actionable.
+                if (stripos($odMessage, 'unexpected error') !== false) {
+                    throw new OpenDentalApiException('server_error', 400, $path,
+                        'Open Dental reported an internal error (masked as HTTP 400); safe to retry.');
+                }
             }
             throw new OpenDentalApiException('bad_request', 400, $path);
         }

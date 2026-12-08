@@ -4692,6 +4692,8 @@ endif;
                               <button type="button" class="btn-secondary integration-action-subscribe" data-provider="<?php echo htmlspecialchars($providerKey); ?>" style="display:none;"><?php echo t('settings.integrations.subscription.enable'); ?></button>
                               <button type="button" class="btn-secondary integration-action-unsubscribe" data-provider="<?php echo htmlspecialchars($providerKey); ?>" style="display:none;"><?php echo t('settings.integrations.subscription.disable'); ?></button>
                               <button type="button" class="btn-secondary integration-action-reenable" data-provider="<?php echo htmlspecialchars($providerKey); ?>" style="display:none;"><?php echo t('settings.integrations.reenable'); ?></button>
+                              <button type="button" class="btn-secondary integration-action-repair" data-provider="<?php echo htmlspecialchars($providerKey); ?>" style="display:none;"><?php echo t('settings.integrations.repair'); ?></button>
+                              <button type="button" class="btn-secondary integration-action-retryfailed" data-provider="<?php echo htmlspecialchars($providerKey); ?>" style="display:none;"><?php echo t('settings.integrations.retry_failed'); ?></button>
                               <button type="button" class="btn-delete-confirm integration-action-disconnect" data-provider="<?php echo htmlspecialchars($providerKey); ?>" style="display:none;"><?php echo t('settings.integrations.disconnect'); ?></button>
                             </div>
                             <?php if ($providerKey === 'open_dental'): ?>

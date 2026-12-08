@@ -485,6 +485,15 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         'state'                   => $state,
         'provider'                => $public['provider'] ?? ($connectionRow['provider'] ?? null),
         'auto_updates_active'     => $autoUpdates,
+        // Remote-verified sync health (healthy|degraded|stopped|
+        // unavailable|disconnected|disabled|unknown) - distinct from
+        // auto_updates_active, which only reflects local flags.
+        'sync_status'             => $subscription['health_status'] ?? 'unknown',
+        'open_alerts'             => is_array($public['subscription']['health']['open_alerts'] ?? null)
+            ? $public['subscription']['health']['open_alerts'] : [],
+        'pending_reconciliations' => is_array($public['subscription']['health']['pending_reconciliations'] ?? null)
+            ? count($public['subscription']['health']['pending_reconciliations']) : 0,
+        'failed_events'           => (int)($subscription['failed_events'] ?? 0),
         'last_event_received_at'  => $subscription['last_event_received_at'] ?? null,
         'last_case_write_at'      => $public['last_case_write_at'] ?? null,
         'cases_imported'          => (int)($subscription['cases_imported'] ?? 0),

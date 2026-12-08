@@ -17,6 +17,7 @@ require_once __DIR__ . '/feature-flags.php';
 require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/queue-worker-auth.php';
 require_once __DIR__ . '/integrations/IntegrationEvents.php';
+require_once __DIR__ . '/integrations/IntegrationHealth.php';
 require_once __DIR__ . '/integrations/IntegrationOutbound.php';
 require_once __DIR__ . '/integrations/register-adapters.php';
 require_once __DIR__ . '/integrations/dscore/DsCoreAuthService.php';
@@ -60,6 +61,18 @@ try {
     // impossible until PMS_OUTBOUND_SYNC + per-connection opt-in are both
     // on, so this is inert until explicitly enabled).
     $outbound = IntegrationOutbound::processDue($pdo, $BATCH_SIZE);
+
+    // Remote subscription health verification: read-only GET
+    // /subscriptions per active Open Dental connection, interval-gated
+    // (default 15 min) and per-connection locked inside IntegrationHealth.
+    // Failures here never break the event batch.
+    $health = null;
+    try {
+        $health = IntegrationHealth::processDue($pdo);
+    } catch (Throwable $e) {
+        error_log('[integration-event-worker] Integration health pass failed: ' . $e->getMessage());
+        $health = ['error' => true];
+    }
 
     // DS Core token maintenance: refresh access tokens entering the safety
     // margin even when no scan activity is happening. Behind the same
@@ -111,6 +124,9 @@ try {
     }
 
     $out = ['success' => true, 'totals' => $summary, 'outbound' => $outbound];
+    if ($health !== null) {
+        $out['health'] = $health;
+    }
     if ($dscore !== null) {
         $out['dscore'] = $dscore;
     }
