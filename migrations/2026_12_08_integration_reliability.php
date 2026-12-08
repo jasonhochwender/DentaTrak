@@ -29,6 +29,22 @@
 require_once __DIR__ . '/../api/appConfig.php';
 global $pdo;
 
+// The candidates table joins cases_cache.case_id - the new tables must use
+// the SAME collation as cases_cache or the join throws an illegal-mix
+// error. cases_cache differs by environment (MySQL 5.7 dev ->
+// utf8mb4_general_ci, MySQL 8.x prod -> utf8mb4_0900_ai_ci), so derive it
+// rather than hardcode.
+$tableCollation = 'utf8mb4_general_ci';
+try {
+    $collation = $pdo->query("
+        SELECT TABLE_COLLATION FROM information_schema.TABLES
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cases_cache'
+    ")->fetchColumn();
+    if (is_string($collation) && preg_match('/^utf8mb4_[a-z0-9_]+$/', $collation)) {
+        $tableCollation = $collation;
+    }
+} catch (Throwable $e) { /* fall back to utf8mb4_general_ci */ }
+
 $pdo->exec("
     CREATE TABLE IF NOT EXISTS integration_subscription_health (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -48,7 +64,7 @@ $pdo->exec("
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY uq_conn_sub (connection_id, subscription_num),
         KEY idx_conn (connection_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$tableCollation}
 ");
 
 $pdo->exec("
@@ -74,7 +90,7 @@ $pdo->exec("
         KEY idx_conn_status (connection_id, status),
         KEY idx_practice (practice_id),
         KEY idx_type_status (alert_type, status)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$tableCollation}
 ");
 
 $pdo->exec("
@@ -94,7 +110,7 @@ $pdo->exec("
         UNIQUE KEY uq_conn_ext_case (connection_id, external_id, candidate_case_id),
         KEY idx_conn_status (connection_id, status),
         KEY idx_case (candidate_case_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE={$tableCollation}
 ");
 
 echo "integration reliability tables ready\n";
