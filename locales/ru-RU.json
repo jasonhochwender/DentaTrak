@@ -2938,7 +2938,10 @@
                 "save": " ",
                 "saved": " -   .",
                 "error": "    - .  .",
-                "default_exceeds_max": "       ."
+                "default_exceeds_max": "       .",
+                "extended_warning": "            .            .",
+                "extended_confirm_label": "   .",
+                "extended_confirm_required": "     ."
             }
         },
         "data_privacy": {

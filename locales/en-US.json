@@ -1324,7 +1324,10 @@
                 "save": "Save Policy",
                 "saved": "Practice session timeout policy saved.",
                 "error": "Unable to save the practice session timeout policy. Please try again.",
-                "default_exceeds_max": "The practice default cannot be longer than the permitted maximum."
+                "default_exceeds_max": "The practice default cannot be longer than the permitted maximum.",
+                "extended_warning": "Longer inactivity timeouts may increase the risk of unauthorized access on unattended or shared workstations. Only enable extended timeouts where appropriate workstation security controls are in place.",
+                "extended_confirm_label": "I understand the risk and confirm this extended timeout policy.",
+                "extended_confirm_required": "Please confirm the extended-timeout warning before saving."
             }
         },
         "data_privacy": {

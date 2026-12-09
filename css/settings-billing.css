@@ -2282,6 +2282,19 @@ input#practiceName {
   margin: 10px 0 6px;
 }
 
+.practice-session-extended-warning {
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.practice-session-extended-warning .section-description {
+  color: #92400e;
+  margin-bottom: 8px;
+}
+
 .practice-2fa-members-toggle {
   margin: 4px 0 10px;
 }

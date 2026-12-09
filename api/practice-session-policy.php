@@ -67,6 +67,7 @@ $data = json_decode(file_get_contents('php://input'), true) ?: [];
 $newDefault = (int)($data['default'] ?? 0);
 $newCustomize = !empty($data['customize']);
 $newMax = (int)($data['max'] ?? 0);
+$confirmedExtended = !empty($data['confirmed_extended']);
 
 // Schema guard: refuse cleanly when the migration has not run yet.
 try {
@@ -111,6 +112,20 @@ if ($newCustomize) {
     $newMax = null;
 }
 
+// Extended inactivity windows (>= 8h) raise unattended-workstation risk.
+// Saving one requires the admin's explicit confirmation, recorded in the
+// audit event below.
+$extended = $newDefault >= 28800 || ($newCustomize && $newMax >= 28800);
+if ($extended && !$confirmedExtended) {
+    http_response_code(400);
+    echo json_encode([
+        'success' => false,
+        'error_code' => 'EXTENDED_CONFIRMATION_REQUIRED',
+        'message' => t('settings.security.practice_session_policy.extended_confirm_required')
+    ]);
+    exit;
+}
+
 try {
     $stmt = $pdo->prepare("
         UPDATE practices
@@ -132,13 +147,17 @@ try {
     exit;
 }
 
-logSecurityEvent('practice_session_timeout_policy_updated', [
+$auditDetails = [
     'actor_user_id' => $userId,
     'practice_id' => (int)$currentPracticeId,
     'default' => $newDefault,
     'customize' => $newCustomize ? 1 : 0,
     'max' => $newMax,
-]);
+];
+if ($extended) {
+    $auditDetails['extended_confirmed'] = true;
+}
+logSecurityEvent('practice_session_timeout_policy_updated', $auditDetails);
 if (function_exists('logUserActivity')) {
     logUserActivity($userId, 'practice_session_timeout_policy_updated',
         "Updated session timeout policy for practice {$currentPracticeId}: default {$newDefault}s, customize " . ($newCustomize ? 'on' : 'off') . ", max " . ($newMax ?? 'n/a'));

@@ -2979,7 +2979,10 @@
                 "save": "Richtlinie speichern",
                 "saved": "Praxis-Sitzungs-Timeout-Richtlinie gespeichert.",
                 "error": "Die Richtlinie konnte nicht gespeichert werden. Bitte erneut versuchen.",
-                "default_exceeds_max": "Der Praxis-Standard darf das zulässige Maximum nicht überschreiten."
+                "default_exceeds_max": "Der Praxis-Standard darf das zulässige Maximum nicht überschreiten.",
+                "extended_warning": "Längere Inaktivitätszeiten können das Risiko unbefugten Zugriffs an unbeaufsichtigten oder gemeinsam genutzten Arbeitsplätzen erhöhen. Aktivieren Sie verlängerte Zeiten nur dort, wo geeignete Sicherheitskontrollen vorhanden sind.",
+                "extended_confirm_label": "Ich verstehe das Risiko und bestätige diese Richtlinie für verlängerte Zeiten.",
+                "extended_confirm_required": "Bitte bestätigen Sie den Hinweis zu verlängerten Zeiten vor dem Speichern."
             }
         },
         "data_privacy": {

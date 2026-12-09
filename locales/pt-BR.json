@@ -5310,7 +5310,10 @@
                 "save": "Salvar política",
                 "saved": "Política de tempo limite de sessão salva.",
                 "error": "Não foi possível salvar a política de tempo limite. Tente novamente.",
-                "default_exceeds_max": "O padrão do consultório não pode ser maior que o máximo permitido."
+                "default_exceeds_max": "O padrão do consultório não pode ser maior que o máximo permitido.",
+                "extended_warning": "Tempos de inatividade mais longos podem aumentar o risco de acesso não autorizado em estações de trabalho sem supervisão ou compartilhadas. Habilite tempos estendidos apenas onde houver controles de segurança adequados.",
+                "extended_confirm_label": "Entendo o risco e confirmo esta política de tempo estendido.",
+                "extended_confirm_required": "Confirme o aviso de tempo estendido antes de salvar."
             }
         },
         "data_privacy": {

@@ -1324,7 +1324,10 @@
                 "save": "Guardar política",
                 "saved": "Política de tiempo de sesión guardada.",
                 "error": "No se pudo guardar la política de tiempo de sesión. Inténtalo de nuevo.",
-                "default_exceeds_max": "El predeterminado del consultorio no puede ser mayor que el máximo permitido."
+                "default_exceeds_max": "El predeterminado del consultorio no puede ser mayor que el máximo permitido.",
+                "extended_warning": "Los tiempos de inactividad más largos pueden aumentar el riesgo de acceso no autorizado en estaciones de trabajo desatendidas o compartidas. Habilite tiempos extendidos solo donde existan controles de seguridad adecuados.",
+                "extended_confirm_label": "Entiendo el riesgo y confirmo esta política de tiempo extendido.",
+                "extended_confirm_required": "Confirme la advertencia de tiempo extendido antes de guardar."
             }
         },
         "data_privacy": {

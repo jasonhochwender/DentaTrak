@@ -15360,8 +15360,24 @@ document.addEventListener('DOMContentLoaded', function () {
     var practiceSessionCustomize = document.getElementById('practiceSessionCustomize');
     var practiceSessionMax = document.getElementById('practiceSessionMax');
     var practiceSessionMaxField = document.getElementById('practiceSessionMaxField');
+    var practiceSessionExtendedWarning = document.getElementById('practiceSessionExtendedWarning');
+    var practiceSessionExtendedConfirm = document.getElementById('practiceSessionExtendedConfirm');
     var savePracticeSessionPolicyBtn = document.getElementById('savePracticeSessionPolicyBtn');
     var sessionPolicyBusy = false;
+
+    function practiceSessionIsExtended() {
+      var def = parseInt(practiceSessionDefault.value, 10);
+      var max = practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : 0;
+      return def >= 28800 || max >= 28800;
+    }
+    function practiceSessionSyncExtendedWarning() {
+      if (!practiceSessionExtendedWarning) return;
+      var extended = practiceSessionIsExtended();
+      practiceSessionExtendedWarning.style.display = extended ? '' : 'none';
+      if (!extended && practiceSessionExtendedConfirm) {
+        practiceSessionExtendedConfirm.checked = false;
+      }
+    }
 
     function stShow(el, msg) {
       if (!el) return;
@@ -15428,6 +15444,8 @@ document.addEventListener('DOMContentLoaded', function () {
           practiceSessionDefault.disabled = false;
           practiceSessionCustomize.disabled = false;
           savePracticeSessionPolicyBtn.disabled = false;
+          if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+          practiceSessionSyncExtendedWarning();
         })
         .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); });
     }
@@ -15435,12 +15453,20 @@ document.addEventListener('DOMContentLoaded', function () {
     if (practiceSessionCustomize) {
       practiceSessionCustomize.addEventListener('change', function() {
         practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
+        practiceSessionSyncExtendedWarning();
       });
+      practiceSessionDefault.addEventListener('change', practiceSessionSyncExtendedWarning);
+      practiceSessionMax.addEventListener('change', practiceSessionSyncExtendedWarning);
     }
 
     if (savePracticeSessionPolicyBtn) {
       savePracticeSessionPolicyBtn.addEventListener('click', function() {
         if (sessionPolicyBusy) return;
+        if (practiceSessionIsExtended() && practiceSessionExtendedConfirm && !practiceSessionExtendedConfirm.checked) {
+          stShow(practicePolicyError(), t('settings.security.practice_session_policy.extended_confirm_required'));
+          practiceSessionExtendedConfirm.focus();
+          return;
+        }
         sessionPolicyBusy = true;
         savePracticeSessionPolicyBtn.disabled = true;
         stShow(practicePolicyError(), '');
@@ -15452,7 +15478,8 @@ document.addEventListener('DOMContentLoaded', function () {
           body: JSON.stringify({
             default: parseInt(practiceSessionDefault.value, 10),
             customize: practiceSessionCustomize.checked,
-            max: practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : null
+            max: practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : null,
+            confirmed_extended: practiceSessionExtendedConfirm ? practiceSessionExtendedConfirm.checked : false
           })
         })
         .then(function(r) { return r.json(); })

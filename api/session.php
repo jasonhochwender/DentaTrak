@@ -29,7 +29,7 @@ define('SESSION_TIMEOUT', $sessionTimeout);        // deployment inactivity defa
 define('SESSION_WARNING_TIME', $sessionWarningTime); // warning before timeout (default 5 minutes)
 define('SESSION_ABSOLUTE_LIFETIME', $sessionAbsoluteLifetime); // finite absolute session cap
 define('SESSION_GC_LIFETIME', $sessionGcLifetime);  // must exceed the max selectable inactivity window
-define('UPLOAD_PING_WINDOW', $sessionTimeout);      // upload keepalive is only valid for the current inactivity window
+define('UPLOAD_PING_WINDOW', $sessionTimeout);      // fallback only; enforcement uses getEffectiveSessionTimeout()
 
 // Set GC lifetime before appConfig.php starts the session so the PDO handler picks it up
 if (session_status() === PHP_SESSION_NONE) {
@@ -283,9 +283,12 @@ if (!$isPassive && !$isSelfHandled) {
     if ($currentScript === 'ping.php') {
         // Long-running upload keepalive. Only renew when the browser recently
         // obtained an upload signed URL; otherwise this endpoint could be used
-        // as an unconditional background keepalive.
+        // as an unconditional background keepalive. The validity window tracks
+        // the user's effective inactivity timeout: uploads are never cut off
+        // by a shorter deployment default, and abandoned upload pings still
+        // lapse at the same deadline as any other activity.
         $lastUploadPing = $_SESSION['last_upload_ping'] ?? 0;
-        if ($lastUploadPing > 0 && (time() - $lastUploadPing) <= UPLOAD_PING_WINDOW) {
+        if ($lastUploadPing > 0 && (time() - $lastUploadPing) <= getEffectiveSessionTimeout()) {
             $_SESSION['last_activity'] = time();
             $_SESSION['last_upload_ping'] = time(); // slide the window
         }

@@ -4582,6 +4582,13 @@ endif;
                               <?php endforeach; ?>
                             </select>
                           </div>
+                          <div id="practiceSessionExtendedWarning" class="practice-session-extended-warning" style="display: none;" role="alert">
+                            <p class="section-description"><?php echo t('settings.security.practice_session_policy.extended_warning'); ?></p>
+                            <div class="option-row">
+                              <label for="practiceSessionExtendedConfirm"><?php echo t('settings.security.practice_session_policy.extended_confirm_label'); ?></label>
+                              <input type="checkbox" id="practiceSessionExtendedConfirm" name="practiceSessionExtendedConfirm">
+                            </div>
+                          </div>
                           <div id="practiceSessionPolicyError" class="form-error" style="display: none;" role="alert"></div>
                           <div id="practiceSessionPolicySuccess" class="form-success" style="display: none;" role="status"></div>
                           <button type="button" id="savePracticeSessionPolicyBtn" class="btn-secondary" disabled><?php echo t('settings.security.practice_session_policy.save'); ?></button>

@@ -1324,7 +1324,10 @@
                 "save": "Salva criterio",
                 "saved": "Criterio timeout sessione dello studio salvato.",
                 "error": "Impossibile salvare il criterio di timeout sessione. Riprova.",
-                "default_exceeds_max": "Il predefinito dello studio non può superare il massimo consentito."
+                "default_exceeds_max": "Il predefinito dello studio non può superare il massimo consentito.",
+                "extended_warning": "Timeout di inattività più lunghi possono aumentare il rischio di accesso non autorizzato su postazioni incustodite o condivise. Abilita timeout estesi solo dove sono presenti controlli di sicurezza adeguati.",
+                "extended_confirm_label": "Comprendo il rischio e confermo questo criterio di timeout esteso.",
+                "extended_confirm_required": "Conferma l'avviso sul timeout esteso prima di salvare."
             }
         },
         "data_privacy": {

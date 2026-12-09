@@ -1324,7 +1324,10 @@
                 "save": "Enregistrer la politique",
                 "saved": "Politique de délai de session enregistrée.",
                 "error": "Impossible d'enregistrer la politique de délai de session. Veuillez réessayer.",
-                "default_exceeds_max": "Le défaut du cabinet ne peut pas dépasser le maximum permis."
+                "default_exceeds_max": "Le défaut du cabinet ne peut pas dépasser le maximum permis.",
+                "extended_warning": "Des délais d'inactivité plus longs peuvent augmenter le risque d'accès non autorisé sur des postes de travail sans surveillance ou partagés. N'activez les délais prolongés que lorsque des contrôles de sécurité appropriés sont en place.",
+                "extended_confirm_label": "Je comprends le risque et je confirme cette politique de délai prolongé.",
+                "extended_confirm_required": "Veuillez confirmer l'avertissement de délai prolongé avant d'enregistrer."
             }
         },
         "data_privacy": {
