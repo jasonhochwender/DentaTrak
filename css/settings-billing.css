@@ -2295,6 +2295,13 @@ input#practiceName {
   margin-bottom: 8px;
 }
 
+/* The amber warning must stay readable in dark mode too: outrank the
+   [data-theme="dark"] .modal-body p and .option-row label overrides. */
+.modal-body .practice-session-extended-warning .section-description,
+.modal-body .practice-session-extended-warning .option-row label {
+  color: #78350f;
+}
+
 .practice-2fa-members-toggle {
   margin: 4px 0 10px;
 }

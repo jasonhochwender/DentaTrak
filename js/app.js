@@ -1773,6 +1773,16 @@ document.addEventListener('DOMContentLoaded', function () {
             practiceDefaultLanguageSelect.value = data.practiceDefaultLanguage;
           }
 
+          // Session timeout controls save through their own endpoints but
+          // share this modal's revert flow - restore the member preference
+          // baseline and reload the practice policy (Cancel discards edits).
+          if (typeof window.userSessionTimeoutRevert === 'function') {
+            window.userSessionTimeoutRevert();
+          }
+          if (typeof window.practiceSessionPolicyLoad === 'function') {
+            window.practiceSessionPolicyLoad();
+          }
+
           // Deep link support - must run after applyUserSettings() because
           // that is what sets window.isPracticeAdmin, which the Billing
           // modal's own admin guard depends on.
@@ -2576,6 +2586,12 @@ document.addEventListener('DOMContentLoaded', function () {
       var key = labKeys[i];
       if (!!currentLabUsers[key] !== !!origLabUsers[key]) return true;
     }
+
+    // Session timeout controls participate in the same unsaved-change flow:
+    // member preference (dirty vs its own baseline) and the admin practice
+    // policy triple (only counts once policy status has loaded).
+    if (typeof window.userSessionTimeoutDirty === 'function' && window.userSessionTimeoutDirty()) return true;
+    if (typeof window.practiceSessionPolicyDirty === 'function' && window.practiceSessionPolicyDirty()) return true;
 
     return false;
   }
@@ -4622,10 +4638,14 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
 
-      // Prepare to save settings
-
-      // Send data to server
-      saveSettingsToServer(formData);
+      // Session timeout settings save through their own endpoints first (only
+      // when dirty), then the main settings payload - a session-policy failure
+      // aborts before the general save so nothing half-persists silently.
+      if (typeof window.saveSessionTimeoutChangesThen === 'function') {
+        window.saveSessionTimeoutChangesThen(formData);
+      } else {
+        saveSettingsToServer(formData);
+      }
   }
 
   if (saveSettingsBtn) {
@@ -15355,15 +15375,71 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // ---- Session inactivity timeout (member preference + practice policy) ----
     var userSessionTimeout = document.getElementById('userSessionTimeout');
-    var saveSessionTimeoutBtn = document.getElementById('saveSessionTimeoutBtn');
     var practiceSessionDefault = document.getElementById('practiceSessionDefault');
     var practiceSessionCustomize = document.getElementById('practiceSessionCustomize');
     var practiceSessionMax = document.getElementById('practiceSessionMax');
     var practiceSessionMaxField = document.getElementById('practiceSessionMaxField');
     var practiceSessionExtendedWarning = document.getElementById('practiceSessionExtendedWarning');
     var practiceSessionExtendedConfirm = document.getElementById('practiceSessionExtendedConfirm');
-    var savePracticeSessionPolicyBtn = document.getElementById('savePracticeSessionPolicyBtn');
     var sessionPolicyBusy = false;
+
+    // Baselines captured from the last successful load/save - drive
+    // unsaved-change detection and keep unrelated saves from re-submitting
+    // (and re-auditing) an unchanged session policy.
+    var practiceSessionPolicyBaseline = null;
+    var userSessionTimeoutBaseline = userSessionTimeout ? userSessionTimeout.value : null;
+
+    // Full option set captured once - both selects are re-filtered from it so
+    // the offered values always satisfy default <= max when customization is on.
+    var practiceSessionOptionList = [];
+    if (practiceSessionDefault) {
+      for (var oi = 0; oi < practiceSessionDefault.options.length; oi++) {
+        var opt = practiceSessionDefault.options[oi];
+        practiceSessionOptionList.push({ value: opt.value, label: opt.text });
+      }
+    }
+    function rebuildSessionSelectOptions(sel, allowed) {
+      if (!sel) return;
+      var cur = sel.value;
+      sel.innerHTML = '';
+      var stillOffered = false;
+      allowed.forEach(function(o) {
+        var el = document.createElement('option');
+        el.value = o.value;
+        el.textContent = o.label;
+        if (o.value === cur) stillOffered = true;
+        sel.appendChild(el);
+      });
+      if (stillOffered) {
+        sel.value = cur;
+      } else {
+        // Persisted state is always valid, so an offered-value miss means a
+        // control the user hasn't touched held a value that another control's
+        // new selection just invalidated. Re-append it selected rather than
+        // silently rewriting what was chosen.
+        var keep = document.createElement('option');
+        keep.value = cur;
+        keep.textContent = cur;
+        keep.selected = true;
+        sel.appendChild(keep);
+        sel.value = cur;
+      }
+    }
+    function practiceSessionSyncOptions() {
+      if (!practiceSessionDefault || !practiceSessionMax) return;
+      var customizeOn = practiceSessionCustomize && practiceSessionCustomize.checked;
+      var def = parseInt(practiceSessionDefault.value, 10);
+      var max = parseInt(practiceSessionMax.value, 10);
+      // Max only offers values >= the selected default.
+      rebuildSessionSelectOptions(practiceSessionMax, practiceSessionOptionList.filter(function(o) {
+        return parseInt(o.value, 10) >= def;
+      }));
+      // Default only offers values <= max while customization is enabled;
+      // with customization off every supported value is allowed.
+      rebuildSessionSelectOptions(practiceSessionDefault, practiceSessionOptionList.filter(function(o) {
+        return !customizeOn || parseInt(o.value, 10) <= parseInt(practiceSessionMax.value, 10);
+      }));
+    }
 
     function practiceSessionIsExtended() {
       var def = parseInt(practiceSessionDefault.value, 10);
@@ -15379,6 +15455,19 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
+    function practiceSessionPolicyDirty() {
+      if (!practiceSessionDefault || !practiceSessionCustomize || !practiceSessionPolicyBaseline) return false;
+      if (practiceSessionDefault.value !== practiceSessionPolicyBaseline.default) return true;
+      if (practiceSessionCustomize.checked !== practiceSessionPolicyBaseline.customize) return true;
+      if (practiceSessionCustomize.checked && practiceSessionMax &&
+          practiceSessionMax.value !== practiceSessionPolicyBaseline.max) return true;
+      return false;
+    }
+    function userSessionTimeoutDirty() {
+      return !!(userSessionTimeout && userSessionTimeoutBaseline !== null &&
+                userSessionTimeout.value !== userSessionTimeoutBaseline);
+    }
+
     function stShow(el, msg) {
       if (!el) return;
       el.textContent = msg || '';
@@ -15389,45 +15478,45 @@ document.addEventListener('DOMContentLoaded', function () {
     function practicePolicyError() { return document.getElementById('practiceSessionPolicyError'); }
     function practicePolicySuccess() { return document.getElementById('practiceSessionPolicySuccess'); }
 
-    if (saveSessionTimeoutBtn && userSessionTimeout) {
-      saveSessionTimeoutBtn.addEventListener('click', function() {
-        if (sessionPolicyBusy) return;
-        sessionPolicyBusy = true;
-        saveSessionTimeoutBtn.disabled = true;
-        stShow(sessionTimeoutError(), '');
-        stShow(sessionTimeoutSuccess(), '');
-        fetch('api/user-session-timeout.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-          credentials: 'same-origin',
-          body: JSON.stringify({ timeout: userSessionTimeout.value })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (data.success) {
-            stShow(sessionTimeoutSuccess(), data.message || '');
-            var eff = document.getElementById('sessionTimeoutEffective');
-            if (eff && data.effective) {
-              var label = null;
-              for (var i = 0; i < userSessionTimeout.options.length; i++) {
-                if (parseInt(userSessionTimeout.options[i].value, 10) === data.effective) {
-                  label = userSessionTimeout.options[i].text;
-                  break;
-                }
-              }
-              if (label) {
-                eff.textContent = eff.textContent.replace(/:.*$/, ': ' + label);
+    // Saves the member's own timeout preference through the dedicated endpoint
+    // (own CSRF + audit). Returns a promise resolving true / rejecting on failure
+    // with the inline error already displayed.
+    function saveUserSessionTimeoutNow() {
+      stShow(sessionTimeoutError(), '');
+      stShow(sessionTimeoutSuccess(), '');
+      return fetch('api/user-session-timeout.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        credentials: 'same-origin',
+        body: JSON.stringify({ timeout: userSessionTimeout.value })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          userSessionTimeoutBaseline = userSessionTimeout.value;
+          var eff = document.getElementById('sessionTimeoutEffective');
+          if (eff && data.effective) {
+            var label = null;
+            for (var i = 0; i < userSessionTimeout.options.length; i++) {
+              if (parseInt(userSessionTimeout.options[i].value, 10) === data.effective) {
+                label = userSessionTimeout.options[i].text;
+                break;
               }
             }
-          } else {
-            stShow(sessionTimeoutError(), data.message || t('settings.security.session_timeout.error'));
+            if (label) {
+              eff.textContent = eff.textContent.replace(/:.*$/, ': ' + label);
+            }
           }
-        })
-        .catch(function() { stShow(sessionTimeoutError(), t('settings.security.session_timeout.error')); })
-        .finally(function() {
-          sessionPolicyBusy = false;
-          saveSessionTimeoutBtn.disabled = false;
-        });
+          return true;
+        }
+        stShow(sessionTimeoutError(), data.message || t('settings.security.session_timeout.error'));
+        return Promise.reject(new Error('user-session-timeout'));
+      })
+      .catch(function(e) {
+        if (!e || e.message !== 'user-session-timeout') {
+          stShow(sessionTimeoutError(), t('settings.security.session_timeout.error'));
+        }
+        throw e;
       });
     }
 
@@ -15443,9 +15532,14 @@ document.addEventListener('DOMContentLoaded', function () {
           practiceSessionMaxField.style.display = data.customize ? '' : 'none';
           practiceSessionDefault.disabled = false;
           practiceSessionCustomize.disabled = false;
-          savePracticeSessionPolicyBtn.disabled = false;
           if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+          practiceSessionSyncOptions();
           practiceSessionSyncExtendedWarning();
+          practiceSessionPolicyBaseline = {
+            default: practiceSessionDefault.value,
+            customize: practiceSessionCustomize.checked,
+            max: practiceSessionMax ? practiceSessionMax.value : ''
+          };
         })
         .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); });
     }
@@ -15453,53 +15547,106 @@ document.addEventListener('DOMContentLoaded', function () {
     if (practiceSessionCustomize) {
       practiceSessionCustomize.addEventListener('change', function() {
         practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
+        practiceSessionSyncOptions();
         practiceSessionSyncExtendedWarning();
       });
-      practiceSessionDefault.addEventListener('change', practiceSessionSyncExtendedWarning);
-      practiceSessionMax.addEventListener('change', practiceSessionSyncExtendedWarning);
-    }
-
-    if (savePracticeSessionPolicyBtn) {
-      savePracticeSessionPolicyBtn.addEventListener('click', function() {
-        if (sessionPolicyBusy) return;
-        if (practiceSessionIsExtended() && practiceSessionExtendedConfirm && !practiceSessionExtendedConfirm.checked) {
-          stShow(practicePolicyError(), t('settings.security.practice_session_policy.extended_confirm_required'));
-          practiceSessionExtendedConfirm.focus();
-          return;
-        }
-        sessionPolicyBusy = true;
-        savePracticeSessionPolicyBtn.disabled = true;
-        stShow(practicePolicyError(), '');
-        stShow(practicePolicySuccess(), '');
-        fetch('api/practice-session-policy.php?action=update', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-          credentials: 'same-origin',
-          body: JSON.stringify({
-            default: parseInt(practiceSessionDefault.value, 10),
-            customize: practiceSessionCustomize.checked,
-            max: practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : null,
-            confirmed_extended: practiceSessionExtendedConfirm ? practiceSessionExtendedConfirm.checked : false
-          })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (data.success) {
-            stShow(practicePolicySuccess(), data.message || '');
-            practiceSessionPolicyLoad();
-          } else {
-            stShow(practicePolicyError(), data.message || t('settings.security.practice_session_policy.error'));
-            practiceSessionPolicyLoad(); // revert UI to server truth
-          }
-        })
-        .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); })
-        .finally(function() {
-          sessionPolicyBusy = false;
-          savePracticeSessionPolicyBtn.disabled = false;
-        });
+      practiceSessionDefault.addEventListener('change', function() {
+        practiceSessionSyncOptions();
+        practiceSessionSyncExtendedWarning();
       });
+      practiceSessionMax.addEventListener('change', function() {
+        practiceSessionSyncOptions();
+        practiceSessionSyncExtendedWarning();
+      });
+      practiceSessionSyncOptions();
       practiceSessionPolicyLoad();
     }
+
+    // Saves the practice policy through the dedicated endpoint (own CSRF,
+    // admin auth, audit). Only invoked when the policy is actually dirty, so
+    // saving unrelated settings never re-writes or re-audits it. Returns a
+    // promise; on failure the inline error is shown and the UI reverts to
+    // server truth.
+    function savePracticeSessionPolicyNow() {
+      stShow(practicePolicyError(), '');
+      stShow(practicePolicySuccess(), '');
+      return fetch('api/practice-session-policy.php?action=update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          default: parseInt(practiceSessionDefault.value, 10),
+          customize: practiceSessionCustomize.checked,
+          max: practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : null,
+          confirmed_extended: practiceSessionExtendedConfirm ? practiceSessionExtendedConfirm.checked : false
+        })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          practiceSessionPolicyLoad();
+          return true;
+        }
+        stShow(practicePolicyError(), data.message || t('settings.security.practice_session_policy.error'));
+        practiceSessionPolicyLoad(); // revert UI to server truth
+        return Promise.reject(new Error('practice-session-policy'));
+      })
+      .catch(function(e) {
+        if (!e || e.message !== 'practice-session-policy') {
+          stShow(practicePolicyError(), t('settings.security.practice_session_policy.error'));
+        }
+        throw e;
+      });
+    }
+
+    // Runs the dirty session-timeout saves (practice policy first, then the
+    // member preference), then the main settings save. A failure at any step
+    // aborts the chain, shows the error in its section, and leaves the modal
+    // open; already-saved parts update their baselines so a retry only
+    // resubmits what is still dirty.
+    function saveSessionTimeoutChangesThen(formData) {
+      if (sessionPolicyBusy) return;
+      // Extended-policy confirmation is validated before any request is sent.
+      if (practiceSessionPolicyDirty() && practiceSessionIsExtended() &&
+          practiceSessionExtendedConfirm && !practiceSessionExtendedConfirm.checked) {
+        stShow(practicePolicyError(), t('settings.security.practice_session_policy.extended_confirm_required'));
+        if (practiceSessionExtendedWarning.scrollIntoView) {
+          practiceSessionExtendedWarning.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        practiceSessionExtendedConfirm.focus();
+        return;
+      }
+      sessionPolicyBusy = true;
+      var btn = document.getElementById('saveSettings');
+      if (btn) btn.disabled = true;
+      var chain = Promise.resolve();
+      if (practiceSessionPolicyDirty()) {
+        chain = chain.then(function() { return savePracticeSessionPolicyNow(); });
+      }
+      if (userSessionTimeoutDirty()) {
+        chain = chain.then(function() { return saveUserSessionTimeoutNow(); });
+      }
+      chain
+        .then(function() { saveSettingsToServer(formData); })
+        .catch(function() {
+          // Section-level error already displayed; restore the button that
+          // saveSettingsToServer's own finally would have handled.
+          if (btn) btn.disabled = false;
+        })
+        .finally(function() { sessionPolicyBusy = false; });
+    }
+
+    // These live inside initSecuritySettings()'s IIFE - expose them so the
+    // outer Settings modal flow (save/cancel/dirty detection) can reach them.
+    window.saveSessionTimeoutChangesThen = saveSessionTimeoutChangesThen;
+    window.practiceSessionPolicyDirty = practiceSessionPolicyDirty;
+    window.userSessionTimeoutDirty = userSessionTimeoutDirty;
+    window.practiceSessionPolicyLoad = practiceSessionPolicyLoad;
+    window.userSessionTimeoutRevert = function() {
+      if (userSessionTimeout && userSessionTimeoutBaseline !== null) {
+        userSessionTimeout.value = userSessionTimeoutBaseline;
+      }
+    };
 
     if (practiceRequire2fa) {
       practiceRequire2fa.disabled = true; // until status loads

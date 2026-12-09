@@ -4523,9 +4523,6 @@ endif;
                           <p class="section-description" id="sessionTimeoutEffective"><?php echo t('settings.security.session_timeout.effective', ['value' => $stLabel($stEffective)]); ?></p>
                           <div id="sessionTimeoutError" class="form-error" style="display: none;" role="alert"></div>
                           <div id="sessionTimeoutSuccess" class="form-success" style="display: none;" role="status"></div>
-                          <?php if ($stPolicy[1]): ?>
-                          <button type="button" id="saveSessionTimeoutBtn" class="btn-secondary"><?php echo t('settings.security.session_timeout.save'); ?></button>
-                          <?php endif; ?>
                         </div>
                         <?php if ($isCurrentUserPracticeAdmin): ?>
                         <!-- Practice-Wide 2FA Enforcement (owner/admin only) -->
@@ -4591,7 +4588,6 @@ endif;
                           </div>
                           <div id="practiceSessionPolicyError" class="form-error" style="display: none;" role="alert"></div>
                           <div id="practiceSessionPolicySuccess" class="form-success" style="display: none;" role="status"></div>
-                          <button type="button" id="savePracticeSessionPolicyBtn" class="btn-secondary" disabled><?php echo t('settings.security.practice_session_policy.save'); ?></button>
                         </div>
                         <?php endif; ?>
                       </div>
