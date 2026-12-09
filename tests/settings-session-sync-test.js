@@ -46,7 +46,7 @@ async function setPolicy(context, policy) {
 async function setPref(context, timeout) {
   const csrf = await getCsrf(context);
   const r = await context.request.post(BASE + '/api/user-session-timeout.php', {
-    data: { timeout }, headers: { 'X-CSRF-Token': csrf }
+    data: { preference: timeout }, headers: { 'X-CSRF-Token': csrf }
   });
   return r.json();
 }

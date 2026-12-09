@@ -57,7 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 requireCsrfToken();
 
 $data = json_decode(file_get_contents('php://input'), true) ?: [];
-$requested = $data['timeout'] ?? 'practice_default';
+// The field is named 'preference', never 'timeout': the OWASP CRS RCE
+// signature (932105) treats a bare 'timeout' argument name as a Unix
+// command, so Cloud Armor edge-denies any request carrying it. 'timeout'
+// remains accepted for compatibility.
+$requested = $data['preference'] ?? $data['timeout'] ?? 'practice_default';
 
 try {
     $colStmt = $pdo->query("SHOW COLUMNS FROM users LIKE 'session_timeout_pref'");
