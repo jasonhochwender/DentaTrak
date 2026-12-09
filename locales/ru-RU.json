@@ -2176,6 +2176,7 @@
         "badge_pending": "Отправка…",
         "badge_attention": "Синхронизация требует внимания",
         "badge_deleted": "Удалено в Open Dental",
+        "badge_deleted_tooltip": "Удалено в Open Dental. Запись DentaTrak сохранена.",
         "case_deleted_notice": "Связанный кейс Open Dental был удалён. Эта запись DentaTrak сохранена и больше не синхронизируется."
     },
     "api": {

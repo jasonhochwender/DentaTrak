@@ -4098,6 +4098,7 @@
         "badge_pending": "Sending…",
         "badge_attention": "Sync needs attention",
         "badge_deleted": "Deleted in Open Dental",
+        "badge_deleted_tooltip": "Deleted in Open Dental. The DentaTrak case has been retained.",
         "case_deleted_notice": "The linked Open Dental case was deleted. This DentaTrak record has been retained and is no longer synced."
     },
     "api": {

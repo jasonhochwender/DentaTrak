@@ -10506,20 +10506,37 @@ document.addEventListener('DOMContentLoaded', function () {
       var reviewTitleAttr = ' title="' + escapeHtml(reviewTooltip).replace(/"/g, '&quot;') + '"';
       var reviewBadgeHtml = '<button type="button" class="kanban-card-review ' + reviewClass + '" data-case-id="' + escapeHtml(displayData.id) + '" aria-label="' + escapeHtml(reviewAriaLabel) + '"' + reviewTitleAttr + '>' + reviewText + '</button>';
 
+      // Source-deleted icon (unlink glyph) beside the patient name: shown
+      // when the upstream record was verified deleted (watch event or
+      // reconcile sweep). Supersedes every other sync state - the DentaTrak
+      // case is retained and simply no longer synced. Reuses the shared
+      // .dt-tooltip trigger/layer so hover, focus and mobile tap all work.
+      var sourceDeletedHtml = '';
+      var pmsSync = displayData.pmsSync || null;
+      if (pmsSync && pmsSync.source_deleted_at) {
+        var srcDelTipId = 'srcDelTip' + (++dtTooltipIdCounter);
+        sourceDeletedHtml =
+          '<span class="dt-tooltip pms-src-deleted">' +
+          '<button type="button" class="dt-tooltip-trigger pms-src-deleted-trigger" aria-expanded="false" ' +
+          'aria-label="' + escapeHtml(t('od_send.badge_deleted')).replace(/"/g, '&quot;') + '" ' +
+          'aria-describedby="' + srcDelTipId + '">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+          '<path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>' +
+          '<path d="M5.17 11.75l-1.72 1.71a5 5 0 0 0 7.07 7.07l1.72-1.71"></path>' +
+          '<line x1="8" y1="2" x2="8" y2="5"></line><line x1="2" y1="8" x2="5" y2="8"></line>' +
+          '<line x1="16" y1="19" x2="16" y2="22"></line><line x1="19" y1="16" x2="22" y2="16"></line>' +
+          '</svg></button>' +
+          '<span class="dt-tooltip-bubble" role="tooltip" id="' + srcDelTipId + '">' + escapeHtml(t('od_send.badge_deleted_tooltip')) + '</span>' +
+          '</span>';
+      }
+
       // PMS sync chip (Phase 3): shown when list-cases reports an
       // Open Dental link or a queued/failed outbound event for the case.
       var pmsSyncHtml = '';
-      var pmsSync = displayData.pmsSync || null;
-      if (pmsSync) {
+      if (pmsSync && !pmsSync.source_deleted_at) {
         var pmsClass = null;
         var pmsText = null;
-        if (pmsSync.source_deleted_at) {
-          // Upstream record verified deleted (watch event or reconcile
-          // sweep) - supersedes every other sync state; the DentaTrak
-          // case is retained and simply no longer synced.
-          pmsClass = 'deleted';
-          pmsText = t('od_send.badge_deleted');
-        } else if (pmsSync.state === 'queued' || pmsSync.state === 'processing') {
+        if (pmsSync.state === 'queued' || pmsSync.state === 'processing') {
           pmsClass = 'pending';
           pmsText = t('od_send.badge_pending');
         } else if (pmsSync.state === 'conflict' || pmsSync.state === 'failed') {
@@ -10537,6 +10554,7 @@ document.addEventListener('DOMContentLoaded', function () {
       caseCard.innerHTML =
         '<div class="kanban-card-header">' +
         '    <h3 class="kanban-card-title">' + escapeHtml(((displayData.patientFirstName || '') + ' ' + (displayData.patientLastName || '')).trim()) + '</h3>' +
+        sourceDeletedHtml +
         reviewBadgeHtml +
         pmsSyncHtml +
         '  <button type="button" class="case-actions-toggle" data-case-id="' + displayData.id + '" title="' + t('cases.actions_menu') + '" aria-label="' + t('cases.actions_menu') + '" aria-haspopup="menu" aria-expanded="false">⋮</button>' +
@@ -10633,6 +10651,19 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         reviewBadge.addEventListener('dragstart', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      }
+
+      // The source-deleted icon must not initiate a card drag; its tooltip
+      // show/hide is handled by the shared .dt-tooltip document handlers.
+      var srcDelTrigger = caseCard.querySelector('.pms-src-deleted-trigger');
+      if (srcDelTrigger) {
+        srcDelTrigger.addEventListener('mousedown', function(e) {
+          e.stopPropagation();
+        });
+        srcDelTrigger.addEventListener('dragstart', function(e) {
           e.preventDefault();
           e.stopPropagation();
         });

@@ -4015,6 +4015,7 @@
         "badge_pending": "Invio…",
         "badge_attention": "La sincronizzazione richiede attenzione",
         "badge_deleted": "Eliminato in Open Dental",
+        "badge_deleted_tooltip": "Eliminato in Open Dental. Il record DentaTrak è stato conservato.",
         "case_deleted_notice": "Il caso Open Dental collegato è stato eliminato. Questo record DentaTrak è stato conservato e non è più sincronizzato."
     },
     "api": {

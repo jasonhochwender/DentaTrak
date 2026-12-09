@@ -4015,6 +4015,7 @@
         "badge_pending": "전송 중…",
         "badge_attention": "동기화 확인 필요",
         "badge_deleted": "Open Dental에서 삭제됨",
+        "badge_deleted_tooltip": "Open Dental에서 삭제되었습니다. DentaTrak 케이스는 유지됩니다.",
         "case_deleted_notice": "연결된 Open Dental 케이스가 삭제되었습니다. 이 DentaTrak 기록은 유지되며 더 이상 동기화되지 않습니다."
     },
     "api": {

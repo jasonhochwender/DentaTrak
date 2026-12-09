@@ -1523,6 +1523,7 @@
         "badge_pending": "Wird gesendet…",
         "badge_attention": "Sync erfordert Aufmerksamkeit",
         "badge_deleted": "In Open Dental gelöscht",
+        "badge_deleted_tooltip": "In Open Dental gelöscht. Der DentaTrak-Datensatz wurde beibehalten.",
         "case_deleted_notice": "Der verknüpfte Open-Dental-Fall wurde gelöscht. Dieser DentaTrak-Datensatz wurde beibehalten und wird nicht mehr synchronisiert."
     },
     "api": {

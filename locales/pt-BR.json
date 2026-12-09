@@ -4480,6 +4480,7 @@
         "badge_pending": "Enviando…",
         "badge_attention": "Sincronização requer atenção",
         "badge_deleted": "Excluído no Open Dental",
+        "badge_deleted_tooltip": "Excluído no Open Dental. O registro do DentaTrak foi mantido.",
         "case_deleted_notice": "O caso vinculado do Open Dental foi excluído. Este registro do DentaTrak foi mantido e não é mais sincronizado."
     },
     "api": {
