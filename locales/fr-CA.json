@@ -984,7 +984,10 @@
             "save_success_title": "Paramètres mis à jour",
             "save_success_message": "Vos paramètres ont été enregistrés avec succès.",
             "save_error": "Échec de l'enregistrement des paramètres. Veuillez réessayer.",
-            "admin_only_note": "Ces paramètres ne peuvent être modifiés que par les administrateurs de la clinique."
+            "admin_only_note": "Ces paramètres ne peuvent être modifiés que par les administrateurs de la clinique.",
+            "partial_save_policy": "La politique de session de la clinique a été enregistrée, mais pas les autres modifications. Consultez l’erreur et réessayez.",
+            "partial_save_preference": "La préférence de délai de session a été enregistrée, mais pas les autres modifications. Consultez l’erreur et réessayez.",
+            "partial_save_both": "La politique et la préférence de délai de session ont été enregistrées, mais pas les autres modifications. Consultez l’erreur et réessayez."
         },
         "practice": {
             "title": "Clinique",

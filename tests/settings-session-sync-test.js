@@ -212,6 +212,96 @@ const confirmRowHighlighted = page => page.evaluate(() =>
     const optsAfterSave = await personalOptions(page);
     check('personal options reflect saved max', optsAfterSave.some(o => o.v === '43200'));
 
+    // ---------- F. Simultaneous policy + personal change, one save ----------
+    await page.evaluate(() => window.openSettingsBillingModal());
+    await page.waitForSelector('#settingsBillingModal', { state: 'visible', timeout: 15000 });
+    await page.locator('[data-nav-target="security"]').click();
+    await page.waitForSelector('#practiceSessionMax:not([disabled])', { timeout: 15000 });
+    // policy: default 2h, max 2h (non-extended); personal: 2h
+    await page.selectOption('#practiceSessionDefault', '7200');
+    await page.waitForTimeout(150);
+    await page.selectOption('#practiceSessionMax', '7200');
+    await page.waitForTimeout(150);
+    await page.selectOption('#userSessionTimeout', '7200');
+    await page.waitForTimeout(150);
+    await page.locator('#saveSettings').click();
+    await page.waitForTimeout(1800);
+    const sd2 = await (await context.request.get(BASE + '/api/practice-session-policy.php?action=status')).json();
+    check('combined save: policy persisted', sd2.success && sd2.default === 7200 && sd2.max === 7200);
+    const us2 = await (await context.request.get(BASE + '/api/user-session-timeout.php')).json();
+    check('combined save: pref persisted', us2.success && us2.preference === 7200);
+    check('server effective <= saved max (enforcement)', us2.effective <= sd2.max);
+
+    // ---------- G. Disable -> save -> reopen -> re-enable restores max ----------
+    await page.evaluate(() => window.openSettingsBillingModal());
+    await page.waitForSelector('#settingsBillingModal', { state: 'visible', timeout: 15000 });
+    await page.locator('[data-nav-target="security"]').click();
+    await page.waitForSelector('#practiceSessionMax:not([disabled])', { timeout: 15000 });
+    await page.locator('#practiceSessionCustomize').click(); // disable
+    await page.waitForTimeout(200);
+    await page.locator('#saveSettings').click();
+    await page.waitForTimeout(1800);
+    const sd3 = await (await context.request.get(BASE + '/api/practice-session-policy.php?action=status')).json();
+    check('disable save: customize off persisted', sd3.success && sd3.customize === false);
+    check('disable save: stored max preserved (7200)', sd3.max === 7200);
+    await page.evaluate(() => window.openSettingsBillingModal());
+    await page.waitForSelector('#settingsBillingModal', { state: 'visible', timeout: 15000 });
+    await page.locator('[data-nav-target="security"]').click();
+    await page.waitForSelector('#practiceSessionDefault:not([disabled])', { timeout: 15000 });
+    check('max field hidden while disabled', await page.evaluate(() =>
+      document.getElementById('practiceSessionMaxField').style.display === 'none'));
+    check('personal select hidden while disabled (saved)', await page.evaluate(() =>
+      getComputedStyle(document.getElementById('userSessionTimeoutField')).display === 'none'));
+    await page.locator('#practiceSessionCustomize').click(); // re-enable
+    await page.waitForTimeout(250);
+    check('re-enable restores stored max', await page.evaluate(() =>
+      document.getElementById('practiceSessionMax').value === '7200'));
+    check('max field + personal select visible again', await page.evaluate(() =>
+      document.getElementById('practiceSessionMaxField').style.display !== 'none' &&
+      getComputedStyle(document.getElementById('userSessionTimeoutField')).display !== 'none'));
+
+    // ---------- H. Unrelated settings still save normally ----------
+    await page.evaluate(() => window.openSettingsBillingModal());
+    await page.waitForSelector('#settingsBillingModal', { state: 'visible', timeout: 15000 });
+    await page.locator('[data-nav-target="display"]').click();
+    await page.waitForTimeout(300);
+    const themeSel = page.locator('#theme');
+    if (await themeSel.count()) {
+      const before = await themeSel.inputValue();
+      const target = before === 'light' ? 'dark' : 'light';
+      await themeSel.selectOption(target);
+      await page.locator('#saveSettings').click();
+      await page.waitForTimeout(1800);
+      const g = await (await context.request.get(BASE + '/api/get-settings.php')).json();
+      check('unrelated setting (theme) saved alongside session controls', !!g.success);
+      await page.evaluate(() => window.openSettingsBillingModal());
+      await page.waitForSelector('#settingsBillingModal', { state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(300);
+      check('theme persisted', await page.evaluate((v) => document.getElementById('theme').value === v, target));
+      await themeSel.selectOption(before); // restore for cleanliness (unsaved)
+      await page.locator('#saveSettings').click();
+      await page.waitForTimeout(1500);
+    }
+
+    // ---------- I. Dark mode renders annotations ----------
+    await page.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
+    await page.evaluate(() => window.openSettingsBillingModal());
+    await page.waitForSelector('#settingsBillingModal', { state: 'visible', timeout: 15000 });
+    await page.locator('[data-nav-target="security"]').click();
+    await page.waitForSelector('#practiceSessionMax:not([disabled])', { timeout: 15000 });
+    await page.selectOption('#practiceSessionMax', '43200');
+    await page.waitForTimeout(250);
+    await page.locator('#saveSettings').click();
+    await page.waitForTimeout(700);
+    check('dark mode: error visible', await policyErrorVisible(page));
+    check('dark mode: confirm row highlighted', await confirmRowHighlighted(page));
+    await page.screenshot({ path: 'C:/Users/jason/AppData/Local/Temp/dt-sync-shots/save-blocked-dark2.png' });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    const db2 = page.locator('#settings-close-btn').first();
+    if (await db2.count() && await db2.isVisible().catch(() => false)) { await db2.click(); await page.waitForTimeout(400); }
+    await page.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); });
+
     // ---------- Restore fixture (pref first - rejected once customize off) ----------
     r = await setPolicy(context, { default: 14400, customize: true, max: 14400, confirmed_extended: false });
     assert.equal(r.success, true, 'restore policy (customize on)');

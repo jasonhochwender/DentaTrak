@@ -984,7 +984,10 @@
             "save_success_title": "Settings Updated",
             "save_success_message": "Your settings have been saved successfully.",
             "save_error": "Failed to save settings. Please try again.",
-            "admin_only_note": "These settings can only be changed by practice administrators."
+            "admin_only_note": "These settings can only be changed by practice administrators.",
+            "partial_save_policy": "The practice session policy was saved, but the remaining changes were not saved. Please review the error and try again.",
+            "partial_save_preference": "The session timeout preference was saved, but the remaining changes were not saved. Please review the error and try again.",
+            "partial_save_both": "The session timeout policy and preference were saved, but the remaining changes were not saved. Please review the error and try again."
         },
         "practice": {
             "title": "Practice",

@@ -2639,7 +2639,10 @@
             "save_success_title": "Einstellungen aktualisiert",
             "save_success_message": "Ihre Einstellungen wurden erfolgreich gespeichert.",
             "save_error": "Einstellungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
-            "admin_only_note": "Diese Einstellungen können nur von Praxisadministratoren geändert werden."
+            "admin_only_note": "Diese Einstellungen können nur von Praxisadministratoren geändert werden.",
+            "partial_save_policy": "Die Sitzungsrichtlinie der Praxis wurde gespeichert, die übrigen Änderungen jedoch nicht. Bitte prüfen Sie die Fehlermeldung und versuchen Sie es erneut.",
+            "partial_save_preference": "Die Sitzungs-Timeout-Einstellung wurde gespeichert, die übrigen Änderungen jedoch nicht. Bitte prüfen Sie die Fehlermeldung und versuchen Sie es erneut.",
+            "partial_save_both": "Sitzungsrichtlinie und -einstellung wurden gespeichert, die übrigen Änderungen jedoch nicht. Bitte prüfen Sie die Fehlermeldung und versuchen Sie es erneut."
         },
         "practice": {
             "title": "Praxis",

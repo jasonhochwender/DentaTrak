@@ -4970,7 +4970,10 @@
             "save_success_title": "Configurações atualizadas",
             "save_success_message": "Suas configurações foram salvas com sucesso.",
             "save_error": "Falha ao salvar as configurações. Tente novamente.",
-            "admin_only_note": "Estas configurações só podem ser alteradas por administradores da clínica."
+            "admin_only_note": "Estas configurações só podem ser alteradas por administradores da clínica.",
+            "partial_save_policy": "A política de sessão da clínica foi salva, mas as demais alterações não. Revise o erro e tente novamente.",
+            "partial_save_preference": "A preferência de tempo de sessão foi salva, mas as demais alterações não. Revise o erro e tente novamente.",
+            "partial_save_both": "A política e a preferência de tempo de sessão foram salvas, mas as demais alterações não. Revise o erro e tente novamente."
         },
         "practice": {
             "title": "Clínica",

@@ -1780,8 +1780,16 @@ document.addEventListener('DOMContentLoaded', function () {
           // Session timeout controls save through their own endpoints but
           // share this modal's revert flow - restore the member preference
           // baseline and reload the practice policy (Cancel discards edits).
-          if (typeof window.userSessionTimeoutRevert === 'function') {
+          // Both reverts are dirty-guarded: a late-arriving loadSettings
+          // response must not clobber selections the user just made in an
+          // already-open session. The discard path reverts synchronously.
+          if (typeof window.userSessionTimeoutRevert === 'function' &&
+              !(typeof window.userSessionTimeoutDirty === 'function' && window.userSessionTimeoutDirty())) {
             window.userSessionTimeoutRevert();
+          }
+          if (typeof window.practiceSessionPolicyRevert === 'function' &&
+              !(typeof window.practiceSessionPolicyDirty === 'function' && window.practiceSessionPolicyDirty())) {
+            window.practiceSessionPolicyRevert();
           }
           if (typeof window.practiceSessionPolicyLoad === 'function') {
             window.practiceSessionPolicyLoad();
@@ -2649,6 +2657,15 @@ document.addEventListener('DOMContentLoaded', function () {
           }
           resetLogoUploadState();
           resetSettingsValidationState();
+          // Discard pending session-policy edits synchronously - the
+          // loadSettings-triggered refreshes below are dirty-guarded and
+          // must see a clean form to re-apply server truth.
+          if (typeof window.practiceSessionPolicyRevert === 'function') {
+            window.practiceSessionPolicyRevert();
+          }
+          if (typeof window.userSessionTimeoutRevert === 'function') {
+            window.userSessionTimeoutRevert();
+          }
           loadSettings();
         });
         return; // Don't close the modal yet - wait for user decision
@@ -15567,8 +15584,17 @@ document.addEventListener('DOMContentLoaded', function () {
           practiceSessionMax.value !== practiceSessionPolicyBaseline.max) return true;
       return false;
     }
+    // The personal select only participates in a save while it is actually
+    // offered - a hidden control (pending or saved customization off, or a
+    // locked member view) must never submit a preference the server would
+    // reject or silently clamp.
+    function userSessionTimeoutEligible() {
+      var field = document.getElementById('userSessionTimeoutField');
+      return !!(userSessionTimeout && field &&
+                getComputedStyle(field).display !== 'none');
+    }
     function userSessionTimeoutDirty() {
-      return !!(userSessionTimeout && userSessionTimeoutBaseline !== null &&
+      return !!(userSessionTimeoutEligible() && userSessionTimeoutBaseline !== null &&
                 userSessionTimeout.value !== userSessionTimeoutBaseline);
     }
 
@@ -15635,16 +15661,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // stale loads were silently reverting selections, which also reset the
     // dirty baseline so a later save submitted nothing and showed no error.
     var practiceSessionPolicyLoadSeq = 0;
-    function practiceSessionPolicyLoad() {
+    function practiceSessionPolicyLoad(force) {
       if (!practiceSessionDefault) return;
       var seq = ++practiceSessionPolicyLoadSeq;
-      var dirtyAtCall = practiceSessionPolicyDirty();
       fetch('api/practice-session-policy.php?action=status', { credentials: 'same-origin' })
         .then(function(r) { return r.json(); })
         .then(function(data) {
           if (!data.success) { practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error')); return; }
           if (seq !== practiceSessionPolicyLoadSeq) return;
-          if (practiceSessionPolicyDirty() && !dirtyAtCall) return;
+          // A passive refresh must never apply over pending edits - only an
+          // explicit reload (post-save rebaseline, failure revert, discard)
+          // may overwrite a dirty form.
+          if (!force && practiceSessionPolicyDirty()) return;
           practiceSessionDefault.value = String(data.default);
           practiceSessionCustomize.checked = !!data.customize;
           if (data.max) practiceSessionMax.value = String(data.max);
@@ -15687,12 +15715,13 @@ document.addEventListener('DOMContentLoaded', function () {
       var locked = document.getElementById('sessionTimeoutLocked');
       if (!field && !locked && !userSessionTimeout) return;
       var seq = ++userSessionTimeoutRefreshSeq;
-      var dirtyAtCall = userSessionTimeoutDirty();
       fetch('api/user-session-timeout.php', { credentials: 'same-origin' })
         .then(function(r) { return r.json(); })
         .then(function(data) {
           if (!data.success) return;
           if (seq !== userSessionTimeoutRefreshSeq) return;
+          // Always record the latest server truth (drives the proposed-
+          // effective preview), but never apply it over pending edits.
           userSessionTimeoutServerState = {
             customizationAllowed: !!data.customization_allowed,
             practiceDefault: data.practice_default,
@@ -15715,10 +15744,9 @@ document.addEventListener('DOMContentLoaded', function () {
           if (locked) locked.style.display = 'none';
           if (field) field.style.display = '';
           if (!userSessionTimeout) return;
-          // A selection the member made while this fetch was in flight wins
-          // over the older server state - keep it (and its baseline) so the
-          // unsaved-changes flow still sees the pending edit.
-          if (userSessionTimeoutDirty() && !dirtyAtCall) {
+          // A pending selection always wins over server state - the member
+          // started (or continued) editing after this request was issued.
+          if (userSessionTimeoutDirty()) {
             syncUserTimeoutForPendingPolicy();
             return;
           }
@@ -15886,11 +15914,11 @@ document.addEventListener('DOMContentLoaded', function () {
       .then(function(r) { return r.json(); })
       .then(function(data) {
         if (data.success) {
-          practiceSessionPolicyLoad();
+          practiceSessionPolicyLoad(true);
           return true;
         }
         practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error'));
-        practiceSessionPolicyLoad(); // revert UI to server truth
+        practiceSessionPolicyLoad(true); // revert UI to server truth
         return Promise.reject(new Error('practice-session-policy'));
       })
       .catch(function(e) {
@@ -15952,18 +15980,29 @@ document.addEventListener('DOMContentLoaded', function () {
       // refreshes the member select from server truth, which must not
       // clobber the value this save is about to submit.
       var pendingUserPref = userSessionTimeoutDirty() ? userSessionTimeout.value : null;
+      var savedSteps = [];
       var chain = Promise.resolve();
       if (practiceSessionPolicyDirty()) {
-        chain = chain.then(function() { return savePracticeSessionPolicyNow(); });
+        chain = chain.then(function() {
+          return savePracticeSessionPolicyNow().then(function() { savedSteps.push('policy'); });
+        });
       }
       if (pendingUserPref !== null) {
-        chain = chain.then(function() { return saveUserSessionTimeoutNow(pendingUserPref); });
+        chain = chain.then(function() {
+          return saveUserSessionTimeoutNow(pendingUserPref).then(function() { savedSteps.push('preference'); });
+        });
       }
       chain
         .then(function() { saveSettingsToServer(formData); })
         .catch(function() {
-          // Section-level error already displayed; restore the button that
-          // saveSettingsToServer's own finally would have handled.
+          // Section-level error already displayed. When an earlier write
+          // DID commit, say so plainly - the user must know which parts of
+          // the save persisted and which remain pending.
+          if (savedSteps.length) {
+            var key = savedSteps.length === 2 ? 'partial_save_both'
+              : (savedSteps[0] === 'policy' ? 'partial_save_policy' : 'partial_save_preference');
+            showToast(t('settings.messages.' + key), 'error');
+          }
           if (btn) btn.disabled = false;
         })
         .finally(function() { sessionPolicyBusy = false; });
@@ -15980,6 +16019,22 @@ document.addEventListener('DOMContentLoaded', function () {
       if (userSessionTimeout && userSessionTimeoutBaseline !== null) {
         userSessionTimeout.value = userSessionTimeoutBaseline;
       }
+      // Rebuild options/labels against the (already reverted) policy so the
+      // restored preference is offered - or correctly flagged over-limit.
+      syncUserTimeoutForPendingPolicy();
+    };
+    // Synchronous revert of the practice policy controls to the last-known
+    // baseline - the discard path cannot wait for a fetch, and a passive
+    // load correctly refuses to overwrite a dirty form.
+    window.practiceSessionPolicyRevert = function() {
+      if (!practiceSessionDefault || !practiceSessionPolicyBaseline) return;
+      practiceSessionDefault.value = practiceSessionPolicyBaseline.default;
+      practiceSessionCustomize.checked = practiceSessionPolicyBaseline.customize;
+      if (practiceSessionMax) practiceSessionMax.value = practiceSessionPolicyBaseline.max;
+      practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
+      practiceSessionSyncOptions();
+      practiceSessionSyncExtendedWarning();
+      syncUserTimeoutForPendingPolicy();
     };
     // Clears every inline session-policy message + the confirm-checkbox and
     // error-kind flag - invoked when Settings is cancelled or reopened so a

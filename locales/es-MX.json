@@ -984,7 +984,10 @@
             "save_success_title": "Configuración actualizada",
             "save_success_message": "Su configuración se ha guardado correctamente.",
             "save_error": "No se pudo guardar la configuración. Inténtelo de nuevo.",
-            "admin_only_note": "Esta configuración solo puede ser modificada por los administradores del consultorio."
+            "admin_only_note": "Esta configuración solo puede ser modificada por los administradores del consultorio.",
+            "partial_save_policy": "La política de sesión del consultorio se guardó, pero el resto de los cambios no. Revise el error e inténtelo de nuevo.",
+            "partial_save_preference": "La preferencia de tiempo de sesión se guardó, pero el resto de los cambios no. Revise el error e inténtelo de nuevo.",
+            "partial_save_both": "La política y la preferencia de tiempo de sesión se guardaron, pero el resto de los cambios no. Revise el error e inténtelo de nuevo."
         },
         "practice": {
             "title": "Consultorio",

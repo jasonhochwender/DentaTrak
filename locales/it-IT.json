@@ -984,7 +984,10 @@
             "save_success_title": "Impostazioni aggiornate",
             "save_success_message": "Le tue impostazioni sono state salvate correttamente.",
             "save_error": "Salvataggio delle impostazioni non riuscito. Riprova.",
-            "admin_only_note": "Queste impostazioni possono essere modificate solo dagli amministratori dello studio."
+            "admin_only_note": "Queste impostazioni possono essere modificate solo dagli amministratori dello studio.",
+            "partial_save_policy": "La politica di sessione dello studio è stata salvata, ma le altre modifiche no. Controlla l’errore e riprova.",
+            "partial_save_preference": "La preferenza di timeout della sessione è stata salvata, ma le altre modifiche no. Controlla l’errore e riprova.",
+            "partial_save_both": "La politica e la preferenza di timeout della sessione sono state salvate, ma le altre modifiche no. Controlla l’errore e riprova."
         },
         "practice": {
             "title": "Studio",
