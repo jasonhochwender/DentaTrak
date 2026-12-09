@@ -2269,11 +2269,11 @@ input#practiceName {
   gap: 12px;
 }
 
-/* Practice-Wide 2FA Enforcement (Settings > Security) */
+/* Practice-Wide 2FA Enforcement (Settings > Security) - sits in the same
+   visual group as the personal 2FA section: no bespoke border, the pair is
+   separated from neighbouring groups by the shared .settings-divider. */
 .practice-2fa-section {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-light);
+  margin-top: 0;
 }
 
 .practice-2fa-summary {
@@ -2525,11 +2525,11 @@ input#practiceName {
   z-index: 200;
 }
 
+/* Section boundary is provided by the shared .settings-divider element in
+   main.php (same as the other Data & Privacy sections) - no bespoke
+   border/padding here so spacing stays standardized. */
 .phi-audit-section {
   padding: 0;
-  margin-top: 20px;
-  border-top: 1px solid var(--border-color, #e5e7eb);
-  padding-top: 16px;
 }
 
 .phi-audit-resource-id {

@@ -111,6 +111,7 @@ node_modules/
 !/tests/session-timeout-test.php
 !/tests/session-timeout-policy-test.php
 !/tests/session-policy-update-test.php
+!/tests/settings-session-policy-validation-test.js
 !/tests/session-timeout-js-test.js
 !/tests/session-remember-timeout-test.php
 !/tests/session-timeout-page-coverage-test.php

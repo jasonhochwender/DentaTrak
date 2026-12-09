@@ -1716,6 +1716,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Initialize the Settings left-nav (drives which section panel is shown)
     initSettingsNav();
 
+    // Reopening starts from a clean validation slate - no error or success
+    // message from a previous (cancelled or saved) session may linger.
+    resetSettingsValidationState();
+
     // Load integration connection state when the Integrations panel exists
     // (no-op when SHOW_PMS_INTEGRATIONS is off and nothing was rendered).
     if (window.initIntegrationsPanel) {
@@ -2644,6 +2648,7 @@ document.addEventListener('DOMContentLoaded', function () {
             window.closeIntegrationConfigModal();
           }
           resetLogoUploadState();
+          resetSettingsValidationState();
           loadSettings();
         });
         return; // Don't close the modal yet - wait for user decision
@@ -2662,6 +2667,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!forceClose) {
         resetLogoUploadState();
       }
+      // Clear inline validation state on every close path (cancel, X,
+      // backdrop, Escape, forced save-close) so nothing stale carries over.
+      resetSettingsValidationState();
     }
   }
 
@@ -2674,6 +2682,36 @@ document.addEventListener('DOMContentLoaded', function () {
         closeSettingsBillingModal(true);
       }
     });
+  }
+
+  /**
+   * Clear Settings-scoped validation state - inline section errors/successes,
+   * workflow-column invalid markers, and the session-policy confirm state.
+   * Called when the modal opens and whenever it is closed so a stale
+   * validation message can never survive into a later editing session.
+   */
+  function resetSettingsValidationState() {
+    [
+      'changePasswordError', 'changePasswordSuccess',
+      'twoFactorSetupError', 'twoFactorDisableError',
+      'practice2faError', 'practice2faSuccess',
+      'sessionTimeoutError', 'sessionTimeoutSuccess',
+      'practiceSessionPolicyError', 'practiceSessionPolicySuccess',
+      'signOutSessionsError', 'workflowColumnsError'
+    ].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) {
+        el.textContent = '';
+        el.style.display = 'none';
+        el.hidden = true;
+      }
+    });
+    document.querySelectorAll('.workflow-column-name-invalid').forEach(function(input) {
+      input.classList.remove('workflow-column-name-invalid');
+    });
+    if (typeof window.resetSessionPolicyValidation === 'function') {
+      window.resetSessionPolicyValidation();
+    }
   }
 
   /**
@@ -2791,6 +2829,26 @@ document.addEventListener('DOMContentLoaded', function () {
     settingsCancelBtn.addEventListener('click', function() {
       // Close Settings triggers the centralized unsaved-changes modal if needed.
       closeSettingsBillingModal(false);
+    });
+  }
+
+  // Workflow-column validation: editing a flagged input clears its invalid
+  // marker immediately; once none remain, the section error itself clears -
+  // the underlying condition has been corrected.
+  var workflowColumnsManagerEl = document.getElementById('workflowColumnsManager');
+  if (workflowColumnsManagerEl) {
+    workflowColumnsManagerEl.addEventListener('input', function(e) {
+      var target = e.target;
+      if (!target || !target.classList || !target.classList.contains('workflow-column-label-input')) return;
+      target.classList.remove('workflow-column-name-invalid');
+      if (!workflowColumnsManagerEl.querySelector('.workflow-column-name-invalid')) {
+        var workflowError = document.getElementById('workflowColumnsError');
+        if (workflowError) {
+          workflowError.textContent = '';
+          workflowError.style.display = 'none';
+          workflowError.hidden = true;
+        }
+      }
     });
   }
 
@@ -15463,6 +15521,37 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
+    // Tracks whether the currently displayed policy error is the
+    // extended-timeout confirmation requirement - that message must clear
+    // the moment the underlying condition changes (inputs edited so the
+    // policy is no longer extended, or the confirmation checkbox ticked).
+    var policyErrorIsExtendedConfirm = false;
+    function practicePolicyShowError(msg, isExtendedConfirm) {
+      stShow(practicePolicyError(), msg);
+      policyErrorIsExtendedConfirm = !!(msg && isExtendedConfirm);
+    }
+    function practiceSessionClearConfirmError() {
+      if (policyErrorIsExtendedConfirm) practicePolicyShowError('');
+    }
+
+    // Re-evaluated on every change to default / max / customize: the
+    // confirmation requirement always reflects the CURRENT form state, so a
+    // policy that no longer needs confirmation can never leave a stale
+    // "please confirm" error behind, and editing an extended policy resets
+    // the acknowledgment (the new configuration was never confirmed).
+    function practiceSessionOnPolicyInput() {
+      practiceSessionSyncOptions();
+      var extended = practiceSessionIsExtended();
+      if (!extended) {
+        practiceSessionSyncExtendedWarning(); // hides warning + unchecks
+        practiceSessionClearConfirmError();
+        return;
+      }
+      practiceSessionSyncExtendedWarning();
+      if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+      practiceSessionClearConfirmError();
+    }
+
     function practiceSessionPolicyDirty() {
       if (!practiceSessionDefault || !practiceSessionCustomize || !practiceSessionPolicyBaseline) return false;
       if (practiceSessionDefault.value !== practiceSessionPolicyBaseline.default) return true;
@@ -15535,7 +15624,7 @@ document.addEventListener('DOMContentLoaded', function () {
       fetch('api/practice-session-policy.php?action=status', { credentials: 'same-origin' })
         .then(function(r) { return r.json(); })
         .then(function(data) {
-          if (!data.success) { stShow(practicePolicyError(), data.message || t('settings.security.practice_session_policy.error')); return; }
+          if (!data.success) { practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error')); return; }
           practiceSessionDefault.value = String(data.default);
           practiceSessionCustomize.checked = !!data.customize;
           if (data.max) practiceSessionMax.value = String(data.max);
@@ -15552,7 +15641,7 @@ document.addEventListener('DOMContentLoaded', function () {
           };
         })
         .then(function() { userSessionTimeoutRefresh(); })
-        .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); });
+        .catch(function() { practicePolicyShowError(t('settings.security.practice_session_policy.error')); });
     }
 
     function stOptionLabel(secs) {
@@ -15611,17 +15700,21 @@ document.addEventListener('DOMContentLoaded', function () {
     if (practiceSessionCustomize) {
       practiceSessionCustomize.addEventListener('change', function() {
         practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
-        practiceSessionSyncOptions();
-        practiceSessionSyncExtendedWarning();
+        practiceSessionOnPolicyInput();
       });
       practiceSessionDefault.addEventListener('change', function() {
-        practiceSessionSyncOptions();
-        practiceSessionSyncExtendedWarning();
+        practiceSessionOnPolicyInput();
       });
       practiceSessionMax.addEventListener('change', function() {
-        practiceSessionSyncOptions();
-        practiceSessionSyncExtendedWarning();
+        practiceSessionOnPolicyInput();
       });
+      if (practiceSessionExtendedConfirm) {
+        // Checking (or unchecking) the acknowledgment clears the displayed
+        // confirmation-required error - validation re-runs on the next save.
+        practiceSessionExtendedConfirm.addEventListener('change', function() {
+          practiceSessionClearConfirmError();
+        });
+      }
       practiceSessionSyncOptions();
       practiceSessionPolicyLoad();
     } else if (userSessionTimeout || document.getElementById('sessionTimeoutLocked')) {
@@ -15636,7 +15729,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // promise; on failure the inline error is shown and the UI reverts to
     // server truth.
     function savePracticeSessionPolicyNow() {
-      stShow(practicePolicyError(), '');
+      practicePolicyShowError('');
       stShow(practicePolicySuccess(), '');
       return fetch('api/practice-session-policy.php?action=update', {
         method: 'POST',
@@ -15655,13 +15748,13 @@ document.addEventListener('DOMContentLoaded', function () {
           practiceSessionPolicyLoad();
           return true;
         }
-        stShow(practicePolicyError(), data.message || t('settings.security.practice_session_policy.error'));
+        practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error'));
         practiceSessionPolicyLoad(); // revert UI to server truth
         return Promise.reject(new Error('practice-session-policy'));
       })
       .catch(function(e) {
         if (!e || e.message !== 'practice-session-policy') {
-          stShow(practicePolicyError(), t('settings.security.practice_session_policy.error'));
+          practicePolicyShowError(t('settings.security.practice_session_policy.error'));
         }
         throw e;
       });
@@ -15677,7 +15770,7 @@ document.addEventListener('DOMContentLoaded', function () {
       // Extended-policy confirmation is validated before any request is sent.
       if (practiceSessionPolicyDirty() && practiceSessionIsExtended() &&
           practiceSessionExtendedConfirm && !practiceSessionExtendedConfirm.checked) {
-        stShow(practicePolicyError(), t('settings.security.practice_session_policy.extended_confirm_required'));
+        practicePolicyShowError(t('settings.security.practice_session_policy.extended_confirm_required'), true);
         if (practiceSessionExtendedWarning.scrollIntoView) {
           practiceSessionExtendedWarning.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
@@ -15719,6 +15812,17 @@ document.addEventListener('DOMContentLoaded', function () {
       if (userSessionTimeout && userSessionTimeoutBaseline !== null) {
         userSessionTimeout.value = userSessionTimeoutBaseline;
       }
+    };
+    // Clears every inline session-policy message + the confirm-checkbox and
+    // error-kind flag - invoked when Settings is cancelled or reopened so a
+    // stale validation state can never survive into the next session.
+    window.resetSessionPolicyValidation = function() {
+      policyErrorIsExtendedConfirm = false;
+      stShow(practicePolicyError(), '');
+      stShow(practicePolicySuccess(), '');
+      stShow(sessionTimeoutError(), '');
+      stShow(sessionTimeoutSuccess(), '');
+      if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
     };
 
     if (practiceRequire2fa) {
