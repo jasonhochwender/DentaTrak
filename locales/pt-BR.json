@@ -5205,6 +5205,7 @@
                 "status_disabled": "Desativada",
                 "status_enabled": "Ativada",
                 "description": "Adicione uma camada extra de segurança à sua conta exigindo um código de verificação do seu aplicativo autenticador.",
+                "practice_required_note": "Esta clínica exige autenticação de dois fatores para todos os membros.",
                 "enable": "Ativar 2FA",
                 "disable": {
                     "confirm_message": "Tem certeza de que deseja desativar a autenticação de dois fatores? Isso tornará sua conta menos segura.",

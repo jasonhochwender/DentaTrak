@@ -1219,6 +1219,7 @@
                 "status_disabled": "Disabilitata",
                 "status_enabled": "Abilitata",
                 "description": "Aggiungi un livello di sicurezza extra al tuo account richiedendo un codice di verifica dalla tua app di autenticazione.",
+                "practice_required_note": "Questo studio richiede l'autenticazione a due fattori per tutti i membri.",
                 "enable": "Abilita 2FA",
                 "disable": {
                     "confirm_message": "Sei sicuro di voler disabilitare l'autenticazione a due fattori? Renderà il tuo account meno sicuro.",

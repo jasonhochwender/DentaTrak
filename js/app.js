@@ -1782,6 +1782,9 @@ document.addEventListener('DOMContentLoaded', function () {
           if (typeof window.practiceSessionPolicyLoad === 'function') {
             window.practiceSessionPolicyLoad();
           }
+          if (typeof window.userSessionTimeoutRefresh === 'function') {
+            window.userSessionTimeoutRefresh();
+          }
 
           // Deep link support - must run after applyUserSettings() because
           // that is what sets window.isPracticeAdmin, which the Billing
@@ -14965,12 +14968,15 @@ document.addEventListener('DOMContentLoaded', function () {
     var cancelDisableTwoFactor = document.getElementById('cancelDisableTwoFactor');
     var twoFactorDisableError = document.getElementById('twoFactorDisableError');
 
+    var twoFactorPracticeRequired = false;
+
     // Load 2FA status when settings modal opens
     function load2FAStatus() {
       fetch('api/2fa-setup.php?action=status', { credentials: 'same-origin' })
         .then(function(response) { return response.json(); })
         .then(function(data) {
           if (data.success) {
+            twoFactorPracticeRequired = !!data.practice_required;
             update2FAStatusUI(data.enabled);
           }
         })
@@ -14981,6 +14987,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function update2FAStatusUI(enabled) {
       var statusBadge = twoFactorStatus ? twoFactorStatus.querySelector('.status-badge') : null;
+      var requiredNote = document.getElementById('twoFactorPracticeRequiredNote');
 
       if (statusBadge) {
         if (enabled) {
@@ -14992,8 +14999,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
 
+      if (requiredNote) requiredNote.style.display = twoFactorPracticeRequired ? '' : 'none';
       if (enableTwoFactorBtn) enableTwoFactorBtn.style.display = enabled ? 'none' : 'inline-flex';
-      if (disableTwoFactorBtn) disableTwoFactorBtn.style.display = enabled ? 'inline-flex' : 'none';
+      if (disableTwoFactorBtn) disableTwoFactorBtn.style.display = (enabled && !twoFactorPracticeRequired) ? 'inline-flex' : 'none';
       if (twoFactorSetup) twoFactorSetup.style.display = 'none';
       if (twoFactorDisable) twoFactorDisable.style.display = 'none';
       if (twoFactorActions) twoFactorActions.style.display = 'flex';
@@ -15481,18 +15489,20 @@ document.addEventListener('DOMContentLoaded', function () {
     // Saves the member's own timeout preference through the dedicated endpoint
     // (own CSRF + audit). Returns a promise resolving true / rejecting on failure
     // with the inline error already displayed.
-    function saveUserSessionTimeoutNow() {
+    function saveUserSessionTimeoutNow(value) {
+      var timeout = value !== undefined ? value : userSessionTimeout.value;
       stShow(sessionTimeoutError(), '');
       stShow(sessionTimeoutSuccess(), '');
       return fetch('api/user-session-timeout.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
         credentials: 'same-origin',
-        body: JSON.stringify({ timeout: userSessionTimeout.value })
+        body: JSON.stringify({ timeout: timeout })
       })
       .then(function(r) { return r.json(); })
       .then(function(data) {
         if (data.success) {
+          userSessionTimeout.value = String(timeout);
           userSessionTimeoutBaseline = userSessionTimeout.value;
           var eff = document.getElementById('sessionTimeoutEffective');
           if (eff && data.effective) {
@@ -15541,7 +15551,61 @@ document.addEventListener('DOMContentLoaded', function () {
             max: practiceSessionMax ? practiceSessionMax.value : ''
           };
         })
+        .then(function() { userSessionTimeoutRefresh(); })
         .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); });
+    }
+
+    function stOptionLabel(secs) {
+      return t('settings.security.session_timeout.option.' + secs);
+    }
+
+    // Refreshes the personal preference controls from server truth - the
+    // member endpoint resolves policy state for every role, so an admin's
+    // just-saved policy change (or a practice switch) updates the offered
+    // options, the locked-vs-select presentation, and the effective label
+    // without a page reload.
+    function userSessionTimeoutRefresh() {
+      var field = document.getElementById('userSessionTimeoutField');
+      var locked = document.getElementById('sessionTimeoutLocked');
+      if (!field && !locked && !userSessionTimeout) return;
+      fetch('api/user-session-timeout.php', { credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.success) return;
+          var eff = document.getElementById('sessionTimeoutEffective');
+          if (eff && data.effective) {
+            eff.textContent = t('settings.security.session_timeout.effective', { value: stOptionLabel(data.effective) });
+          }
+          if (!data.customization_allowed) {
+            if (field) field.style.display = 'none';
+            if (locked) locked.style.display = '';
+            userSessionTimeoutBaseline = null;
+            return;
+          }
+          if (locked) locked.style.display = 'none';
+          if (field) field.style.display = '';
+          if (!userSessionTimeout) return;
+          var allowed = [{
+            value: 'practice_default',
+            label: t('settings.security.session_timeout.option.default', { value: stOptionLabel(data.practice_default) })
+          }];
+          (data.options || []).forEach(function(s) {
+            allowed.push({ value: String(s), label: stOptionLabel(s) });
+          });
+          var pref = (data.preference === null || data.preference === undefined)
+            ? 'practice_default' : String(data.preference);
+          // A stored preference that exceeds a newly-lowered practice maximum
+          // is not among the allowed options; keep it visible and selected
+          // (with its real label) rather than silently showing another value.
+          if (pref !== 'practice_default' &&
+              !allowed.some(function(o) { return o.value === pref; })) {
+            allowed.push({ value: pref, label: stOptionLabel(parseInt(pref, 10)) || pref });
+          }
+          rebuildSessionSelectOptions(userSessionTimeout, allowed);
+          userSessionTimeout.value = pref;
+          userSessionTimeoutBaseline = userSessionTimeout.value;
+        })
+        .catch(function() { /* keep server-rendered state */ });
     }
 
     if (practiceSessionCustomize) {
@@ -15560,6 +15624,10 @@ document.addEventListener('DOMContentLoaded', function () {
       });
       practiceSessionSyncOptions();
       practiceSessionPolicyLoad();
+    } else if (userSessionTimeout || document.getElementById('sessionTimeoutLocked')) {
+      // Members have no policy controls to load; refresh their preference UI
+      // from server truth so a practice switch never shows stale options.
+      userSessionTimeoutRefresh();
     }
 
     // Saves the practice policy through the dedicated endpoint (own CSRF,
@@ -15619,12 +15687,16 @@ document.addEventListener('DOMContentLoaded', function () {
       sessionPolicyBusy = true;
       var btn = document.getElementById('saveSettings');
       if (btn) btn.disabled = true;
+      // Capture the pending preference now - a successful policy save
+      // refreshes the member select from server truth, which must not
+      // clobber the value this save is about to submit.
+      var pendingUserPref = userSessionTimeoutDirty() ? userSessionTimeout.value : null;
       var chain = Promise.resolve();
       if (practiceSessionPolicyDirty()) {
         chain = chain.then(function() { return savePracticeSessionPolicyNow(); });
       }
-      if (userSessionTimeoutDirty()) {
-        chain = chain.then(function() { return saveUserSessionTimeoutNow(); });
+      if (pendingUserPref !== null) {
+        chain = chain.then(function() { return saveUserSessionTimeoutNow(pendingUserPref); });
       }
       chain
         .then(function() { saveSettingsToServer(formData); })
@@ -15642,6 +15714,7 @@ document.addEventListener('DOMContentLoaded', function () {
     window.practiceSessionPolicyDirty = practiceSessionPolicyDirty;
     window.userSessionTimeoutDirty = userSessionTimeoutDirty;
     window.practiceSessionPolicyLoad = practiceSessionPolicyLoad;
+    window.userSessionTimeoutRefresh = userSessionTimeoutRefresh;
     window.userSessionTimeoutRevert = function() {
       if (userSessionTimeout && userSessionTimeoutBaseline !== null) {
         userSessionTimeout.value = userSessionTimeoutBaseline;

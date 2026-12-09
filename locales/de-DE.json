@@ -2874,6 +2874,7 @@
                 "status_disabled": "Deaktiviert",
                 "status_enabled": "Aktiviert",
                 "description": "Fügen Sie Ihrem Konto eine zusätzliche Sicherheitsebene hinzu, indem Sie einen Bestätigungscode aus Ihrer Authenticator-App verlangen.",
+                "practice_required_note": "Diese Praxis erfordert die Zwei-Faktor-Authentifizierung für alle Mitglieder.",
                 "enable": "2FA aktivieren",
                 "disable": {
                     "confirm_message": "Möchten Sie die Zwei-Faktor-Authentifizierung wirklich deaktivieren? Dies macht Ihr Konto weniger sicher.",

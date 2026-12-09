@@ -1219,6 +1219,7 @@
                 "status_disabled": "Deshabilitada",
                 "status_enabled": "Habilitada",
                 "description": "Agregue una capa adicional de seguridad a su cuenta requiriendo un código de verificación de su aplicación de autenticación.",
+                "practice_required_note": "Este consultorio exige la autenticación de dos factores a todos los miembros.",
                 "enable": "Habilitar 2FA",
                 "disable": {
                     "confirm_message": "¿Está seguro de que desea deshabilitar la autenticación de dos factores? Esto hará que su cuenta sea menos segura.",

@@ -1219,6 +1219,7 @@
                 "status_disabled": "Disabled",
                 "status_enabled": "Enabled",
                 "description": "Add an extra layer of security to your account by requiring a verification code from your authenticator app.",
+                "practice_required_note": "This practice requires two-factor authentication for all members.",
                 "enable": "Enable 2FA",
                 "disable": {
                     "confirm_message": "Are you sure you want to disable two-factor authentication? This will make your account less secure.",

@@ -67,11 +67,18 @@ switch ($action) {
  */
 function handle2FAStatus(int $userId): void {
     $status = get2FAStatus($userId);
-    
+
+    $practiceRequired = false;
+    $currentPracticeId = $_SESSION['current_practice_id'] ?? null;
+    if ($currentPracticeId && function_exists('practiceRequires2FA')) {
+        $practiceRequired = practiceRequires2FA($currentPracticeId);
+    }
+
     echo json_encode([
         'success' => true,
         'enabled' => $status['enabled'],
-        'enabledAt' => $status['enabledAt']
+        'enabledAt' => $status['enabledAt'],
+        'practice_required' => $practiceRequired
     ]);
 }
 

@@ -1219,6 +1219,7 @@
                 "status_disabled": "비활성",
                 "status_enabled": "활성",
                 "description": "인증 앱의 인증 코드를 요구하여 계정에 보안 계층을 추가합니다.",
+                "practice_required_note": "이 치과는 모든 구성원에게 2단계 인증을 요구합니다.",
                 "enable": "2FA 활성화",
                 "disable": {
                     "confirm_message": "2단계 인증을 비활성화하시겠습니까? 계정 보안이 약해집니다.",
