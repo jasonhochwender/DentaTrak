@@ -1861,6 +1861,42 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 html += row('Last event received', integration.last_event_received_at ? formatDate(integration.last_event_received_at) : '—');
                 html += row('Last case import/update', integration.last_case_write_at ? formatDate(integration.last_case_write_at) : '—');
                 html += row('Cases imported', String(integration.cases_imported || 0));
+
+                // Ops-notification channel for the designated connection:
+                // 'internal' suppresses the external e-mail pipeline while
+                // alert rows/history stay identical. Managed here; the
+                // action writes admin_audit_log.
+                if (conn && conn.id) {
+                    const chan = integration.notification_channel === 'internal' ? 'internal' : 'external';
+                    const nextChan = chan === 'internal' ? 'external' : 'internal';
+                    const chanLabel = chan === 'internal'
+                        ? 'Internal (external e-mail suppressed)'
+                        : 'External (alerts e-mail)';
+                    html += '<div class="compliance-detail">' +
+                        '<div class="label">Ops notification channel</div>' +
+                        '<div class="value">' + escapeHtml(chanLabel) + ' ' +
+                        '<button type="button" class="action-btn" style="margin-left:8px;" ' +
+                        'onclick="setIntegrationNotificationChannel(' + conn.id + ', \'' + nextChan + '\')">' +
+                        (chan === 'internal' ? 'Restore external alerts' : 'Suppress external alerts') +
+                        '</button></div></div>';
+                }
+
+                // Daily deletion-reconciliation sweep state (feature-gated
+                // OD_DELETE_RECONCILE; counts/timestamps only).
+                const dr = integration.delete_reconciliation;
+                if (dr) {
+                    html += row('Deletion reconcile: last run', dr.last_run_at ? formatDate(dr.last_run_at) : '—');
+                    html += row('Deletion reconcile: last sweep completed', dr.last_completed_at ? formatDate(dr.last_completed_at) : '—');
+                    html += row('Deletion reconcile: checked/missing/confirmed',
+                        String(dr.last_checked || 0) + ' / ' + String(dr.last_missing || 0) + ' / ' + String(dr.last_confirmed || 0));
+                    html += row('Deletion reconcile: confirmed (total)', String(dr.total_confirmed || 0));
+                    if (dr.resume_at) {
+                        html += row('Deletion reconcile: deferred until', formatDate(dr.resume_at));
+                    }
+                    if (dr.last_error) {
+                        html += row('Deletion reconcile: last error', dr.last_error);
+                    }
+                }
                 html += '</div>';
             }
 
@@ -1887,6 +1923,41 @@ $userEmail = $_SESSION['user_email'] ?? '';
             }
 
             document.getElementById('detailContent').innerHTML = html;
+        }
+
+        // Ops-notification channel toggle for an integration connection.
+        // 'internal' suppresses external e-mail delivery (alert rows,
+        // dedup and history unchanged); 'external' restores it.
+        function setIntegrationNotificationChannel(connectionId, channel) {
+            const confirmText = channel === 'internal'
+                ? 'Suppress external e-mail alerts for this connection?\n\n' +
+                  'Alert rows, health monitoring and history are retained - only the external notification is suppressed.'
+                : 'Restore external e-mail alerts for this connection?';
+            if (!confirm(confirmText)) return;
+
+            postJson('api/admin-practices.php?action=set_integration_notification_channel', {
+                connection_id: connectionId,
+                channel: channel
+            })
+            .then(response => response.json().then(data => ({ response, data })))
+            .then(({ response, data }) => {
+                if (!response.ok || !data.success) {
+                    alert(data.message || 'Notification channel update failed');
+                    return;
+                }
+                // Refresh just the practice list state, then re-render the
+                // open detail panel so the new channel shows immediately.
+                fetch('api/admin-practices.php?action=list', { credentials: 'same-origin' })
+                    .then(r => r.json())
+                    .then(list => {
+                        if (list.success) {
+                            practices = list.practices;
+                            renderPractices();
+                            selectPractice(selectedPracticeId);
+                        }
+                    });
+            })
+            .catch(() => alert('Notification channel update failed'));
         }
 
         let currentExtendTrialState = { practiceId: null, subscription: null, sending: false };

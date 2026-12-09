@@ -152,6 +152,9 @@ ok('scanner section present in corpus regardless of PMS flag',
 
 /* ---------- OD deletion + reconnect knowledge ---------- */
 ok('OD deletion preserves the DentaTrak case', preg_match('/deleted in Open Dental is NEVER deleted|are preserved/i', $txt));
+ok('OD deletion describes the deployed card icon + modal notice', preg_match('/unlink icon beside the patient name/i', $txt)
+    && preg_match('/retained but no longer synced|no longer synced/i', $txt)
+    && preg_match('/mapping is retained but flagged/i', $txt));
 if ($avail['any']) {
     ok('scanner help covers reconnect flow', preg_match('/Reconnect required|reconnect/i', $scanTxt)
         && preg_match('/administrator/i', $scanTxt));

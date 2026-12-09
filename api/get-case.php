@@ -83,6 +83,35 @@ try {
     // uses it to load the correct practice-scoped form options.
     $decryptedCase['practiceId'] = (int)$currentPracticeId;
 
+    // PMS link state (Phase 3): the case-detail view needs the same
+    // "source deleted upstream" signal the board card shows so the modal
+    // can explain the retained-record state. Advisory only - a lookup
+    // failure must never break case loading.
+    try {
+        require_once __DIR__ . '/feature-flags.php';
+        if (isFeatureEnabled('SHOW_PMS_INTEGRATIONS')) {
+            $mapStmt = $pdo->prepare("
+                SELECT m.external_id, m.source_deleted_at
+                FROM integration_entity_mappings m
+                JOIN integration_connections c ON c.id = m.connection_id
+                WHERE m.entity_type = 'case' AND c.practice_id = :pid
+                  AND m.internal_id = :cid
+                LIMIT 1
+            ");
+            $mapStmt->execute(['pid' => (int)$currentPracticeId, 'cid' => $caseId]);
+            $mapRow = $mapStmt->fetch(PDO::FETCH_ASSOC);
+            if ($mapRow) {
+                $decryptedCase['pmsSync'] = [
+                    'linked'            => true,
+                    'external_id'       => $mapRow['external_id'],
+                    'source_deleted_at' => $mapRow['source_deleted_at'],
+                ];
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[get-case] pmsSync lookup skipped: ' . $e->getMessage());
+    }
+
     // Optional lab acknowledgment workflow. Everything the modal needs is
     // resolved server-side: the open acknowledgment row (null when the
     // practice setting is off or no lab handoff is pending) plus whether

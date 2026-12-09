@@ -548,8 +548,8 @@ try {
     // flags and a writable connection make it reachable. Never adds fields
     // when the integration surface is off.
     try {
-        if (function_exists('isFeatureEnabled')
-            && isFeatureEnabled('SHOW_PMS_INTEGRATIONS')
+        require_once __DIR__ . '/feature-flags.php';
+        if (isFeatureEnabled('SHOW_PMS_INTEGRATIONS')
             && !empty($decryptedCases)) {
             require_once __DIR__ . '/integrations/IntegrationOutbound.php';
             $caseIds = array_values(array_filter(array_map(function ($c) {
@@ -558,7 +558,7 @@ try {
             if ($caseIds) {
                 $in = implode(',', array_fill(0, count($caseIds), '?'));
                 $linkStmt = $pdo->prepare("
-                    SELECT m.internal_id, m.external_id
+                    SELECT m.internal_id, m.external_id, m.source_deleted_at
                     FROM integration_entity_mappings m
                     JOIN integration_connections c ON c.id = m.connection_id
                     WHERE m.entity_type = 'case' AND c.practice_id = ?
@@ -567,7 +567,7 @@ try {
                 $linkStmt->execute(array_merge([(int)$currentPracticeId], $caseIds));
                 $links = [];
                 foreach ($linkStmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                    $links[$r['internal_id']] = $r['external_id'];
+                    $links[$r['internal_id']] = $r;
                 }
                 $evStmt = $pdo->prepare("
                     SELECT internal_entity_id, status
@@ -588,9 +588,13 @@ try {
                     $st = $latest[$cid] ?? null;
                     if ($linked || $st) {
                         $case['pmsSync'] = [
-                            'linked'      => $linked,
-                            'external_id' => $links[$cid] ?? null,
-                            'state'       => $st,
+                            'linked'            => $linked,
+                            'external_id'       => $links[$cid]['external_id'] ?? null,
+                            // Set when the upstream record was verified
+                            // deleted (watch event or reconcile sweep); the
+                            // DentaTrak case itself is untouched.
+                            'source_deleted_at' => $links[$cid]['source_deleted_at'] ?? null,
+                            'state'             => $st,
                         ];
                     }
                 }

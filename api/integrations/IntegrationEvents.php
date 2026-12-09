@@ -34,6 +34,7 @@
 require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/SyncEngine.php';
 require_once __DIR__ . '/IntegrationHealth.php';
+require_once __DIR__ . '/IntegrationDeleteReconcile.php';
 require_once __DIR__ . '/../CaseService.php';
 require_once __DIR__ . '/../billing-bypass.php';
 require_once __DIR__ . '/../subscription-owner.php';
@@ -440,18 +441,11 @@ class IntegrationEvents {
                 'Mapped DentaTrak case no longer exists; update skipped.');
         }
 
-        // The source record demonstrably exists (we just fetched it), so a
-        // stale source_deleted_at marker from an earlier delete event/404
-        // is cleared - the marker must reflect current upstream reality.
-        try {
-            $pdo->prepare("
-                UPDATE integration_entity_mappings
-                SET source_deleted_at = NULL
-                WHERE id = :id AND source_deleted_at IS NOT NULL
-            ")->execute([':id' => (int)$mapping['id']]);
-        } catch (Throwable $e) {
-            // Pre-migration schema (column absent) - marker unsupported.
-        }
+        // The source record demonstrably exists (we just fetched it), so
+        // all stale deletion evidence is cleared - the marker AND any
+        // reconcile missing-observation counters must reflect current
+        // upstream reality and never stack across a proven retrieval.
+        self::clearDeletionEvidence($pdo, (int)$mapping['id']);
 
         // Self-heal the patient back-link on legacy mappings: cases imported
         // before external_parent_id was stamped pick it up on their next
@@ -654,6 +648,34 @@ class IntegrationEvents {
     }
 
     /**
+     * Clear every piece of upstream-deletion evidence on a mapping after
+     * the record was demonstrably retrieved (inbound event or reconcile
+     * 'exists'): the source_deleted_at marker and the reconcile
+     * missing-observation counters. Pre-migration schemas simply skip the
+     * columns that do not exist yet.
+     */
+    public static function clearDeletionEvidence(PDO $pdo, int $mappingId): void {
+        try {
+            $pdo->prepare("
+                UPDATE integration_entity_mappings
+                SET source_deleted_at = NULL
+                WHERE id = :id AND source_deleted_at IS NOT NULL
+            ")->execute([':id' => $mappingId]);
+        } catch (Throwable $e) {
+            // Pre-migration schema (column absent) - marker unsupported.
+        }
+        try {
+            $pdo->prepare("
+                UPDATE integration_entity_mappings
+                SET upstream_missing_count = 0, upstream_missing_checked_at = NULL
+                WHERE id = :id AND upstream_missing_count > 0
+            ")->execute([':id' => $mappingId]);
+        } catch (Throwable $e) {
+            // Pre-migration schema - reconcile counters unsupported.
+        }
+    }
+
+    /**
      * Mark a case mapping's upstream source as deleted and record a single
      * case activity entry. The DentaTrak case itself is NEVER touched -
      * after import it is its own operational record.
@@ -662,9 +684,15 @@ class IntegrationEvents {
      * activity entry is written only on that transition (rowCount > 0), so
      * replayed delete events and repeated 404s produce exactly one entry.
      *
+     * Public because the deletion-reconciliation sweep
+     * (IntegrationDeleteReconcile) applies the same mechanism after its
+     * own multi-confirmation verification; $reason distinguishes the
+     * trigger in the case-activity meta ('source_deleted' for watch
+     * events/404s, 'delete_reconcile_verified' for the sweep).
+     *
      * @return bool true when this call performed the first mark
      */
-    private static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId): bool {
+    public static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId, string $reason = 'source_deleted'): bool {
         $mapping = SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId);
         if (!$mapping) {
             return false;
@@ -692,7 +720,7 @@ class IntegrationEvents {
                 'source'            => 'integration:' . ($connection['provider'] ?? 'unknown'),
                 'integration'       => $connection['provider'] ?? 'unknown',
                 'external_event_id' => $eventId,
-                'reason'            => 'source_deleted',
+                'reason'            => $reason,
             ]);
         }
         return true;
@@ -1399,6 +1427,11 @@ class IntegrationEvents {
             // old (v26.1.6+ required), 'not_configured' otherwise.
             'deletion_watch'        => !empty($sub['enabled']) && !empty($sub['deleted_subscription_num']) ? 'active'
                 : (($sub['deleted_watch'] ?? null) === 'unsupported' ? 'unsupported' : 'not_configured'),
+            // Daily deletion-reconciliation sweep state (counts/timestamps
+            // only) + the connection's notification channel. Both are
+            // operational metadata - no PHI, no credentials.
+            'delete_reconciliation' => IntegrationDeleteReconcile::statusProjection($connection),
+            'notification_channel'  => IntegrationAlerts::notificationChannel($connection),
         ];
     }
 }
