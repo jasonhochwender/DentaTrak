@@ -198,13 +198,10 @@ class IntegrationHealth {
 
         // Bookkeeping: token providers record the check at top-level
         // config.health_check (no subscription block exists for them).
-        $healthCfg = is_array($cfg['health_check'] ?? null) ? $cfg['health_check'] : [];
-        $cfg['health_check'] = array_merge($healthCfg, [
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'health_check', [
             'last_check_at'    => gmdate('Y-m-d H:i:s'),
             'last_check_ok_at' => gmdate('Y-m-d H:i:s'),
         ]);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($cfg), ':id' => $connectionId]);
 
         $now = time();
         if ($status === 'reconnect_required'
@@ -312,13 +309,11 @@ class IntegrationHealth {
             $firstFailureAt = $failures === 1
                 ? gmdate('Y-m-d H:i:s')
                 : (string)($healthCfg['first_failure_at'] ?? gmdate('Y-m-d H:i:s'));
-            IntegrationEvents::updateSubscriptionConfig($pdo, $connectionId, [
-                'health_check' => array_merge($healthCfg, [
-                    'last_check_at'       => gmdate('Y-m-d H:i:s'),
-                    'consecutive_failures'=> $failures,
-                    'first_failure_at'    => $firstFailureAt,
-                    'last_check_error'    => substr($checkError ? $checkError->getMessage() : 'unreachable', 0, 300),
-                ]),
+            IntegrationManager::patchConfigFields($pdo, $connectionId, 'subscription.health_check', [
+                'last_check_at'       => gmdate('Y-m-d H:i:s'),
+                'consecutive_failures'=> $failures,
+                'first_failure_at'    => $firstFailureAt,
+                'last_check_error'    => substr($checkError ? $checkError->getMessage() : 'unreachable', 0, 300),
             ]);
             self::bumpHealthRowFailures($pdo, $connectionId);
             if ($failures >= self::UNAVAILABLE_THRESHOLD) {

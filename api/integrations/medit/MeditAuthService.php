@@ -958,17 +958,7 @@ class MeditAuthService {
     }
 
     private function updateConfigJson(PDO $pdo, int $connectionId, array $patch): void {
-        $stmt = $pdo->prepare("SELECT config_json FROM integration_connections WHERE id = :id LIMIT 1");
-        $stmt->execute([':id' => $connectionId]);
-        $config = json_decode((string)$stmt->fetchColumn(), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        foreach ($patch as $k => $v) {
-            $config[$k] = $v;
-        }
-        $pdo->prepare("UPDATE integration_connections SET config_json = :cfg WHERE id = :id")
-            ->execute([':cfg' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, '', $patch);
     }
 
     // ------------------------------------------------------------------

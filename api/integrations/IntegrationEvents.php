@@ -822,18 +822,7 @@ class IntegrationEvents {
 
     /** Merge fields into config_json.backfill (non-secret bookkeeping). */
     public static function updateBackfillConfig(PDO $pdo, int $connectionId, array $fields): void {
-        $connection = IntegrationManager::findConnection($pdo, $connectionId);
-        if (!$connection) {
-            return;
-        }
-        $config = json_decode((string)($connection['config_json'] ?? ''), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $bf = isset($config['backfill']) && is_array($config['backfill']) ? $config['backfill'] : [];
-        $config['backfill'] = array_merge($bf, $fields);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'backfill', $fields);
     }
 
     /**
@@ -1328,18 +1317,7 @@ class IntegrationEvents {
      * retained so the admin UI can show "previously configured" state.
      */
     public static function updateSubscriptionConfig(PDO $pdo, int $connectionId, array $fields): void {
-        $connection = IntegrationManager::findConnection($pdo, $connectionId);
-        if (!$connection) {
-            return;
-        }
-        $config = json_decode((string)($connection['config_json'] ?? ''), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $sub = isset($config['subscription']) && is_array($config['subscription']) ? $config['subscription'] : [];
-        $config['subscription'] = array_merge($sub, $fields);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'subscription', $fields);
     }
 
     /**

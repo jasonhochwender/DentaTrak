@@ -184,10 +184,26 @@ final class OdPatientLaunch {
             if (!empty($config['toolbar_first_launch_at'])) {
                 return;
             }
-            $config['toolbar_first_launch_at'] = gmdate('Y-m-d H:i:s');
+            // First-write-only stamp, atomically: the conditional UPDATE
+            // cannot overwrite a value that races in after the pre-check,
+            // and JSON_SET touches only this key - no whole-object write.
             $pdo->prepare(
-                "UPDATE integration_connections SET config_json = :cfg WHERE id = :id"
-            )->execute([':cfg' => json_encode($config), ':id' => $connectionId]);
+                "UPDATE integration_connections
+                 SET config_json = CASE
+                     WHEN COALESCE(JSON_VALID(config_json), 0) = 1
+                          AND JSON_TYPE(config_json) = 'OBJECT'
+                     THEN JSON_SET(config_json, '$.toolbar_first_launch_at', CAST(:v AS JSON))
+                     ELSE JSON_SET(CAST('{}' AS JSON), '$.toolbar_first_launch_at', CAST(:v2 AS JSON))
+                 END
+                 WHERE id = :id
+                   AND (COALESCE(JSON_VALID(config_json), 0) = 0
+                        OR JSON_TYPE(config_json) <> 'OBJECT'
+                        OR NOT JSON_CONTAINS_PATH(config_json, 'one', '$.toolbar_first_launch_at'))"
+            )->execute([
+                ':v'  => json_encode(gmdate('Y-m-d H:i:s')),
+                ':v2' => json_encode(gmdate('Y-m-d H:i:s')),
+                ':id' => $connectionId,
+            ]);
         } catch (Throwable $e) {
             // Non-critical - detection must never break the launch itself.
         }

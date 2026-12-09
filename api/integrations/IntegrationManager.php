@@ -107,24 +107,94 @@ class IntegrationManager {
     }
 
     /**
+     * Atomically merge $fields into config_json at <path> in a SINGLE
+     * UPDATE statement - never a PHP read-modify-write of the whole
+     * object. Field paths are written individually via JSON_SET, so
+     * concurrent writers to sibling keys/blocks cannot overwrite one
+     * another (a lost-update race destroyed an internal connection's
+     * config_json during the 8ab1443 deploy: whole-object writers can
+     * clobber a JSON_SET from another session's overlapping write).
+     *
+     * $path is the owning object path relative to config_json root:
+     * '' writes fields at top level, 'subscription' writes
+     * '$.subscription.<field>', 'subscription.health_check' writes
+     * '$.subscription.health_check.<field>'. Every segment and field
+     * key is whitelisted to [A-Za-z0-9_] - caller code only, never
+     * request input.
+     *
+     * Semantics match the prior array_merge behavior: each named field
+     * is set to its value (null sets a JSON null - it does NOT delete;
+     * use $removeKeys to delete). Nonexistent/NULL/empty/invalid
+     * config_json seeds '{}', identical to the old json_decode fallback.
+     *
+     * @param array $removeKeys field keys at <path> to JSON_REMOVE
+     */
+    public static function patchConfigFields(PDO $pdo, int $connectionId, string $path, array $fields, array $removeKeys = []): void {
+        if ($fields === [] && $removeKeys === []) {
+            return;
+        }
+        $segments = $path === '' ? [] : explode('.', $path);
+        foreach (array_merge($segments, array_keys($fields), $removeKeys) as $seg) {
+            if (!is_string($seg) || !preg_match('/^[A-Za-z0-9_]+$/', $seg)) {
+                throw new InvalidArgumentException('unsafe config_json path segment: ' . var_export($seg, true));
+            }
+        }
+        $base = "CASE WHEN COALESCE(JSON_VALID(config_json), 0) = 1 AND JSON_TYPE(config_json) = 'OBJECT' THEN config_json ELSE CAST('{}' AS JSON) END";
+        $expr = $base;
+        $params = [':id' => $connectionId];
+        // MySQL 5.7 JSON_SET does NOT create intermediate objects - a
+        // write to '$.subscription.health_check.x' silently no-ops when
+        // '$.subscription.health_check' is missing. Seed every prefix of
+        // $path as an object first, sourcing each from the (param-free)
+        // $base; a non-object intermediate is replaced with {}, matching
+        // the old PHP-side non-array reset. Native prepares reject
+        // repeated param names, so every bound path gets its own name.
+        $prefixParts = [];
+        $s = 0;
+        foreach ($segments as $seg) {
+            $prefixParts[] = $seg;
+            $prefix = '$.' . implode('.', $prefixParts);
+            $s++;
+            $expr = "JSON_SET({$expr}, :sp{$s}"
+                . ", IF(JSON_TYPE(JSON_EXTRACT({$base}, :xa{$s})) = 'OBJECT'"
+                . ", JSON_EXTRACT({$base}, :xb{$s})"
+                . ", CAST('{}' AS JSON)))";
+            $params[":sp{$s}"] = $prefix;
+            $params[":xa{$s}"] = $prefix;
+            $params[":xb{$s}"] = $prefix;
+        }
+        if ($fields !== []) {
+            $pairs = [];
+            $i = 0;
+            foreach ($fields as $k => $v) {
+                $pairs[] = ':p' . $i;
+                $pairs[] = 'CAST(:v' . $i . ' AS JSON)';
+                $params[':p' . $i] = '$.' . implode('.', array_merge($segments, [$k]));
+                $params[':v' . $i] = json_encode($v);
+                $i++;
+            }
+            $expr = 'JSON_SET(' . $expr . ', ' . implode(', ', $pairs) . ')';
+        }
+        if ($removeKeys !== []) {
+            $rpaths = [];
+            foreach ($removeKeys as $j => $k) {
+                $rpaths[] = ':r' . $j;
+                $params[':r' . $j] = '$.' . implode('.', array_merge($segments, [$k]));
+            }
+            $expr = 'JSON_REMOVE(' . $expr . ', ' . implode(', ', $rpaths) . ')';
+        }
+        $pdo->prepare("UPDATE integration_connections SET config_json = {$expr} WHERE id = :id")
+            ->execute($params);
+    }
+
+    /**
      * Merge $fields into config_json.<block>, preserving unrelated keys.
      * Generic counterpart to IntegrationEvents::updateSubscriptionConfig -
      * used for operational blocks (notifications, delete_reconcile) that
      * live outside the subscription config. Server-side only.
      */
     public static function updateConfigBlock(PDO $pdo, int $connectionId, string $block, array $fields): void {
-        $connection = self::findConnection($pdo, $connectionId);
-        if (!$connection) {
-            return;
-        }
-        $config = json_decode((string)($connection['config_json'] ?? ''), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $existing = isset($config[$block]) && is_array($config[$block]) ? $config[$block] : [];
-        $config[$block] = array_merge($existing, $fields);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+        self::patchConfigFields($pdo, $connectionId, $block, $fields);
     }
 
     /**
