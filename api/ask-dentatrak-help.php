@@ -652,7 +652,7 @@ TXT;
 Inbound sync ({$provider} -> DentaTrak):
 - Once connected, "{$i('subscription.enable')}" turns on automatic lab case updates: new Open Dental lab cases are imported and Open Dental-managed fields (patient, provider, appointment, due date, instructions) stay in sync. DentaTrak-only details - comments, attachments, custom workflow columns, assignees, carrier/tracking, notes made in DentaTrak - are never touched by inbound sync.
 - "{$i('import.button')}" backfills existing lab cases for a chosen look-back window ({$i('import.scope_30')} / {$i('import.scope_90')} / {$i('import.scope_180')} / {$i('import.scope_365')}). {$i('import.confirm_message')}
-- Where Open Dental supports it, DentaTrak also watches for lab cases deleted in Open Dental. A case deleted in Open Dental is NEVER deleted in DentaTrak: the DentaTrak case and its history, comments and attachments are preserved - only the sync link ends, so no further Open Dental changes flow into that case. Restoring or re-creating the record on the Open Dental side can re-link it.
+- Where Open Dental supports it, DentaTrak also watches for lab cases deleted in Open Dental. A case deleted in Open Dental is NEVER deleted in DentaTrak: the DentaTrak case and its history, comments and attachments are preserved - the sync mapping is retained but flagged as source-deleted, so no further Open Dental changes flow into that case. If the Open Dental record is restored or syncs again, the flag clears and the link resumes automatically.
 - Sync status (last event, last import, imported count, issues) is shown on the integration card.
 TXT;
 
