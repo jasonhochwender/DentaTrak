@@ -15622,7 +15622,7 @@ document.addEventListener('DOMContentLoaded', function () {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
         credentials: 'same-origin',
-        body: JSON.stringify({ timeout: timeout })
+        body: JSON.stringify({ preference: timeout })
       })
       .then(function(r) { return r.json(); })
       .then(function(data) {
