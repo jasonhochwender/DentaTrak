@@ -165,3 +165,12 @@
 - Migration: `php migrations/2026_12_04_customer_feedback.php` (idempotent, seeds survey + draft FABG campaign — never activates).
 - Delivery honors `DENTATRAK_TEST_RECORD_EMAILS` (writes testResults/last-email.json, sends nothing) and `EMAIL_OUTBOUND_DISABLED`.
 - Test: `php tests/customer-feedback-test.php` (self-cleaning fixtures, dev DB).
+
+# Ask DentaTrak knowledge corpus
+
+- `api/ask-dentatrak-help.php` is the SINGLE authoritative product-help knowledge source: `buildAskDentatrakHelpText($practiceId)` emits the planner-prompt corpus, flag-aware (`isFeatureEnabled`) and practice-aware (scanner/PMS rollout gates, lab-ack toggle, role context via `getUserPracticePermissions`). Every UI reference resolves through `t()` so labels match the active locale - never hardcode label text.
+- Auxiliary builders in the same file: `buildAskDentatrakScannerHelp()` (rollout-allowlist aware) and `buildAskDentatrakOpenDentalHelp()` (SHOW_PMS_INTEGRATIONS gate). There is no second knowledge file - prompts, docs and config do not duplicate corpus facts; update HERE when surfaces change.
+- `api/ask-dentatrak-telemetry.php` holds FIXED allowlists (category/intent/topic/outcome). A new help domain needs a matching topic added or classification collapses to `other`.
+- Release-readiness checklist: when a release adds, renames, moves, gates or removes a user-facing surface, review the matching corpus section in the SAME release - verify section accuracy, locale keys resolve in all 11 locales, the asker-context block reflects the new surface, and a telemetry topic exists if it is a new domain. Never describe undeployed functionality as available.
+- i18n release-readiness (same checklist): every new customer-facing string ships in all 11 locale files in the same release - `t()` on PHP/JS/UI labels only (API `message` fields reach the UI via `data.message || t()` fallbacks, so translate them too); internal superuser surfaces (`admin_themes.*`, `marketing_admin.*`, `admin_nav.*`, `admin_practices.*`, `market_landing.*`/`onboarding.*`/`demo.*` for non-market locales) may stay English. en-CA may omit keys whose en-US fallback is identical. Placeholders `{var}` and HTML tags must match en-US (`*_one` plural variants may add `{count}`).
+- Verification: `php tests/ask-dentatrak-knowledge-test.php` (no DB; asserts corpus coverage and label resolution) and `php tests/i18n-completeness-test.php` (no DB; missing/empty/placeholder/tag parity vs en-US + required customer-facing keys per locale).
