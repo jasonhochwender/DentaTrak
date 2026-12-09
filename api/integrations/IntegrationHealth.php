@@ -229,7 +229,10 @@ class IntegrationHealth {
                 . ' UTC; rotation is being attempted automatically.',
                 'If rotation does not recover before expiry, reconnect the integration from Settings > Integrations.');
         } else {
-            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_AUTH_EXPIRING, 'auto_recovered');
+            self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                self::ALERT_AUTH_EXPIRING,
+                $label . ' authorization renewed',
+                'The ' . $label . ' credentials are valid again.');
         }
         if ($status === 'error') {
             IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
@@ -238,10 +241,31 @@ class IntegrationHealth {
                 'The ' . $label . ' connection reports an error: ' . substr((string)($connection['last_error'] ?? 'unspecified'), 0, 200),
                 'Inspect the integration card and recent worker logs.');
         } else {
-            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_CONNECTION_ERROR, 'auto_recovered');
+            self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                self::ALERT_CONNECTION_ERROR,
+                $label . ' connection error cleared',
+                'The ' . $label . ' connection is no longer in an error state.');
         }
-        IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_RECONNECT_REQUIRED, 'auto_recovered');
+        self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+            self::ALERT_RECONNECT_REQUIRED,
+            $label . ' connection re-authorized',
+            'The ' . $label . ' connection credentials are healthy again.');
         return ['outcome' => 'checked', 'state' => $status];
+    }
+
+    /**
+     * Resolve an alert type and, ONLY when open rows were actually
+     * closed, emit the matching recovery notification. 'superseded'
+     * resolutions never produce recovery noise - the superseding alert
+     * is itself the notification.
+     */
+    private static function resolveWithRecovery(PDO $pdo, int $connectionId, int $practiceId,
+                                                string $alertType, string $recoveredTitle,
+                                                string $recoveredMessage): void {
+        if (IntegrationAlerts::resolve($pdo, $connectionId, $alertType, 'auto_recovered') > 0) {
+            IntegrationAlerts::recovered($pdo, $connectionId, $practiceId,
+                self::ALERT_RECOVERED, $recoveredTitle, $recoveredMessage);
+        }
     }
 
     /**
@@ -282,20 +306,42 @@ class IntegrationHealth {
             // genuinely unknown. Escalate only after repeated failures so
             // transient blips stay quiet.
             $failures = (int)($healthCfg['consecutive_failures'] ?? 0) + 1;
+            // Failure-duration bookkeeping: first_failure_at anchors the
+            // current outage so alert notifications can carry a real
+            // duration_s; it resets when the check succeeds again.
+            $firstFailureAt = $failures === 1
+                ? gmdate('Y-m-d H:i:s')
+                : (string)($healthCfg['first_failure_at'] ?? gmdate('Y-m-d H:i:s'));
             IntegrationEvents::updateSubscriptionConfig($pdo, $connectionId, [
                 'health_check' => array_merge($healthCfg, [
                     'last_check_at'       => gmdate('Y-m-d H:i:s'),
                     'consecutive_failures'=> $failures,
+                    'first_failure_at'    => $firstFailureAt,
                     'last_check_error'    => substr($checkError ? $checkError->getMessage() : 'unreachable', 0, 300),
                 ]),
             ]);
             self::bumpHealthRowFailures($pdo, $connectionId);
             if ($failures >= self::UNAVAILABLE_THRESHOLD) {
+                // Severity: an unreachable CUSTOMER connection means sync
+                // is down - critical. Internal/test connections keep a
+                // warning-level record and their external notification is
+                // suppressed by the notification channel inside raise().
+                $severity = IntegrationAlerts::notificationChannel($connection)
+                    === IntegrationAlerts::CHANNEL_INTERNAL
+                    ? IntegrationAlerts::SEVERITY_WARNING
+                    : IntegrationAlerts::SEVERITY_CRITICAL;
+                $duration = max(0, time() - (strtotime($firstFailureAt) ?: time()));
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
-                    self::ALERT_CHECK_FAILING, IntegrationAlerts::SEVERITY_WARNING,
+                    self::ALERT_CHECK_FAILING, $severity,
                     'Integration health check failing',
                     'Remote Open Dental API could not be verified for ' . $failures . ' consecutive checks.',
-                    'Verify outbound connectivity and credentials; inspect the Open Dental API status.');
+                    'Verify outbound connectivity and credentials; inspect the Open Dental API status.',
+                    [
+                        'category'    => $checkError instanceof OpenDentalApiException
+                            ? $checkError->category : 'unexpected_response',
+                        'consecutive' => $failures,
+                        'duration_s'  => $duration,
+                    ]);
             }
             return ['outcome' => 'check_failed', 'consecutive_failures' => $failures];
         }
@@ -307,14 +353,20 @@ class IntegrationHealth {
                 'last_check_at'    => gmdate('Y-m-d H:i:s'),
                 'last_check_ok_at' => gmdate('Y-m-d H:i:s'),
                 'consecutive_failures' => 0,
+                'first_failure_at'  => null,
                 'last_check_error' => null,
             ]),
         ]);
         if ($priorFailures >= self::UNAVAILABLE_THRESHOLD) {
+            $firstFailureAt = strtotime((string)($healthCfg['first_failure_at'] ?? '')) ?: null;
             IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_CHECK_FAILING, 'auto_recovered');
             IntegrationAlerts::recovered($pdo, $connectionId, $practiceId,
                 self::ALERT_RECOVERED, 'Integration health checks recovered',
-                'Remote Open Dental API is reachable again.');
+                'Remote Open Dental API is reachable again.',
+                [
+                    'consecutive' => $priorFailures,
+                    'duration_s'  => $firstFailureAt !== null ? max(0, time() - $firstFailureAt) : 0,
+                ]);
         }
 
         // Registered subscriptions are the ones DentaTrak actually
@@ -359,7 +411,10 @@ class IntegrationHealth {
             IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_STOPPED, 'auto_recovered');
         }
         if ($registeredDegraded === 0) {
-            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_DEGRADED, 'auto_recovered');
+            self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                self::ALERT_SUB_DEGRADED,
+                'Subscription delivery recovered',
+                'Remote subscriptions are delivering normally again.');
         }
         if ($orphans) {
             $active = array_filter($orphans, fn($o) => $o['status'] !== 'stopped');
@@ -373,7 +428,10 @@ class IntegrationHealth {
                 . ($active ? ' An active unregistered watch may conflict with the registered subscription.' : ''),
                 'Review the remote subscription list; unregistered watches are managed outside DentaTrak.');
         } else {
-            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_SUB_ORPHANED, 'auto_recovered');
+            self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                self::ALERT_SUB_ORPHANED,
+                'Unregistered remote subscriptions cleared',
+                'No unregistered remote subscriptions remain on this connection.');
         }
 
         // A locally-registered watch whose remote row vanished is a real
@@ -728,7 +786,10 @@ class IntegrationHealth {
                     $failedCount . ' integration events failed within the last ' . self::EVENT_FAILURE_WINDOW_MINUTES . ' minutes.',
                     'Inspect failed events and the provider API; retry after resolving the cause.');
             } else {
-                IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_EVENTS_FAILING, 'auto_recovered');
+                self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                    self::ALERT_EVENTS_FAILING,
+                    'Event processing recovered',
+                    'Integration events are processing normally again.');
             }
 
             $backlog = $pdo->prepare("
@@ -745,7 +806,10 @@ class IntegrationHealth {
                     $backlogCount . ' event(s) have been pending for over ' . self::QUEUE_BACKLOG_MINUTES . ' minutes.',
                     'Verify the event worker scheduler is running and the connection is entitled.');
             } else {
-                IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_QUEUE_BACKLOG, 'auto_recovered');
+                self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                    self::ALERT_QUEUE_BACKLOG,
+                    'Integration event backlog cleared',
+                    'The integration event queue is draining normally again.');
             }
 
             // Unresolved reconciliation candidates: keep the alert open and

@@ -107,6 +107,27 @@ class IntegrationManager {
     }
 
     /**
+     * Merge $fields into config_json.<block>, preserving unrelated keys.
+     * Generic counterpart to IntegrationEvents::updateSubscriptionConfig -
+     * used for operational blocks (notifications, delete_reconcile) that
+     * live outside the subscription config. Server-side only.
+     */
+    public static function updateConfigBlock(PDO $pdo, int $connectionId, string $block, array $fields): void {
+        $connection = self::findConnection($pdo, $connectionId);
+        if (!$connection) {
+            return;
+        }
+        $config = json_decode((string)($connection['config_json'] ?? ''), true);
+        if (!is_array($config)) {
+            $config = [];
+        }
+        $existing = isset($config[$block]) && is_array($config[$block]) ? $config[$block] : [];
+        $config[$block] = array_merge($existing, $fields);
+        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
+            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+    }
+
+    /**
      * All connections for a practice, as safe public projections.
      */
     public static function listConnectionsForPractice(PDO $pdo, int $practiceId): array {

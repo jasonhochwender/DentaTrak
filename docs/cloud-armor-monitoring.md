@@ -187,9 +187,36 @@ over 15 minutes. Live policy:
   and emit at most one marker per `LOG_COOLDOWN_SECONDS` (6 h).
 - Recovery notifications (`subscription_recovered`, `resolution=resolved`)
   are single-shot state transitions — do not alert on them.
-- Markers carry `type`, `severity`, `conn`, `practice`, `title` — no PHI,
-  credentials, callback tokens, or patient identifiers in any payload
-  (asserted in `tests/integration-health-test.php`).
+- Markers carry `type`, `severity`, `conn`, `practice`,
+  `practice_name`, `provider`, `category`, `consecutive`, `duration_s`,
+  `title` — no PHI, credentials, callback tokens, or patient identifiers
+  in any payload (asserted in `tests/integration-alerts-reconcile-test.php`).
+
+### 2i-b. Internal/test connection notification channel
+
+Connections designated internal/test get
+`config_json.notifications.channel = "internal"` (super-user action
+`admin-practices.php?action=set_integration_notification_channel`). Such
+connections emit `[IntegrationAlertSuppressed]` instead of
+`[IntegrationAlert]` — a tag the policies above deliberately do NOT
+match, so no external e-mail fires — while the
+`integration_admin_alerts` rows, dedup, and history are identical. No
+practice IDs are hardcoded; the flag lives on the connection row and any
+connection can be moved between channels. Severity on the row stays
+meaningful (check-failing on a customer connection is `critical`).
+
+### 2k. Deletion-reconciliation failures (recommended policy — not yet provisioned)
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=deletion_reconcile_failing"
+```
+
+Raised when the daily sweep (`OD_DELETE_RECONCILE`) aborts on transient
+upstream errors; auto-resolves on the next clean pass. Confirmed
+deletions emit `deletion_reconcile_confirmed` as resolved info rows —
+operational history, not alert-worthy. Provision only after
+`OD_DELETE_RECONCILE` is enabled.
 
 ### 2j. Worker budget check (verified)
 

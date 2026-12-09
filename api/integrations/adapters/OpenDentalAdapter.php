@@ -498,6 +498,27 @@ class OpenDentalAdapter implements PmsAdapterInterface {
         return $this->getOrNull("/labcases/{$labCaseNum}", $credentials);
     }
 
+    /**
+     * GET /labcases/{LabCaseNum} strict existence check for deletion
+     * reconciliation. Unlike getLabCase(), a 2xx payload that is not a
+     * usable LabCase row throws unexpected_response instead of reading as
+     * "missing" - an incomplete success must never count as a deletion.
+     *
+     * @throws OpenDentalApiException not_found (record genuinely absent),
+     *         unexpected_response (malformed success), or a transient
+     *         category (network|auth|rate_limited|timeout|server_error|
+     *         econnector_offline|...)
+     */
+    public function verifyLabCaseExists(array $credentials, int $labCaseNum): bool {
+        $r = $this->get("/labcases/{$labCaseNum}", $credentials);
+        if (!is_array($r) || !isset($r['LabCaseNum'])) {
+            throw new OpenDentalApiException('unexpected_response', 200,
+                "/labcases/{$labCaseNum}",
+                'Open Dental returned a response that is not a LabCase row.');
+        }
+        return true;
+    }
+
     /** GET /labcases (single page, documented filters only). */
     public function listLabCases(array $credentials, array $filters = [], int $offset = 0): array {
         $allowed = ['PatNum', 'LaboratoryNum', 'AptNum', 'PlannedAptNum', 'ProvNum'];

@@ -1,0 +1,368 @@
+<?php
+/**
+ * IntegrationDeleteReconcile
+ *
+ * Daily backstop for missed upstream LabCase deletions (Dec 2026 finding:
+ * ten mapped cases deleted in Open Dental produced no LabCaseDeleted watch
+ * event - deletedobj coverage is conditional on the delete path and
+ * workstation version, so push watches alone are not complete coverage).
+ *
+ * MODEL:
+ *  - Sweeps integration_entity_mappings for the connection's imported
+ *    cases (entity_type='case', internal_id set, source_deleted_at NULL)
+ *    with a persisted cursor, so a pass is resumable and re-runs are
+ *    idempotent.
+ *  - Each mapping's external LabCaseNum is verified with a strict GET
+ *    (OpenDentalAdapter::verifyLabCaseExists) that separates:
+ *      exists            - real LabCase row returned
+ *      missing           - 404 not_found (candidate deletion)
+ *      inconclusive      - 2xx payload that is not a LabCase row
+ *      transient         - network/auth/rate_limited/timeout/server_error
+ *                          /econnector_offline/credentials_missing/...
+ *    Only 'missing' advances the deletion counter; inconclusive and
+ *    transient NEVER do - an outage must not mark cases deleted.
+ *  - A deletion is confirmed only after CONFIRMATIONS_REQUIRED (default
+ *    2) independent missing observations at least RECONFIRM_GAP_SECONDS
+ *    apart (default 12h) - i.e. two separate sweep passes. A case that
+ *    reappears (transient 404) resets its counter. On confirmation the
+ *    EXISTING markSourceDeleted mechanism stamps source_deleted_at; the
+ *    DentaTrak case, its mapping, workflow status, notes and history are
+ *    NEVER touched.
+ *  - Per-connection GET_LOCK prevents concurrent workers; a transient
+ *    failure aborts ONLY that connection's pass with a bounded backoff
+ *    (resume_at) so one unavailable practice cannot disrupt others.
+ *  - Rate limiting: requests are paced (REQUEST_DELAY_MS) under the
+ *    ApiReadAll ~1 req/5s guidance shared with the health check, and the
+ *    batch is bounded (BATCH_SIZE + TIME_BUDGET_SECONDS); the cursor
+ *    carries unfinished work to the next pass.
+ *  - Run state lives in config_json.delete_reconcile (no table needed for
+ *    the cursor); per-mapping confirmation state lives on the mapping row
+ *    (upstream_missing_count / upstream_missing_checked_at, added by
+ *    migrations/2026_12_10_delete_reconcile.php).
+ *  - Administrative visibility: statusProjection() surfaces the config
+ *    block; confirmations emit a resolved info alert
+ *    (deletion_reconcile_confirmed) and persistent sweep failures emit a
+ *    deduplicated warning (deletion_reconcile_failing).
+ *
+ * FEATURE GATE: the worker only calls processDue() when the
+ * OD_DELETE_RECONCILE flag is enabled - the mechanism ships dark until
+ * deliberately turned on.
+ *
+ * READ-ONLY CONTRACT: the sweep only ever GETs against the provider API
+ * and only ever WRITES local bookkeeping (mapping flags, config, alerts).
+ */
+
+require_once __DIR__ . '/IntegrationManager.php';
+require_once __DIR__ . '/IntegrationEvents.php';
+require_once __DIR__ . '/IntegrationAlerts.php';
+require_once __DIR__ . '/SyncEngine.php';
+
+class IntegrationDeleteReconcile {
+
+    const PROVIDER           = 'open_dental';
+    const CONFIG_BLOCK       = 'delete_reconcile';
+    const ALERT_CONFIRMED    = 'deletion_reconcile_confirmed';
+    const ALERT_FAILING      = 'deletion_reconcile_failing';
+
+    /** Seconds between full sweeps of one connection (default 24h). */
+    const INTERVAL_SECONDS = 86400;
+    /** Minimum spacing between independent deletion confirmations. */
+    const RECONFIRM_GAP_SECONDS = 43200; // 12h
+    /** Missing observations required before marking source_deleted_at. */
+    const CONFIRMATIONS_REQUIRED = 2;
+    /** Max mappings verified per connection per pass. */
+    const BATCH_SIZE = 20;
+    /** Delay between upstream requests (pacing under ApiReadAll rate). */
+    const REQUEST_DELAY_MS = 1100;
+    /** Wall-clock cap for one connection pass; cursor carries the rest. */
+    const TIME_BUDGET_SECONDS = 90;
+    /** Backoff before retrying a connection after a transient failure. */
+    const BACKOFF_SECONDS = 900;
+
+    /**
+     * Upstream-error categories that mean "couldn't check" - never
+     * evidence of deletion. Aborts the connection pass with backoff.
+     */
+    const TRANSIENT_CATEGORIES = [
+        'network', 'auth', 'rate_limited', 'timeout', 'server_error',
+        'econnector_offline', 'credentials_missing', 'unsupported_version',
+        'bad_request', 'gone', 'unexpected_response',
+    ];
+
+    private static function intEnv(string $name, int $default): int {
+        $v = getenv($name);
+        return ($v !== false && is_numeric($v)) ? max(0, (int)$v) : $default;
+    }
+
+    /** Decoded config_json.delete_reconcile block (empty array when absent). */
+    public static function reconcileConfig(array $connection): array {
+        $cfg = json_decode((string)($connection['config_json'] ?? ''), true);
+        return (is_array($cfg) && is_array($cfg[self::CONFIG_BLOCK] ?? null))
+            ? $cfg[self::CONFIG_BLOCK] : [];
+    }
+
+    /**
+     * Safe projection for admin surfaces (subscription projection /
+     * DevTools). Counts and timestamps only - no PHI, no credentials.
+     */
+    public static function statusProjection(array $connection): ?array {
+        $cfg = self::reconcileConfig($connection);
+        if ($cfg === []) {
+            return null;
+        }
+        return [
+            'last_completed_at' => $cfg['last_completed_at'] ?? null,
+            'last_run_at'       => $cfg['last_run_at'] ?? null,
+            'resume_at'         => $cfg['resume_at'] ?? null,
+            'last_error'        => $cfg['last_error'] ?? null,
+            'last_checked'      => (int)($cfg['last_checked'] ?? 0),
+            'last_missing'      => (int)($cfg['last_missing'] ?? 0),
+            'last_confirmed'    => (int)($cfg['last_confirmed'] ?? 0),
+            'total_confirmed'   => (int)($cfg['total_confirmed'] ?? 0),
+        ];
+    }
+
+    /**
+     * One reconciliation pass across all active Open Dental connections.
+     * Interval-gated per connection; overlapping invocations converge via
+     * GET_LOCK. $adapterResolver/$credentialsResolver are test seams.
+     */
+    public static function processDue(PDO $pdo, ?callable $adapterResolver = null,
+                                      ?callable $credentialsResolver = null): array {
+        $interval = self::intEnv('OD_DELETE_RECONCILE_INTERVAL_SEC', self::INTERVAL_SECONDS);
+        $summary = ['checked' => 0, 'skipped_fresh' => 0, 'deferred' => 0,
+                    'locked' => 0, 'errors' => 0, 'verified' => 0,
+                    'missing' => 0, 'confirmed' => 0, 'aborted' => 0];
+
+        $conns = $pdo->query("
+            SELECT * FROM integration_connections
+            WHERE provider = '" . self::PROVIDER . "' AND status = 'active'
+            ORDER BY id
+        ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        foreach ($conns as $connection) {
+            $connectionId = (int)$connection['id'];
+            $cfg = self::reconcileConfig($connection);
+            $now = time();
+
+            // Deferral (transient backoff) wins over the daily interval.
+            $resumeAt = strtotime((string)($cfg['resume_at'] ?? '')) ?: 0;
+            if ($resumeAt > $now) {
+                $summary['deferred']++;
+                continue;
+            }
+            $lastRun = strtotime((string)($cfg['last_run_at'] ?? '')) ?: 0;
+            if ($lastRun > 0 && ($now - $lastRun) < $interval) {
+                $summary['skipped_fresh']++;
+                continue;
+            }
+
+            $lock = $pdo->prepare('SELECT GET_LOCK(:n, 0)');
+            $lock->execute([':n' => 'od_delete_reconcile_' . $connectionId]);
+            if ((int)$lock->fetchColumn() !== 1) {
+                $summary['locked']++;
+                continue;
+            }
+            try {
+                $adapter = $adapterResolver !== null
+                    ? $adapterResolver($connection)
+                    : IntegrationManager::getAdapter($connection);
+                $credentials = $credentialsResolver !== null
+                    ? $credentialsResolver($connection)
+                    : IntegrationManager::getConnectionCredentials($pdo, $connectionId);
+                $r = self::reconcileConnection($pdo, $connection, $adapter, $credentials);
+                $summary['checked']++;
+                foreach (['verified', 'missing', 'confirmed'] as $k) {
+                    $summary[$k] += (int)($r[$k] ?? 0);
+                }
+                if (!empty($r['aborted'])) {
+                    $summary['aborted']++;
+                }
+            } catch (Throwable $e) {
+                $summary['errors']++;
+                error_log('[IntegrationDeleteReconcile] pass failed for connection '
+                    . $connectionId . ': ' . substr($e->getMessage(), 0, 200));
+                IntegrationManager::updateConfigBlock($pdo, $connectionId, self::CONFIG_BLOCK,
+                    array_merge(self::reconcileConfig(IntegrationManager::findConnection($pdo, $connectionId) ?? $connection), [
+                        'last_run_at' => gmdate('Y-m-d H:i:s'),
+                        'last_error'  => substr($e->getMessage(), 0, 300),
+                        'resume_at'   => gmdate('Y-m-d H:i:s', $now + self::BACKOFF_SECONDS),
+                    ]));
+            } finally {
+                try {
+                    $pdo->prepare('SELECT RELEASE_LOCK(:n)')
+                        ->execute([':n' => 'od_delete_reconcile_' . $connectionId]);
+                } catch (Throwable $e) { /* connection lost - lock is gone anyway */ }
+            }
+        }
+        return $summary;
+    }
+
+    /**
+     * Sweep one connection: verify a bounded batch of mapped cases against
+     * upstream existence. Returns counters; persists cursor + run state in
+     * config_json.delete_reconcile.
+     */
+    public static function reconcileConnection(PDO $pdo, array $connection,
+                                               object $adapter, array $credentials): array {
+        $connectionId = (int)$connection['id'];
+        $practiceId   = (int)$connection['practice_id'];
+        $cfg          = self::reconcileConfig($connection);
+        $cursor       = (int)($cfg['cursor'] ?? 0);
+        $batch        = self::intEnv('OD_DELETE_RECONCILE_BATCH', self::BATCH_SIZE);
+        $delayMs      = self::intEnv('OD_DELETE_RECONCILE_DELAY_MS', self::REQUEST_DELAY_MS);
+        $budget       = self::intEnv('OD_DELETE_RECONCILE_TIME_BUDGET', self::TIME_BUDGET_SECONDS);
+        $confirmReq   = max(1, self::intEnv('OD_DELETE_RECONCILE_CONFIRMATIONS', self::CONFIRMATIONS_REQUIRED));
+        $reconfirmGap = self::intEnv('OD_DELETE_RECONCILE_RECONFIRM_GAP', self::RECONFIRM_GAP_SECONDS);
+        $deadline     = time() + $budget;
+
+        $out = ['verified' => 0, 'missing' => 0, 'confirmed' => 0,
+                'exists' => 0, 'aborted' => false, 'sweep_complete' => false];
+        $processed = 0;
+        $first = true;
+        $lastError = null;
+        $abortCategory = null;
+        $resumeAt = null;
+
+        while ($processed < $batch && time() < $deadline) {
+            $stmt = $pdo->prepare("
+                SELECT id, external_id, upstream_missing_count, upstream_missing_checked_at
+                FROM integration_entity_mappings
+                WHERE connection_id = :c AND entity_type = 'case'
+                  AND internal_id IS NOT NULL AND source_deleted_at IS NULL
+                  AND id > :cursor
+                ORDER BY id LIMIT :lim
+            ");
+            $stmt->bindValue(':c', $connectionId, PDO::PARAM_INT);
+            $stmt->bindValue(':cursor', $cursor, PDO::PARAM_INT);
+            $stmt->bindValue(':lim', $batch - $processed, PDO::PARAM_INT);
+            $stmt->execute();
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+            if (!$rows) {
+                // Wrapped (or nothing to check): sweep complete.
+                $out['sweep_complete'] = true;
+                break;
+            }
+
+            foreach ($rows as $mapping) {
+                if ($processed >= $batch || time() >= $deadline) {
+                    break 2;
+                }
+                $mappingId = (int)$mapping['id'];
+                if (!$first && $delayMs > 0) {
+                    usleep($delayMs * 1000);
+                }
+                $first = false;
+
+                try {
+                    $exists = $adapter->verifyLabCaseExists($credentials, (int)$mapping['external_id']);
+                } catch (OpenDentalApiException $e) {
+                    if ($e->category === 'not_found') {
+                        $exists = null; // candidate deletion - see below
+                    } else {
+                        // Transient / auth / incomplete: abort THIS
+                        // connection's pass, backoff, leave others alone.
+                        $lastError = $e->category . ': ' . substr($e->getMessage(), 0, 200);
+                        $abortCategory = $e->category;
+                        $backoff = ($e->category === 'rate_limited' && ($e->retryAfterSeconds ?? 0) > 0)
+                            ? min(3600, (int)$e->retryAfterSeconds)
+                            : self::BACKOFF_SECONDS;
+                        $resumeAt = gmdate('Y-m-d H:i:s', time() + $backoff);
+                        $out['aborted'] = true;
+                        break 2;
+                    }
+                } catch (Throwable $e) {
+                    $lastError = 'unexpected: ' . substr($e->getMessage(), 0, 200);
+                    $abortCategory = 'unexpected_response';
+                    $resumeAt = gmdate('Y-m-d H:i:s', time() + self::BACKOFF_SECONDS);
+                    $out['aborted'] = true;
+                    break 2;
+                }
+
+                $cursor = $mappingId;
+                $processed++;
+                $out['verified']++;
+
+                if ($exists === true) {
+                    $out['exists']++;
+                    if ((int)($mapping['upstream_missing_count'] ?? 0) > 0) {
+                        // The "deleted" case reappeared - a 404 was
+                        // transient. Reset; never counts toward deletion.
+                        $pdo->prepare("
+                            UPDATE integration_entity_mappings
+                            SET upstream_missing_count = 0, upstream_missing_checked_at = NULL
+                            WHERE id = :id
+                        ")->execute([':id' => $mappingId]);
+                    }
+                    continue;
+                }
+
+                // Candidate deletion: one independent observation per pass.
+                // A re-observation inside RECONFIRM_GAP does not stack.
+                $out['missing']++;
+                $checkedAt = strtotime((string)($mapping['upstream_missing_checked_at'] ?? '')) ?: 0;
+                $priorCount = (int)($mapping['upstream_missing_count'] ?? 0);
+                if ($priorCount > 0 && $checkedAt > 0 && (time() - $checkedAt) < $reconfirmGap) {
+                    continue; // too soon to count as an independent check
+                }
+                $newCount = $priorCount + 1;
+                if ($newCount >= $confirmReq) {
+                    // Conclusive: stamp source_deleted_at through the
+                    // existing mechanism (idempotent; case untouched).
+                    if (IntegrationEvents::markSourceDeleted($pdo, $connectionId,
+                            $connection, (string)$mapping['external_id'], 0,
+                            'delete_reconcile_verified')) {
+                        $out['confirmed']++;
+                        IntegrationAlerts::recovered($pdo, $connectionId, $practiceId,
+                            self::ALERT_CONFIRMED, 'Upstream LabCase deletion verified',
+                            'Repeated upstream checks confirmed mapped LabCase #'
+                            . (int)$mapping['external_id'] . ' no longer exists;'
+                            . ' the case mapping is marked source-deleted.',
+                            ['category' => 'missing_confirmed', 'consecutive' => $newCount]);
+                    }
+                } else {
+                    $pdo->prepare("
+                        UPDATE integration_entity_mappings
+                        SET upstream_missing_count = :n, upstream_missing_checked_at = NOW()
+                        WHERE id = :id
+                    ")->execute([':n' => $newCount, ':id' => $mappingId]);
+                }
+            }
+        }
+
+        IntegrationManager::updateConfigBlock($pdo, $connectionId, self::CONFIG_BLOCK,
+            array_merge($cfg, [
+                'last_run_at'       => gmdate('Y-m-d H:i:s'),
+                'last_completed_at' => $out['sweep_complete'] ? gmdate('Y-m-d H:i:s')
+                                                              : ($cfg['last_completed_at'] ?? null),
+                'cursor'            => $out['sweep_complete'] ? 0 : $cursor,
+                'resume_at'         => $resumeAt,
+                'last_error'        => $lastError,
+                'last_checked'      => $out['verified'],
+                'last_missing'      => $out['missing'],
+                'last_confirmed'    => $out['confirmed'],
+                'total_confirmed'   => (int)($cfg['total_confirmed'] ?? 0) + $out['confirmed'],
+            ]));
+
+        // A clean pass clears the failure alert; an aborted pass raises it
+        // (deduplicated). Neither fires for internal-channel connections
+        // externally - the notification policy applies inside the alert.
+        if ($out['aborted']) {
+            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                self::ALERT_FAILING, IntegrationAlerts::SEVERITY_WARNING,
+                'Deletion reconciliation pass interrupted',
+                'Upstream verification stopped early: ' . ($lastError ?? 'unavailable'),
+                'Inspect the connection; the sweep resumes automatically after backoff.',
+                ['category' => $abortCategory ?? 'unknown']);
+        } else {
+            if (IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_FAILING, 'auto_recovered') > 0) {
+                IntegrationAlerts::recovered($pdo, $connectionId, $practiceId,
+                    'deletion_reconcile_recovered',
+                    'Deletion reconciliation recovered',
+                    'Upstream verification is completing normally again.');
+            }
+        }
+        return $out;
+    }
+}

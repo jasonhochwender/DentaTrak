@@ -34,6 +34,7 @@
 require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/SyncEngine.php';
 require_once __DIR__ . '/IntegrationHealth.php';
+require_once __DIR__ . '/IntegrationDeleteReconcile.php';
 require_once __DIR__ . '/../CaseService.php';
 require_once __DIR__ . '/../billing-bypass.php';
 require_once __DIR__ . '/../subscription-owner.php';
@@ -662,9 +663,15 @@ class IntegrationEvents {
      * activity entry is written only on that transition (rowCount > 0), so
      * replayed delete events and repeated 404s produce exactly one entry.
      *
+     * Public because the deletion-reconciliation sweep
+     * (IntegrationDeleteReconcile) applies the same mechanism after its
+     * own multi-confirmation verification; $reason distinguishes the
+     * trigger in the case-activity meta ('source_deleted' for watch
+     * events/404s, 'delete_reconcile_verified' for the sweep).
+     *
      * @return bool true when this call performed the first mark
      */
-    private static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId): bool {
+    public static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId, string $reason = 'source_deleted'): bool {
         $mapping = SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId);
         if (!$mapping) {
             return false;
@@ -692,7 +699,7 @@ class IntegrationEvents {
                 'source'            => 'integration:' . ($connection['provider'] ?? 'unknown'),
                 'integration'       => $connection['provider'] ?? 'unknown',
                 'external_event_id' => $eventId,
-                'reason'            => 'source_deleted',
+                'reason'            => $reason,
             ]);
         }
         return true;
@@ -1399,6 +1406,11 @@ class IntegrationEvents {
             // old (v26.1.6+ required), 'not_configured' otherwise.
             'deletion_watch'        => !empty($sub['enabled']) && !empty($sub['deleted_subscription_num']) ? 'active'
                 : (($sub['deleted_watch'] ?? null) === 'unsupported' ? 'unsupported' : 'not_configured'),
+            // Daily deletion-reconciliation sweep state (counts/timestamps
+            // only) + the connection's notification channel. Both are
+            // operational metadata - no PHI, no credentials.
+            'delete_reconciliation' => IntegrationDeleteReconcile::statusProjection($connection),
+            'notification_channel'  => IntegrationAlerts::notificationChannel($connection),
         ];
     }
 }

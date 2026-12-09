@@ -106,6 +106,12 @@ $FEATURE_DEFAULTS = [
                                        // designated staging test practices
                                        // can ever connect. Staging-only
                                        // until live OAuth is verified.
+    'OD_DELETE_RECONCILE' => false,    // Daily Open Dental deletion
+                                       // reconciliation sweep
+                                       // (IntegrationDeleteReconcile) inside
+                                       // the queue worker. OFF by default -
+                                       // enable after the migration has run
+                                       // and the mechanism has soaked.
 
     // ---- Public landing-page section visibility (index.php only) ----
     // These gate PRESENTATION of marketing sections. All markup, styles,
