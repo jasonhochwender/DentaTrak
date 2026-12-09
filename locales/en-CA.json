@@ -984,7 +984,10 @@
             "save_success_title": "Settings Updated",
             "save_success_message": "Your settings have been saved successfully.",
             "save_error": "Failed to save settings. Please try again.",
-            "admin_only_note": "These settings can only be changed by practice administrators."
+            "admin_only_note": "These settings can only be changed by practice administrators.",
+            "partial_save_policy": "The practice session policy was saved, but the remaining changes were not saved. Please review the error and try again.",
+            "partial_save_preference": "The session timeout preference was saved, but the remaining changes were not saved. Please review the error and try again.",
+            "partial_save_both": "The session timeout policy and preference were saved, but the remaining changes were not saved. Please review the error and try again."
         },
         "practice": {
             "title": "Practice",
@@ -1300,20 +1303,23 @@
                 "description": "Choose how long you can stay signed in while inactive. This is a period of inactivity, not a limit on your total time signed in.",
                 "label": "Sign me out after",
                 "option": {
-                    "default": "Practice default (recommended) - {value}",
                     "1800": "30 minutes",
                     "3600": "1 hour",
                     "7200": "2 hours",
                     "14400": "4 hours",
                     "28800": "8 hours",
-                    "43200": "12 hours"
+                    "43200": "12 hours",
+                    "default": "Practice default (recommended) - {value}"
                 },
                 "effective": "Your current timeout: {value}",
                 "practice_locked": "Your practice requires all members to use the practice timeout, so individual selection is not available.",
                 "customization_disabled": "Your practice does not allow individual session timeout preferences.",
                 "save": "Save Preference",
                 "saved": "Session timeout preference saved.",
-                "error": "Unable to save your session timeout. Please try again."
+                "error": "Unable to save your session timeout. Please try again.",
+                "proposed_effective": "Proposed after saving: {value}",
+                "over_pending_limit": "(over the proposed maximum)",
+                "limited_note": "Your saved preference exceeds the proposed practice maximum and will be limited when the policy is saved."
             },
             "practice_session_policy": {
                 "title": "Practice Session Timeout",

@@ -309,3 +309,4 @@ NUL
 !/tests/announcements-test.php
 !/tests/marketing-org-dnc-test.php
 !/tests/admin-emails-test.php
+!/tests/settings-session-sync-test.js

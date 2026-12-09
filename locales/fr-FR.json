@@ -984,7 +984,10 @@
             "save_success_title": "Paramètres mis à jour",
             "save_success_message": "Vos paramètres ont été enregistrés avec succès.",
             "save_error": "Échec de l'enregistrement des paramètres. Veuillez réessayer.",
-            "admin_only_note": "Ces paramètres ne peuvent être modifiés que par les administrateurs du cabinet."
+            "admin_only_note": "Ces paramètres ne peuvent être modifiés que par les administrateurs du cabinet.",
+            "partial_save_policy": "La politique de session du cabinet a été enregistrée, mais pas les autres modifications. Consultez l’erreur et réessayez.",
+            "partial_save_preference": "La préférence de délai de session a été enregistrée, mais pas les autres modifications. Consultez l’erreur et réessayez.",
+            "partial_save_both": "La politique et la préférence de délai de session ont été enregistrées, mais pas les autres modifications. Consultez l’erreur et réessayez."
         },
         "practice": {
             "title": "Cabinet",
@@ -1300,20 +1303,23 @@
                 "description": "Choisissez combien de temps vous pouvez rester connecté sans activité avant d'être déconnecté automatiquement. Il s'agit d'une période d'inactivité, et non d'une limite de la durée totale de connexion.",
                 "label": "Me déconnecter après",
                 "option": {
-                    "default": "Défaut du cabinet (recommandé) - {value}",
                     "1800": "30 minutes",
                     "3600": "1 heure",
                     "7200": "2 heures",
                     "14400": "4 heures",
                     "28800": "8 heures",
-                    "43200": "12 heures"
+                    "43200": "12 heures",
+                    "default": "Défaut du cabinet (recommandé) - {value}"
                 },
                 "effective": "Votre délai actuel : {value}",
                 "practice_locked": "Votre cabinet exige que tous les membres utilisent le délai du cabinet; la sélection individuelle n'est pas disponible.",
                 "customization_disabled": "Votre cabinet n'autorise pas les préférences individuelles de délai de session.",
                 "save": "Enregistrer la préférence",
                 "saved": "Préférence de délai de session enregistrée.",
-                "error": "Impossible d'enregistrer votre délai de session. Veuillez réessayer."
+                "error": "Impossible d'enregistrer votre délai de session. Veuillez réessayer.",
+                "proposed_effective": "Proposé après enregistrement : {value}",
+                "over_pending_limit": "(dépasse le maximum proposé)",
+                "limited_note": "Votre préférence enregistrée dépasse le maximum proposé du cabinet et sera limitée lors de l’enregistrement de la politique."
             },
             "practice_session_policy": {
                 "title": "Délai de session du cabinet",
