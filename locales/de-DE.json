@@ -222,7 +222,8 @@
             "unavailable": "{appName} fragen ist für Ihre Praxis nicht verfügbar.",
             "empty_query": "Bitte geben Sie eine Frage ein.",
             "no_answer": "Dazu habe ich keine Antwort gefunden. Fragen Sie, wie eine Funktion verwendet wird, oder nach den Fällen, auf die Sie Zugriff haben.",
-            "generic": "Es ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut."
+            "generic": "Es ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+            "rate_limited": "Sie haben das stündliche Limit für Fragen erreicht. Bitte versuchen Sie es später erneut."
         },
         "feedback": {
             "helpful": "Hilfreich",
@@ -243,7 +244,10 @@
         "neutral": "Neutral",
         "negative": "Negativ",
         "unable_to_send": "Feedback konnte nicht gesendet werden.",
-        "send_error": "Fehler beim Senden des Feedbacks. Bitte versuchen Sie es später erneut."
+        "send_error": "Fehler beim Senden des Feedbacks. Bitte versuchen Sie es später erneut.",
+        "errors": {
+            "missing_fields": "Pflichtfelder fehlen"
+        }
     },
     "export": {
         "authentication_required": "Authentifizierung erforderlich",
@@ -2642,7 +2646,10 @@
             "save_success_title": "Einstellungen aktualisiert",
             "save_success_message": "Ihre Einstellungen wurden erfolgreich gespeichert.",
             "save_error": "Einstellungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
-            "admin_only_note": "Diese Einstellungen können nur von Praxisadministratoren geändert werden."
+            "admin_only_note": "Diese Einstellungen können nur von Praxisadministratoren geändert werden.",
+            "partial_save_policy": "Die Sitzungsrichtlinie der Praxis wurde gespeichert, die übrigen Änderungen jedoch nicht. Bitte prüfen Sie die Fehlermeldung und versuchen Sie es erneut.",
+            "partial_save_preference": "Die Sitzungs-Timeout-Einstellung wurde gespeichert, die übrigen Änderungen jedoch nicht. Bitte prüfen Sie die Fehlermeldung und versuchen Sie es erneut.",
+            "partial_save_both": "Sitzungsrichtlinie und -einstellung wurden gespeichert, die übrigen Änderungen jedoch nicht. Bitte prüfen Sie die Fehlermeldung und versuchen Sie es erneut."
         },
         "practice": {
             "title": "Praxis",
@@ -2877,6 +2884,7 @@
                 "status_disabled": "Deaktiviert",
                 "status_enabled": "Aktiviert",
                 "description": "Fügen Sie Ihrem Konto eine zusätzliche Sicherheitsebene hinzu, indem Sie einen Bestätigungscode aus Ihrer Authenticator-App verlangen.",
+                "practice_required_note": "Diese Praxis erfordert die Zwei-Faktor-Authentifizierung für alle Mitglieder.",
                 "enable": "2FA aktivieren",
                 "disable": {
                     "confirm_message": "Möchten Sie die Zwei-Faktor-Authentifizierung wirklich deaktivieren? Dies macht Ihr Konto weniger sicher.",
@@ -2957,20 +2965,26 @@
                 "description": "Legen Sie fest, wie lange Sie ohne Aktivität angemeldet bleiben, bevor Sie automatisch abgemeldet werden. Dies ist eine Inaktivitätsdauer, keine Begrenzung der Gesamtanmeldedauer.",
                 "label": "Abmelden nach",
                 "option": {
-                    "default": "Praxis-Standard (empfohlen) - {value}",
                     "1800": "30 Minuten",
                     "3600": "1 Stunde",
                     "7200": "2 Stunden",
                     "14400": "4 Stunden",
                     "28800": "8 Stunden",
-                    "43200": "12 Stunden"
+                    "43200": "12 Stunden",
+                    "default": "Praxis-Standard (empfohlen) - {value}"
                 },
                 "effective": "Ihr aktuelles Timeout: {value}",
                 "practice_locked": "Ihre Praxis verlangt, dass alle Mitglieder das Praxis-Timeout verwenden; eine individuelle Auswahl ist nicht verfügbar.",
                 "customization_disabled": "Ihre Praxis erlaubt keine individuellen Sitzungs-Timeout-Einstellungen.",
                 "save": "Einstellung speichern",
                 "saved": "Sitzungs-Timeout-Einstellung gespeichert.",
-                "error": "Das Sitzungs-Timeout konnte nicht gespeichert werden. Bitte erneut versuchen."
+                "error": "Das Sitzungs-Timeout konnte nicht gespeichert werden. Bitte erneut versuchen.",
+                "proposed_effective": "Nach dem Speichern vorgesehen: {value}",
+                "over_pending_limit": "(über dem vorgeschlagenen Maximum)",
+                "limited_note": "Ihre gespeicherte Einstellung überschreitet das vorgeschlagene Praxis-Maximum und wird beim Speichern der Richtlinie begrenzt.",
+                "schema_unavailable": "Sitzungs-Timeout-Einstellungen sind noch nicht verfügbar.",
+                "schema_error": "Fehler beim Prüfen des Sitzungsrichtlinien-Schemas",
+                "unsupported_option": "Nicht unterstützte Timeout-Option"
             },
             "practice_session_policy": {
                 "title": "Praxis-Sitzungs-Timeout",
@@ -2985,7 +2999,10 @@
                 "default_exceeds_max": "Der Praxis-Standard darf das zulässige Maximum nicht überschreiten.",
                 "extended_warning": "Längere Inaktivitätszeiten können das Risiko unbefugten Zugriffs an unbeaufsichtigten oder gemeinsam genutzten Arbeitsplätzen erhöhen. Aktivieren Sie verlängerte Zeiten nur dort, wo geeignete Sicherheitskontrollen vorhanden sind.",
                 "extended_confirm_label": "Ich verstehe das Risiko und bestätige diese Richtlinie für verlängerte Zeiten.",
-                "extended_confirm_required": "Bitte bestätigen Sie den Hinweis zu verlängerten Zeiten vor dem Speichern."
+                "extended_confirm_required": "Bitte bestätigen Sie den Hinweis zu verlängerten Zeiten vor dem Speichern.",
+                "schema_unavailable": "Die Sitzungs-Timeout-Richtlinie ist noch nicht verfügbar. Bitte führen Sie ausstehende Migrationen aus.",
+                "schema_error": "Fehler beim Prüfen des Sitzungsrichtlinien-Schemas",
+                "unsupported_default": "Nicht unterstützte Standard-Timeout-Option"
             }
         },
         "data_privacy": {
@@ -3159,7 +3176,19 @@
                 "deletion_watch_unsupported": "In dieser Open-Dental-Version nicht verfügbar",
                 "deletion_watch_error": "Konnte nicht eingerichtet werden – versuchen Sie, automatische Aktualisierungen erneut zu aktivieren",
                 "deletion_watch_not_configured": "Aus",
-                "never": "Nie"
+                "never": "Nie",
+                "auto_updates_stopped": "Von Open Dental gestoppt",
+                "auto_updates_degraded": "Beeinträchtigt",
+                "auto_updates_unavailable": "Status nicht verfügbar",
+                "sync_status": "Sync-Status:",
+                "sync_healthy": "Fehlerfrei",
+                "sync_degraded": "Beeinträchtigt - zeitweise Übertragungsfehler",
+                "sync_stopped": "Gestoppt - Aktualisierungen laufen nicht",
+                "sync_unavailable": "Vorübergehend nicht verfügbar - Überprüfung nicht möglich",
+                "sync_disconnected": "Getrennt",
+                "sync_disabled": "Deaktiviert",
+                "sync_unknown": "Wird überprüft...",
+                "alert": "Integrationswarnung:"
             },
             "providers": {
                 "open_dental": {
@@ -3190,7 +3219,12 @@
                 "unsubscribed": "Automatische Laborfall-Aktualisierungen deaktiviert.",
                 "subscribe_failed": "Automatische Laborfall-Aktualisierungen konnten nicht aktiviert werden.",
                 "key_generated": "Verbindungsschlüssel generiert. Kopieren Sie ihn und fügen Sie ihn in Open Dental ein (Schritt 2).",
-                "generate_failed": "Verbindungsschlüssel konnte nicht generiert werden. Bitte versuchen Sie es erneut oder wenden Sie sich an den DentaTrak-Support."
+                "generate_failed": "Verbindungsschlüssel konnte nicht generiert werden. Bitte versuchen Sie es erneut oder wenden Sie sich an den DentaTrak-Support.",
+                "repaired": "Automatische Laborfall-Aktualisierungen wiederhergestellt und verifiziert.",
+                "repair_failed": "Automatische Aktualisierungen konnten nicht wiederhergestellt werden. Details siehe Integrationskarte.",
+                "retried": "{count} fehlgeschlagene Ereignis(se) erneut zur Verarbeitung eingereiht.",
+                "reconciled": "Überprüfung erfasst.",
+                "reconcile_failed": "Die Überprüfungsentscheidung konnte nicht erfasst werden."
             },
             "subscription": {
                 "enable": "Automatische Aktualisierungen aktivieren",
@@ -3332,6 +3366,20 @@
                 "reconnect_hint": "Die Medit-Link-Verbindung ist abgelaufen – verbinden Sie sie erneut, um den Scan-Import fortzusetzen.",
                 "not_configured": "Der Server ist nicht für Medit Link konfiguriert.",
                 "oauth_error": "Die Medit-Link-Verbindung konnte nicht hergestellt werden. Bitte versuchen Sie es erneut."
+            },
+            "repair": "Automatische Aktualisierungen reparieren",
+            "repair_confirm": "Open-Dental-Abonnement, das keine Aktualisierungen mehr liefert, wieder aktivieren? DentaTrak prüft die Aktivität, bevor Erfolg gemeldet wird.",
+            "retry_failed": "Fehlgeschlagene Ereignisse erneut versuchen",
+            "reconcile": {
+                "title": "Überprüfung erforderlich - möglicherweise übereinstimmender Fall:",
+                "item": "Open-Dental-Fall {external} stimmt möglicherweise mit einem manuell erstellten {type}-Fall vom {created} überein",
+                "unknown_type": "Labor",
+                "link": "Mit bestehendem verknüpfen",
+                "import": "Als neu importieren",
+                "dismiss": "Keine Übereinstimmung",
+                "confirm_link": "Open-Dental-Eintrag mit dem bestehenden Fall verknüpfen? Von Open Dental verwaltete Angaben werden synchronisiert; Ihre Workflow-Daten bleiben erhalten.",
+                "confirm_import": "Open-Dental-Eintrag als neuen Fall importieren? Beide Einträge bleiben erhalten.",
+                "confirm_dismiss": "Diesen Fall als nicht übereinstimmend markieren? Der Open-Dental-Eintrag kann dann normal importiert werden."
             }
         }
     },
@@ -4020,7 +4068,8 @@
             "ai_config": "Konfigurationsfehler des Empfehlungsdienstes. Bitte wenden Sie sich an den Support.",
             "ai_unavailable": "Der Empfehlungsdienst ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.",
             "ai_billing": "Der KI-Assistent von DentaTrak ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut; wenn das Problem weiterhin besteht, wenden Sie sich an den Support.",
-            "unable_later": "Empfehlungen können derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut."
+            "unable_later": "Empfehlungen können derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut.",
+            "ai_refresh_limited": "Sie haben das Limit für manuelle Aktualisierungen erreicht. Bitte versuchen Sie es in etwa einer Stunde erneut."
         },
         "upgrade": {
             "throughput_title": "Durchsatztrends",

@@ -984,7 +984,10 @@
             "save_success_title": "Impostazioni aggiornate",
             "save_success_message": "Le tue impostazioni sono state salvate correttamente.",
             "save_error": "Salvataggio delle impostazioni non riuscito. Riprova.",
-            "admin_only_note": "Queste impostazioni possono essere modificate solo dagli amministratori dello studio."
+            "admin_only_note": "Queste impostazioni possono essere modificate solo dagli amministratori dello studio.",
+            "partial_save_policy": "La politica di sessione dello studio è stata salvata, ma le altre modifiche no. Controlla l’errore e riprova.",
+            "partial_save_preference": "La preferenza di timeout della sessione è stata salvata, ma le altre modifiche no. Controlla l’errore e riprova.",
+            "partial_save_both": "La politica e la preferenza di timeout della sessione sono state salvate, ma le altre modifiche no. Controlla l’errore e riprova."
         },
         "practice": {
             "title": "Studio",
@@ -1219,6 +1222,7 @@
                 "status_disabled": "Disabilitata",
                 "status_enabled": "Abilitata",
                 "description": "Aggiungi un livello di sicurezza extra al tuo account richiedendo un codice di verifica dalla tua app di autenticazione.",
+                "practice_required_note": "Questo studio richiede l'autenticazione a due fattori per tutti i membri.",
                 "enable": "Abilita 2FA",
                 "disable": {
                     "confirm_message": "Sei sicuro di voler disabilitare l'autenticazione a due fattori? Renderà il tuo account meno sicuro.",
@@ -1299,20 +1303,26 @@
                 "description": "Scegli per quanto tempo puoi restare connesso senza attività prima della disconnessione automatica. È un periodo di inattività, non un limite alla durata totale della sessione.",
                 "label": "Disconnettimi dopo",
                 "option": {
-                    "default": "Predefinito dello studio (consigliato) - {value}",
                     "1800": "30 minuti",
                     "3600": "1 ora",
                     "7200": "2 ore",
                     "14400": "4 ore",
                     "28800": "8 ore",
-                    "43200": "12 ore"
+                    "43200": "12 ore",
+                    "default": "Predefinito dello studio (consigliato) - {value}"
                 },
                 "effective": "Il tuo timeout attuale: {value}",
                 "practice_locked": "Lo studio richiede che tutti i membri usino il timeout dello studio; la selezione individuale non è disponibile.",
                 "customization_disabled": "Lo studio non consente preferenze individuali per il timeout di sessione.",
                 "save": "Salva preferenza",
                 "saved": "Preferenza timeout sessione salvata.",
-                "error": "Impossibile salvare il timeout di sessione. Riprova."
+                "error": "Impossibile salvare il timeout di sessione. Riprova.",
+                "proposed_effective": "Proposto dopo il salvataggio: {value}",
+                "over_pending_limit": "(supera il massimo proposto)",
+                "limited_note": "La tua preferenza salvata supera il massimo proposto dello studio e sarà limitata al salvataggio della politica.",
+                "schema_unavailable": "Le preferenze di timeout sessione non sono ancora disponibili.",
+                "schema_error": "Errore durante il controllo dello schema dei criteri di sessione",
+                "unsupported_option": "Opzione di timeout non supportata"
             },
             "practice_session_policy": {
                 "title": "Timeout sessione dello studio",
@@ -1327,7 +1337,10 @@
                 "default_exceeds_max": "Il predefinito dello studio non può superare il massimo consentito.",
                 "extended_warning": "Timeout di inattività più lunghi possono aumentare il rischio di accesso non autorizzato su postazioni incustodite o condivise. Abilita timeout estesi solo dove sono presenti controlli di sicurezza adeguati.",
                 "extended_confirm_label": "Comprendo il rischio e confermo questo criterio di timeout esteso.",
-                "extended_confirm_required": "Conferma l'avviso sul timeout esteso prima di salvare."
+                "extended_confirm_required": "Conferma l'avviso sul timeout esteso prima di salvare.",
+                "schema_unavailable": "Il criterio di timeout sessione non è ancora disponibile. Eseguire le migrazioni in sospeso.",
+                "schema_error": "Errore durante il controllo dello schema dei criteri di sessione",
+                "unsupported_default": "Opzione di timeout predefinita non supportata"
             }
         },
         "data_privacy": {
@@ -1501,7 +1514,19 @@
                 "deletion_watch_unsupported": "Non disponibile su questa versione di Open Dental",
                 "deletion_watch_error": "Configurazione non riuscita - prova ad abilitare di nuovo gli aggiornamenti automatici",
                 "deletion_watch_not_configured": "Disattivato",
-                "never": "Mai"
+                "never": "Mai",
+                "auto_updates_stopped": "Interrotto da Open Dental",
+                "auto_updates_degraded": "Degradato",
+                "auto_updates_unavailable": "Stato non disponibile",
+                "sync_status": "Stato sincronizzazione:",
+                "sync_healthy": "Integro",
+                "sync_degraded": "Degradato - errori di consegna intermittenti",
+                "sync_stopped": "Interrotto - gli aggiornamenti non sono in esecuzione",
+                "sync_unavailable": "Temporaneamente non disponibile - impossibile verificare",
+                "sync_disconnected": "Disconnesso",
+                "sync_disabled": "Disabilitato",
+                "sync_unknown": "Verifica in corso...",
+                "alert": "Avviso integrazione:"
             },
             "providers": {
                 "open_dental": {
@@ -1532,7 +1557,12 @@
                 "unsubscribed": "Aggiornamenti automatici dei casi del laboratorio disabilitati.",
                 "subscribe_failed": "Impossibile abilitare gli aggiornamenti automatici dei casi del laboratorio.",
                 "key_generated": "Chiave di connessione generata. Copiala e aggiungila in Open Dental (Passaggio 2).",
-                "generate_failed": "Impossibile generare una chiave di connessione. Riprova o contatta l'assistenza DentaTrak."
+                "generate_failed": "Impossibile generare una chiave di connessione. Riprova o contatta l'assistenza DentaTrak.",
+                "repaired": "Aggiornamenti automatici dei casi di laboratorio ripristinati e verificati.",
+                "repair_failed": "Impossibile ripristinare gli aggiornamenti automatici. Vedi la scheda integrazione per i dettagli.",
+                "retried": "{count} evento/i non riuscito/i rimesso/i in coda.",
+                "reconciled": "Revisione registrata.",
+                "reconcile_failed": "Impossibile registrare la decisione di revisione."
             },
             "subscription": {
                 "enable": "Abilita aggiornamenti automatici",
@@ -1674,6 +1704,20 @@
                 "reconnect_hint": "La connessione Medit Link è scaduta: ricollegala per riprendere l’importazione delle scansioni.",
                 "not_configured": "Il server non è configurato per Medit Link.",
                 "oauth_error": "Impossibile completare la connessione Medit Link. Riprova."
+            },
+            "repair": "Ripara aggiornamenti automatici",
+            "repair_confirm": "Riattivare la sottoscrizione Open Dental che ha smesso di fornire aggiornamenti? DentaTrak verificherà che sia attiva prima di segnalare il successo.",
+            "retry_failed": "Riprova eventi non riusciti",
+            "reconcile": {
+                "title": "Richiede revisione - possibile caso corrispondente:",
+                "item": "Il caso Open Dental {external} potrebbe corrispondere a un caso {type} creato manualmente il {created}",
+                "unknown_type": "laboratorio",
+                "link": "Collega a esistente",
+                "import": "Importa come nuovo",
+                "dismiss": "Non corrisponde",
+                "confirm_link": "Collegare il record Open Dental al caso esistente? I dati gestiti da Open Dental verranno sincronizzati; i dati del workflow sono preservati.",
+                "confirm_import": "Importare il record Open Dental come nuovo caso? Entrambi i record vengono mantenuti.",
+                "confirm_dismiss": "Contrassegnare questo caso come non corrispondente? Il record Open Dental potrà quindi essere importato normalmente."
             }
         }
     },
@@ -2362,7 +2406,8 @@
             "ai_config": "Errore di configurazione del servizio di raccomandazioni. Contatta l'assistenza.",
             "ai_unavailable": "Il servizio di raccomandazioni non è al momento disponibile. Riprova più tardi.",
             "ai_billing": "L'assistente IA di DentaTrak non è temporaneamente disponibile. Riprova più tardi; se il problema persiste, contatta il supporto.",
-            "unable_later": "Impossibile generare raccomandazioni al momento. Riprova più tardi."
+            "unable_later": "Impossibile generare raccomandazioni al momento. Riprova più tardi.",
+            "ai_refresh_limited": "Hai raggiunto il limite di aggiornamenti manuali. Riprova tra circa un'ora."
         },
         "upgrade": {
             "throughput_title": "Tendenze di produttività",
@@ -3737,7 +3782,10 @@
         "neutral": "Neutra",
         "negative": "Negativa",
         "unable_to_send": "Impossibile inviare il feedback.",
-        "send_error": "Errore durante l'invio del feedback. Riprova più tardi."
+        "send_error": "Errore durante l'invio del feedback. Riprova più tardi.",
+        "errors": {
+            "missing_fields": "Campi obbligatori mancanti"
+        }
     },
     "demo_data": {
         "generate_failed": "Generazione dei casi non riuscita.",
@@ -3887,7 +3935,8 @@
             "unavailable": "Chiedi a {appName} non è disponibile per il tuo studio.",
             "empty_query": "Inserisci una domanda.",
             "no_answer": "Non ho trovato una risposta. Prova a chiedere come usare una funzione o informazioni sui casi a cui hai accesso.",
-            "generic": "Si è verificato un errore. Riprova."
+            "generic": "Si è verificato un errore. Riprova.",
+            "rate_limited": "Hai raggiunto il limite orario di domande. Riprova tra poco."
         },
         "feedback": {
             "helpful": "Utile",

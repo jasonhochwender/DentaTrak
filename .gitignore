@@ -110,6 +110,8 @@ node_modules/
 !/tests/download-zip-headers-test.php
 !/tests/session-timeout-test.php
 !/tests/session-timeout-policy-test.php
+!/tests/session-policy-update-test.php
+!/tests/settings-session-policy-validation-test.js
 !/tests/session-timeout-js-test.js
 !/tests/session-remember-timeout-test.php
 !/tests/session-timeout-page-coverage-test.php
@@ -261,6 +263,7 @@ NUL
 !/tests/ask-dentatrak-custom-terminal-e2e-test.js
 !/tests/ask-dentatrak-eval-e2e-test.js
 !/tests/ask-dentatrak-knowledge-test.php
+!/tests/i18n-completeness-test.php
 !/tests/download-all-state-e2e-test.js
 !/tests/archived-case-comments-test.php
 !/tests/archived-case-comments-e2e-test.js
@@ -308,3 +311,4 @@ NUL
 !/tests/announcements-test.php
 !/tests/marketing-org-dnc-test.php
 !/tests/admin-emails-test.php
+!/tests/settings-session-sync-test.js

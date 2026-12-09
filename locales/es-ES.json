@@ -984,7 +984,10 @@
             "save_success_title": "Configuración actualizada",
             "save_success_message": "Su configuración se ha guardado correctamente.",
             "save_error": "No se pudo guardar la configuración. Inténtelo de nuevo.",
-            "admin_only_note": "Esta configuración solo puede ser modificada por los administradores del consultorio."
+            "admin_only_note": "Esta configuración solo puede ser modificada por los administradores del consultorio.",
+            "partial_save_policy": "La política de sesión de la clínica se guardó, pero el resto de los cambios no. Revise el error e inténtelo de nuevo.",
+            "partial_save_preference": "La preferencia de tiempo de sesión se guardó, pero el resto de los cambios no. Revise el error e inténtelo de nuevo.",
+            "partial_save_both": "La política y la preferencia de tiempo de sesión se guardaron, pero el resto de los cambios no. Revise el error e inténtelo de nuevo."
         },
         "practice": {
             "title": "Consultorio",
@@ -1219,6 +1222,7 @@
                 "status_disabled": "Deshabilitada",
                 "status_enabled": "Habilitada",
                 "description": "Agregue una capa adicional de seguridad a su cuenta requiriendo un código de verificación de su aplicación de autenticación.",
+                "practice_required_note": "Este consultorio exige la autenticación de dos factores a todos los miembros.",
                 "enable": "Habilitar 2FA",
                 "disable": {
                     "confirm_message": "¿Está seguro de que desea deshabilitar la autenticación de dos factores? Esto hará que su cuenta sea menos segura.",
@@ -1299,20 +1303,26 @@
                 "description": "Elige cuánto tiempo puedes permanecer conectado sin actividad antes de cerrar sesión automáticamente. Es un periodo de inactividad, no un límite del tiempo total de sesión.",
                 "label": "Cerrar mi sesión después de",
                 "option": {
-                    "default": "Predeterminado del consultorio (recomendado) - {value}",
                     "1800": "30 minutos",
                     "3600": "1 hora",
                     "7200": "2 horas",
                     "14400": "4 horas",
                     "28800": "8 horas",
-                    "43200": "12 horas"
+                    "43200": "12 horas",
+                    "default": "Predeterminado del consultorio (recomendado) - {value}"
                 },
                 "effective": "Tu tiempo de espera actual: {value}",
                 "practice_locked": "Tu consultorio requiere que todos los miembros usen el tiempo del consultorio; la selección individual no está disponible.",
                 "customization_disabled": "Tu consultorio no permite preferencias individuales de tiempo de sesión.",
                 "save": "Guardar preferencia",
                 "saved": "Preferencia de tiempo de sesión guardada.",
-                "error": "No se pudo guardar tu tiempo de sesión. Inténtalo de nuevo."
+                "error": "No se pudo guardar tu tiempo de sesión. Inténtalo de nuevo.",
+                "proposed_effective": "Propuesto tras guardar: {value}",
+                "over_pending_limit": "(supera el máximo propuesto)",
+                "limited_note": "Su preferencia guardada supera el máximo propuesto de la clínica y se limitará al guardar la política.",
+                "schema_unavailable": "Las preferencias de tiempo de sesión aún no están disponibles.",
+                "schema_error": "Error al comprobar el esquema de la política de sesión",
+                "unsupported_option": "Opción de tiempo no admitida"
             },
             "practice_session_policy": {
                 "title": "Tiempo de sesión del consultorio",
@@ -1327,7 +1337,10 @@
                 "default_exceeds_max": "El predeterminado del consultorio no puede ser mayor que el máximo permitido.",
                 "extended_warning": "Los tiempos de inactividad más largos pueden aumentar el riesgo de acceso no autorizado en estaciones de trabajo desatendidas o compartidas. Habilite tiempos extendidos solo donde existan controles de seguridad adecuados.",
                 "extended_confirm_label": "Entiendo el riesgo y confirmo esta política de tiempo extendido.",
-                "extended_confirm_required": "Confirme la advertencia de tiempo extendido antes de guardar."
+                "extended_confirm_required": "Confirme la advertencia de tiempo extendido antes de guardar.",
+                "schema_unavailable": "La política de tiempo de sesión aún no está disponible. Ejecuta las migraciones pendientes.",
+                "schema_error": "Error al comprobar el esquema de la política de sesión",
+                "unsupported_default": "Opción de tiempo predeterminada no admitida"
             }
         },
         "data_privacy": {
@@ -1501,7 +1514,19 @@
                 "deletion_watch_unsupported": "No disponible en esta versión de Open Dental",
                 "deletion_watch_error": "No se pudo configurar; intente habilitar las actualizaciones automáticas de nuevo",
                 "deletion_watch_not_configured": "Desactivadas",
-                "never": "Nunca"
+                "never": "Nunca",
+                "auto_updates_stopped": "Detenido por Open Dental",
+                "auto_updates_degraded": "Degradado",
+                "auto_updates_unavailable": "Estado no disponible",
+                "sync_status": "Estado de sincronización:",
+                "sync_healthy": "Correcto",
+                "sync_degraded": "Degradado - fallos de entrega intermitentes",
+                "sync_stopped": "Detenido - las actualizaciones no se ejecutan",
+                "sync_unavailable": "No disponible temporalmente - no se puede verificar",
+                "sync_disconnected": "Desconectado",
+                "sync_disabled": "Desactivado",
+                "sync_unknown": "Verificando...",
+                "alert": "Alerta de integración:"
             },
             "providers": {
                 "open_dental": {
@@ -1532,7 +1557,12 @@
                 "unsubscribed": "Actualizaciones automáticas de casos de laboratorio deshabilitadas.",
                 "subscribe_failed": "No se pudieron habilitar las actualizaciones automáticas de casos de laboratorio.",
                 "key_generated": "Clave de conexión generada. Cópiela y agréguela en Open Dental (paso 2).",
-                "generate_failed": "No se pudo generar una clave de conexión. Inténtelo de nuevo o contacte al soporte de DentaTrak."
+                "generate_failed": "No se pudo generar una clave de conexión. Inténtelo de nuevo o contacte al soporte de DentaTrak.",
+                "repaired": "Actualizaciones automáticas de casos de laboratorio restauradas y verificadas.",
+                "repair_failed": "No se pudieron restaurar las actualizaciones automáticas. Consulta la tarjeta de integración para más detalles.",
+                "retried": "{count} evento(s) fallido(s) reencolado(s) para procesamiento.",
+                "reconciled": "Revisión registrada.",
+                "reconcile_failed": "No se pudo registrar la decisión de revisión."
             },
             "subscription": {
                 "enable": "Habilitar actualizaciones automáticas",
@@ -1674,6 +1704,20 @@
                 "reconnect_hint": "La conexión de Medit Link ha caducado; vuelva a conectarla para reanudar la importación de escaneos.",
                 "not_configured": "El servidor no está configurado para Medit Link.",
                 "oauth_error": "No se pudo completar la conexión con Medit Link. Inténtelo de nuevo."
+            },
+            "repair": "Reparar actualizaciones automáticas",
+            "repair_confirm": "¿Reactivar la suscripción de Open Dental que dejó de entregar actualizaciones? DentaTrak verificará que esté activa antes de informar éxito.",
+            "retry_failed": "Reintentar eventos fallidos",
+            "reconcile": {
+                "title": "Requiere revisión - posible caso coincidente:",
+                "item": "El caso {external} de Open Dental puede coincidir con un caso de {type} creado manualmente el {created}",
+                "unknown_type": "laboratorio",
+                "link": "Vincular a existente",
+                "import": "Importar como nuevo",
+                "dismiss": "No coincide",
+                "confirm_link": "¿Vincular el registro de Open Dental al caso existente? Los datos gestionados por Open Dental se sincronizarán; tus datos de flujo de trabajo se conservan.",
+                "confirm_import": "¿Importar el registro de Open Dental como un caso nuevo? Ambos registros se conservan.",
+                "confirm_dismiss": "¿Marcar este caso como no coincidente? El registro de Open Dental podrá importarse normalmente."
             }
         }
     },
@@ -2362,7 +2406,8 @@
             "ai_config": "Error de configuración del servicio de recomendaciones. Póngase en contacto con soporte.",
             "ai_unavailable": "El servicio de recomendaciones no está disponible actualmente. Inténtelo más tarde.",
             "ai_billing": "El asistente de IA de DentaTrak no está disponible temporalmente. Inténtelo más tarde; si el problema continúa, contacte con soporte.",
-            "unable_later": "No se pueden generar recomendaciones en este momento. Inténtelo más tarde."
+            "unable_later": "No se pueden generar recomendaciones en este momento. Inténtelo más tarde.",
+            "ai_refresh_limited": "Has alcanzado el límite de actualizaciones manuales. Inténtalo de nuevo en aproximadamente una hora."
         },
         "upgrade": {
             "throughput_title": "Tendencias de rendimiento",
@@ -3737,7 +3782,10 @@
         "neutral": "Neutral",
         "negative": "Negativa",
         "unable_to_send": "No se pudieron enviar los comentarios.",
-        "send_error": "Error al enviar los comentarios. Inténtelo más tarde."
+        "send_error": "Error al enviar los comentarios. Inténtelo más tarde.",
+        "errors": {
+            "missing_fields": "Faltan campos obligatorios"
+        }
     },
     "demo_data": {
         "generate_failed": "No se pudieron generar los casos.",
@@ -3887,7 +3935,8 @@
             "unavailable": "Pregunte a {appName} no está disponible para su consultorio.",
             "empty_query": "Ingrese una pregunta.",
             "no_answer": "No encontré una respuesta para eso. Pruebe preguntar cómo usar una función o sobre los casos a los que tiene acceso.",
-            "generic": "Lo siento, algo salió mal. Inténtelo de nuevo."
+            "generic": "Lo siento, algo salió mal. Inténtelo de nuevo.",
+            "rate_limited": "Has alcanzado el límite de preguntas por hora. Inténtalo de nuevo en un momento."
         },
         "feedback": {
             "helpful": "Útil",
