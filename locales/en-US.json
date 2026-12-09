@@ -1319,7 +1319,10 @@
                 "error": "Unable to save your session timeout. Please try again.",
                 "proposed_effective": "Proposed after saving: {value}",
                 "over_pending_limit": "(over the proposed maximum)",
-                "limited_note": "Your saved preference exceeds the proposed practice maximum and will be limited when the policy is saved."
+                "limited_note": "Your saved preference exceeds the proposed practice maximum and will be limited when the policy is saved.",
+                "schema_unavailable": "Session timeout preferences are not available yet.",
+                "schema_error": "Error checking session policy schema",
+                "unsupported_option": "Unsupported timeout option"
             },
             "practice_session_policy": {
                 "title": "Practice Session Timeout",
@@ -1334,7 +1337,10 @@
                 "default_exceeds_max": "The practice default cannot be longer than the permitted maximum.",
                 "extended_warning": "Longer inactivity timeouts may increase the risk of unauthorized access on unattended or shared workstations. Only enable extended timeouts where appropriate workstation security controls are in place.",
                 "extended_confirm_label": "I understand the risk and confirm this extended timeout policy.",
-                "extended_confirm_required": "Please confirm the extended-timeout warning before saving."
+                "extended_confirm_required": "Please confirm the extended-timeout warning before saving.",
+                "schema_unavailable": "Session timeout policy is not available yet. Please run pending migrations.",
+                "schema_error": "Error checking session policy schema",
+                "unsupported_default": "Unsupported default timeout option"
             }
         },
         "data_privacy": {
@@ -3826,7 +3832,10 @@
         "neutral": "Neutral",
         "negative": "Negative",
         "unable_to_send": "Unable to send feedback.",
-        "send_error": "Error sending feedback. Please try again later."
+        "send_error": "Error sending feedback. Please try again later.",
+        "errors": {
+            "missing_fields": "Missing required fields"
+        }
     },
     "demo_data": {
         "generate_failed": "Failed to generate cases.",
