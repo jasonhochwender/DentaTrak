@@ -3791,7 +3791,10 @@
         "neutral": "Neutra",
         "negative": "Negativa",
         "unable_to_send": "Não foi possível enviar o feedback.",
-        "send_error": "Erro ao enviar o feedback. Tente novamente mais tarde."
+        "send_error": "Erro ao enviar o feedback. Tente novamente mais tarde.",
+        "errors": {
+            "missing_fields": "Campos obrigatórios ausentes"
+        }
     },
     "demo_data": {
         "generate_failed": "Falha ao gerar os casos.",
@@ -4128,7 +4131,8 @@
             "unavailable": "Pergunte ao {appName} não está disponível para sua clínica.",
             "empty_query": "Digite uma pergunta.",
             "no_answer": "Não encontrei uma resposta para isso. Tente perguntar como usar um recurso ou sobre os casos aos quais você tem acesso.",
-            "generic": "Desculpe, algo deu errado. Tente novamente."
+            "generic": "Desculpe, algo deu errado. Tente novamente.",
+            "rate_limited": "Você atingiu o limite de perguntas por hora. Tente novamente em alguns instantes."
         },
         "feedback": {
             "helpful": "Útil",
@@ -5305,7 +5309,10 @@
                 "error": "Não foi possível salvar seu tempo limite de sessão. Tente novamente.",
                 "proposed_effective": "Proposto após salvar: {value}",
                 "over_pending_limit": "(acima do máximo proposto)",
-                "limited_note": "Sua preferência salva excede o máximo proposto da clínica e será limitada quando a política for salva."
+                "limited_note": "Sua preferência salva excede o máximo proposto da clínica e será limitada quando a política for salva.",
+                "schema_unavailable": "As preferências de tempo de sessão ainda não estão disponíveis.",
+                "schema_error": "Erro ao verificar o esquema da política de sessão",
+                "unsupported_option": "Opção de tempo não suportada"
             },
             "practice_session_policy": {
                 "title": "Tempo limite de sessão do consultório",
@@ -5320,7 +5327,10 @@
                 "default_exceeds_max": "O padrão do consultório não pode ser maior que o máximo permitido.",
                 "extended_warning": "Tempos de inatividade mais longos podem aumentar o risco de acesso não autorizado em estações de trabalho sem supervisão ou compartilhadas. Habilite tempos estendidos apenas onde houver controles de segurança adequados.",
                 "extended_confirm_label": "Entendo o risco e confirmo esta política de tempo estendido.",
-                "extended_confirm_required": "Confirme o aviso de tempo estendido antes de salvar."
+                "extended_confirm_required": "Confirme o aviso de tempo estendido antes de salvar.",
+                "schema_unavailable": "A política de tempo de sessão ainda não está disponível. Execute as migrações pendentes.",
+                "schema_error": "Erro ao verificar o esquema da política de sessão",
+                "unsupported_default": "Opção de tempo padrão não suportada"
             }
         },
         "data_privacy": {
@@ -5494,7 +5504,19 @@
                 "deletion_watch_unsupported": "Não disponível nesta versão do Open Dental",
                 "deletion_watch_error": "Não foi possível configurar - tente ativar as atualizações automáticas novamente",
                 "deletion_watch_not_configured": "Desativadas",
-                "never": "Nunca"
+                "never": "Nunca",
+                "auto_updates_stopped": "Interrompido pelo Open Dental",
+                "auto_updates_degraded": "Degradado",
+                "auto_updates_unavailable": "Status indisponível",
+                "sync_status": "Status de sincronização:",
+                "sync_healthy": "Saudável",
+                "sync_degraded": "Degradado - falhas de entrega intermitentes",
+                "sync_stopped": "Parado - as atualizações não estão em execução",
+                "sync_unavailable": "Temporariamente indisponível - não foi possível verificar",
+                "sync_disconnected": "Desconectado",
+                "sync_disabled": "Desativado",
+                "sync_unknown": "Verificando...",
+                "alert": "Alerta de integração:"
             },
             "providers": {
                 "open_dental": {
@@ -5525,7 +5547,12 @@
                 "unsubscribed": "Atualizações automáticas de casos de laboratório desativadas.",
                 "subscribe_failed": "Não foi possível ativar as atualizações automáticas de casos de laboratório.",
                 "key_generated": "Chave de conexão gerada. Copie-a e adicione-a no Open Dental (Etapa 2).",
-                "generate_failed": "Não foi possível gerar uma chave de conexão. Tente novamente ou contate o suporte do DentaTrak."
+                "generate_failed": "Não foi possível gerar uma chave de conexão. Tente novamente ou contate o suporte do DentaTrak.",
+                "repaired": "Atualizações automáticas de casos de laboratório restauradas e verificadas.",
+                "repair_failed": "Não foi possível restaurar as atualizações automáticas. Consulte o cartão de integração para detalhes.",
+                "retried": "{count} evento(s) com falha recolocado(s) para processamento.",
+                "reconciled": "Revisão registrada.",
+                "reconcile_failed": "Não foi possível registrar a decisão de revisão."
             },
             "subscription": {
                 "enable": "Ativar atualizações automáticas",
@@ -5667,6 +5694,20 @@
                 "reconnect_hint": "A conexão com o Medit Link expirou; reconecte-a para retomar a importação de digitalizações.",
                 "not_configured": "O servidor não está configurado para o Medit Link.",
                 "oauth_error": "Não foi possível concluir a conexão Medit Link. Tente novamente."
+            },
+            "repair": "Reparar atualizações automáticas",
+            "repair_confirm": "Reativar a assinatura do Open Dental que parou de entregar atualizações? O DentaTrak verificará se está ativa antes de relatar sucesso.",
+            "retry_failed": "Repetir eventos com falha",
+            "reconcile": {
+                "title": "Requer revisão - possível caso correspondente:",
+                "item": "O caso {external} do Open Dental pode corresponder a um caso de {type} criado manualmente em {created}",
+                "unknown_type": "laboratório",
+                "link": "Vincular ao existente",
+                "import": "Importar como novo",
+                "dismiss": "Não corresponde",
+                "confirm_link": "Vincular o registro do Open Dental ao caso existente? Os dados gerenciados pelo Open Dental serão sincronizados; seus dados de fluxo de trabalho são preservados.",
+                "confirm_import": "Importar o registro do Open Dental como um novo caso? Ambos os registros são mantidos.",
+                "confirm_dismiss": "Marcar este caso como não correspondente? O registro do Open Dental poderá então ser importado normalmente."
             }
         }
     },
@@ -6355,7 +6396,8 @@
             "ai_config": "Erro de configuração do serviço de recomendações. Contate o suporte.",
             "ai_unavailable": "O serviço de recomendações está indisponível no momento. Tente novamente mais tarde.",
             "ai_billing": "O assistente de IA do DentaTrak está temporariamente indisponível. Tente novamente mais tarde; se o problema persistir, contate o suporte.",
-            "unable_later": "Não foi possível gerar recomendações neste momento. Tente novamente mais tarde."
+            "unable_later": "Não foi possível gerar recomendações neste momento. Tente novamente mais tarde.",
+            "ai_refresh_limited": "Você atingiu o limite de atualizações manuais. Tente novamente em cerca de uma hora."
         },
         "upgrade": {
             "throughput_title": "Tendências de produtividade",

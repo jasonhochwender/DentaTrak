@@ -30,7 +30,7 @@ setApiSecurityHeaders();
 
 if (empty($_SESSION['db_user_id'])) {
     http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'Authentication required']);
+    echo json_encode(['success' => false, 'message' => t('api.attachment_content.authentication_required')]);
     exit;
 }
 
@@ -57,7 +57,7 @@ if ($action === 'status') {
 
 if ($action !== 'update' || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code($action === 'update' ? 405 : 400);
-    echo json_encode(['success' => false, 'message' => $action === 'update' ? 'Method not allowed' : 'Invalid action']);
+    echo json_encode(['success' => false, 'message' => $action === 'update' ? t('api.method_not_allowed') : t('auth.errors.invalid_action')]);
     exit;
 }
 
@@ -77,19 +77,19 @@ try {
         echo json_encode([
             'success' => false,
             'error_code' => 'SCHEMA_NOT_MIGRATED',
-            'message' => 'Session timeout policy is not available yet. Please run pending migrations.'
+            'message' => t('settings.security.practice_session_policy.schema_unavailable')
         ]);
         exit;
     }
 } catch (PDOException $e) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Error checking session policy schema']);
+    echo json_encode(['success' => false, 'message' => t('settings.security.practice_session_policy.schema_error')]);
     exit;
 }
 
 if (!SessionTimeoutPolicy::isValidOption($newDefault)) {
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'Unsupported default timeout option']);
+    echo json_encode(['success' => false, 'message' => t('settings.security.practice_session_policy.unsupported_default')]);
     exit;
 }
 if ($newCustomize) {
@@ -155,7 +155,7 @@ try {
 } catch (PDOException $e) {
     error_log('[practice-session-policy] update failed: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Error updating session timeout policy']);
+    echo json_encode(['success' => false, 'message' => t('settings.security.practice_session_policy.error')]);
     exit;
 }
 

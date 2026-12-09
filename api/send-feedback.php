@@ -13,7 +13,7 @@ header('Content-Type: application/json');
 if (!isset($_SESSION['user'])) {
     echo json_encode([
         'success' => false,
-        'message' => 'User not authenticated'
+        'message' => t('api.attachment_content.authentication_required')
     ]);
     exit;
 }
@@ -22,7 +22,7 @@ if (!isset($_SESSION['user'])) {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode([
         'success' => false,
-        'message' => 'Invalid request method'
+        'message' => t('api.method_not_allowed')
     ]);
     exit;
 }
@@ -52,7 +52,7 @@ if (empty($data)) {
 if (!isset($data['feedback_comments'])) {
     echo json_encode([
         'success' => false,
-        'message' => 'Missing required fields'
+        'message' => t('feedback.errors.missing_fields')
     ]);
     exit;
 }
@@ -158,6 +158,6 @@ if (!empty($feedbackEmail)) {
 echo json_encode([
     'success' => true,
     'email_sent' => $emailSuccess,
-    'message' => 'Feedback received. Thank you!'
+    'message' => t('feedback.received_title')
 ]);
 exit;

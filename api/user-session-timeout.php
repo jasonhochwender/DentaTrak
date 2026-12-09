@@ -23,7 +23,7 @@ setApiSecurityHeaders();
 
 if (empty($_SESSION['db_user_id'])) {
     http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'Authentication required']);
+    echo json_encode(['success' => false, 'message' => t('api.attachment_content.authentication_required')]);
     exit;
 }
 
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed']);
+    echo json_encode(['success' => false, 'message' => t('api.method_not_allowed')]);
     exit;
 }
 
@@ -70,13 +70,13 @@ try {
         echo json_encode([
             'success' => false,
             'error_code' => 'SCHEMA_NOT_MIGRATED',
-            'message' => 'Session timeout preferences are not available yet.'
+            'message' => t('settings.security.session_timeout.schema_unavailable')
         ]);
         exit;
     }
 } catch (PDOException $e) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Error checking session policy schema']);
+    echo json_encode(['success' => false, 'message' => t('settings.security.session_timeout.schema_error')]);
     exit;
 }
 
@@ -95,7 +95,7 @@ if ($requested === 'practice_default' || $requested === '' || $requested === nul
     $requested = (int)$requested;
     if (!SessionTimeoutPolicy::isValidOption($requested)) {
         http_response_code(400);
-        echo json_encode(['success' => false, 'message' => 'Unsupported timeout option']);
+        echo json_encode(['success' => false, 'message' => t('settings.security.session_timeout.unsupported_option')]);
         exit;
     }
     // Clamp to the practice maximum rather than refuse: a policy tightened
@@ -109,7 +109,7 @@ try {
 } catch (PDOException $e) {
     error_log('[user-session-timeout] update failed: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Error saving session timeout preference']);
+    echo json_encode(['success' => false, 'message' => t('settings.security.session_timeout.error')]);
     exit;
 }
 
