@@ -4439,6 +4439,10 @@ endif;
                             <button type="button" id="changePasswordBtn" class="btn-secondary"><?php echo t('settings.security.change_password.button'); ?></button>
                           </div>
                         </div>
+                        <!-- Group boundary: password -> two-factor authentication.
+                             Inside the password-auth conditional so accounts
+                             without a password never see an orphaned divider. -->
+                        <div class="settings-divider"></div>
                         <?php endif; ?>
                         
                         <!-- Two-Factor Authentication Section -->
@@ -4449,6 +4453,7 @@ endif;
                               <span class="status-badge status-disabled"><?php echo t('settings.security.two_factor.status_disabled'); ?></span>
                               <p class="status-description"><?php echo t('settings.security.two_factor.description'); ?></p>
                             </div>
+                            <p class="section-description" id="twoFactorPracticeRequiredNote" style="display: none;"><?php echo t('settings.security.two_factor.practice_required_note'); ?></p>
                             
                             <!-- Setup Flow (hidden by default) -->
                             <div id="twoFactorSetup" class="two-factor-setup" style="display: none;">
@@ -4486,17 +4491,6 @@ endif;
                           </div>
                         </div>
 
-                        <!-- Account Sessions Section -->
-                        <div class="security-section">
-                          <h4 class="subsection-title"><?php echo t('settings.security.sessions.title'); ?><span class="settings-scope"><?php echo t('settings.display.scope.account'); ?></span></h4>
-                          <p class="section-description"><?php echo t('settings.security.sessions.description'); ?></p>
-                          <button type="button" id="signOutOtherSessionsBtn" class="btn-secondary">
-                            <?php echo t('settings.security.sessions.button'); ?>
-                          </button>
-                          <div id="signOutSessionsError" class="form-error" style="display: none;" role="alert"></div>
-                        </div>
-
-                        <!-- Session Inactivity Timeout Preference -->
                         <?php
                         $stPolicy = SessionTimeoutPolicy::practicePolicy($pdo, (int)$currentPracticeId);
                         $stUserPref = SessionTimeoutPolicy::userPreference($pdo, (int)($_SESSION['db_user_id'] ?? 0));
@@ -4504,26 +4498,6 @@ endif;
                         $stAllowed = SessionTimeoutPolicy::allowedUserOptions($pdo, (int)$currentPracticeId);
                         $stLabel = function (int $s): string { return t('settings.security.session_timeout.option.' . $s); };
                         ?>
-                        <div class="security-section">
-                          <h4 class="subsection-title"><?php echo t('settings.security.session_timeout.title'); ?><span class="settings-scope"><?php echo t('settings.display.scope.account'); ?></span></h4>
-                          <p class="section-description"><?php echo t('settings.security.session_timeout.description'); ?></p>
-                          <?php if ($stPolicy[1]): /* customization allowed */ ?>
-                          <div class="form-field">
-                            <label for="userSessionTimeout"><?php echo t('settings.security.session_timeout.label'); ?></label>
-                            <select id="userSessionTimeout" name="userSessionTimeout" class="form-select">
-                              <option value="practice_default" <?php echo $stUserPref === null ? 'selected' : ''; ?>><?php echo t('settings.security.session_timeout.option.default', ['value' => $stLabel($stPolicy[0])]); ?></option>
-                              <?php foreach ($stAllowed as $opt): ?>
-                              <option value="<?php echo (int)$opt; ?>" <?php echo $stUserPref === $opt ? 'selected' : ''; ?>><?php echo $stLabel($opt); ?></option>
-                              <?php endforeach; ?>
-                            </select>
-                          </div>
-                          <?php else: ?>
-                          <p class="section-description" id="sessionTimeoutLocked"><?php echo t('settings.security.session_timeout.practice_locked'); ?></p>
-                          <?php endif; ?>
-                          <p class="section-description" id="sessionTimeoutEffective"><?php echo t('settings.security.session_timeout.effective', ['value' => $stLabel($stEffective)]); ?></p>
-                          <div id="sessionTimeoutError" class="form-error" style="display: none;" role="alert"></div>
-                          <div id="sessionTimeoutSuccess" class="form-success" style="display: none;" role="status"></div>
-                        </div>
                         <?php if ($isCurrentUserPracticeAdmin): ?>
                         <!-- Practice-Wide 2FA Enforcement (owner/admin only) -->
                         <div class="security-section practice-2fa-section">
@@ -4553,6 +4527,10 @@ endif;
                           <div id="practice2faError" class="form-error" style="display: none;"></div>
                           <div id="practice2faSuccess" class="form-success" style="display: none;"></div>
                         </div>
+
+                        <!-- Group boundary: two-factor authentication ->
+                             session timeout policy. -->
+                        <div class="settings-divider"></div>
 
                         <!-- Practice Session Timeout Policy (owner/admin only) -->
                         <div class="security-section">
@@ -4589,7 +4567,44 @@ endif;
                           <div id="practiceSessionPolicyError" class="form-error" style="display: none;" role="alert"></div>
                           <div id="practiceSessionPolicySuccess" class="form-success" style="display: none;" role="status"></div>
                         </div>
+                        <?php else: ?>
+                        <!-- Members have no practice-wide sections: the 2FA
+                             and session-timeout groups collapse to their
+                             personal halves - same boundary, no orphan. -->
+                        <div class="settings-divider"></div>
                         <?php endif; ?>
+
+                        <!-- Session Inactivity Timeout Preference -->
+                        <div class="security-section">
+                          <h4 class="subsection-title"><?php echo t('settings.security.session_timeout.title'); ?><span class="settings-scope"><?php echo t('settings.display.scope.account'); ?></span></h4>
+                          <p class="section-description"><?php echo t('settings.security.session_timeout.description'); ?></p>
+                          <div class="form-field" id="userSessionTimeoutField" <?php echo $stPolicy[1] ? '' : 'style="display: none;"'; ?>>
+                            <label for="userSessionTimeout"><?php echo t('settings.security.session_timeout.label'); ?></label>
+                            <select id="userSessionTimeout" name="userSessionTimeout" class="form-select">
+                              <option value="practice_default" <?php echo $stUserPref === null ? 'selected' : ''; ?>><?php echo t('settings.security.session_timeout.option.default', ['value' => $stLabel($stPolicy[0])]); ?></option>
+                              <?php foreach ($stAllowed as $opt): ?>
+                              <option value="<?php echo (int)$opt; ?>" <?php echo $stUserPref === $opt ? 'selected' : ''; ?>><?php echo $stLabel($opt); ?></option>
+                              <?php endforeach; ?>
+                            </select>
+                          </div>
+                          <p class="section-description" id="sessionTimeoutLocked" <?php echo $stPolicy[1] ? 'style="display: none;"' : ''; ?>><?php echo t('settings.security.session_timeout.practice_locked'); ?></p>
+                          <p class="section-description" id="sessionTimeoutEffective"><?php echo t('settings.security.session_timeout.effective', ['value' => $stLabel($stEffective)]); ?></p>
+                          <div id="sessionTimeoutError" class="form-error" style="display: none;" role="alert"></div>
+                          <div id="sessionTimeoutSuccess" class="form-success" style="display: none;" role="status"></div>
+                        </div>
+
+                        <!-- Group boundary: session timeout -> active sessions. -->
+                        <div class="settings-divider"></div>
+
+                        <!-- Account Sessions Section -->
+                        <div class="security-section">
+                          <h4 class="subsection-title"><?php echo t('settings.security.sessions.title'); ?><span class="settings-scope"><?php echo t('settings.display.scope.account'); ?></span></h4>
+                          <p class="section-description"><?php echo t('settings.security.sessions.description'); ?></p>
+                          <button type="button" id="signOutOtherSessionsBtn" class="btn-secondary">
+                            <?php echo t('settings.security.sessions.button'); ?>
+                          </button>
+                          <div id="signOutSessionsError" class="form-error" style="display: none;" role="alert"></div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -4622,6 +4637,7 @@ endif;
                           </div>
                           <div id="exportV2Status" class="export-status" style="display:none;margin-top:12px;"></div>
                         </div>
+                        <div class="settings-divider"></div>
                         <div class="data-export-section">
                           <h4 class="subsection-title"><?php echo t('settings.data_privacy.export_v2.archive_title'); ?></h4>
                           <p class="section-description"><?php echo t('settings.data_privacy.export_v2.archive_description'); ?></p>
@@ -4630,6 +4646,7 @@ endif;
                           </button>
                           <p class="export-note"><?php echo t('settings.data_privacy.export_v2.archive_note'); ?></p>
                         </div>
+                        <div class="settings-divider"></div>
                         <div class="data-export-section">
                           <h4 class="subsection-title"><?php echo t('settings.data_privacy.export_v2.history_title'); ?></h4>
                           <div id="exportV2List" class="export-history-list"></div>
@@ -4649,6 +4666,9 @@ endif;
                         </div>
                         <?php endif; ?>
                         <?php if ($isCurrentUserPracticeAdmin): ?>
+                        <!-- Divider inside the conditional: no orphan when
+                             the PHI audit block is not rendered. -->
+                        <div class="settings-divider"></div>
                         <div class="phi-audit-section">
                           <h4 class="subsection-title"><?php echo t('phiAudit.section.title'); ?></h4>
                           <p class="section-description"><?php echo t('phiAudit.section.description'); ?></p>

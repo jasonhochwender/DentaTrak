@@ -1219,6 +1219,7 @@
                 "status_disabled": "Désactivée",
                 "status_enabled": "Activée",
                 "description": "Ajoutez un niveau de sécurité supplémentaire à votre compte en exigeant un code de vérification de votre application d'authentification.",
+                "practice_required_note": "Ce cabinet exige l'authentification à deux facteurs pour tous les membres.",
                 "enable": "Activer la 2FA",
                 "disable": {
                     "confirm_message": "Êtes-vous sûr de vouloir désactiver l'authentification à deux facteurs ? Cela rendra votre compte moins sécurisé.",

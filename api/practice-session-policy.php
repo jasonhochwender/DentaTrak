@@ -109,7 +109,19 @@ if ($newCustomize) {
         exit;
     }
 } else {
-    $newMax = null;
+    // Customization disabled: PRESERVE the configured maximum rather than
+    // nulling it - when the admin re-enables customization, their earlier
+    // ceiling is restored (still clamped to >= the current default at
+    // resolution). A client-supplied max with customize off is ignored:
+    // disabling customization must never silently rewrite the ceiling.
+    try {
+        $curStmt = $pdo->prepare("SELECT session_timeout_max FROM practices WHERE id = :id");
+        $curStmt->execute(['id' => (int)$currentPracticeId]);
+        $storedMax = (int)$curStmt->fetchColumn();
+        $newMax = SessionTimeoutPolicy::isValidOption($storedMax) ? $storedMax : null;
+    } catch (Throwable $e) {
+        $newMax = null;
+    }
 }
 
 // Extended inactivity windows (>= 8h) raise unattended-workstation risk.
