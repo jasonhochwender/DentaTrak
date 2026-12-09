@@ -56,6 +56,7 @@ require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/IntegrationEvents.php';
 require_once __DIR__ . '/IntegrationAlerts.php';
 require_once __DIR__ . '/SyncEngine.php';
+require_once __DIR__ . '/adapters/OpenDentalAdapter.php';
 
 class IntegrationDeleteReconcile {
 
