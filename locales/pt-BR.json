@@ -5286,20 +5286,23 @@
                 "description": "Escolha por quanto tempo você pode permanecer conectado sem atividade antes de ser desconectado automaticamente. É um período de inatividade, não um limite do tempo total de conexão.",
                 "label": "Desconectar-me após",
                 "option": {
-                    "default": "Padrão do consultório (recomendado) - {value}",
                     "1800": "30 minutos",
                     "3600": "1 hora",
                     "7200": "2 horas",
                     "14400": "4 horas",
                     "28800": "8 horas",
-                    "43200": "12 horas"
+                    "43200": "12 horas",
+                    "default": "Padrão do consultório (recomendado) - {value}"
                 },
                 "effective": "Seu tempo limite atual: {value}",
                 "practice_locked": "Seu consultório exige que todos os membros usem o tempo do consultório; a seleção individual não está disponível.",
                 "customization_disabled": "Seu consultório não permite preferências individuais de tempo limite de sessão.",
                 "save": "Salvar preferência",
                 "saved": "Preferência de tempo limite de sessão salva.",
-                "error": "Não foi possível salvar seu tempo limite de sessão. Tente novamente."
+                "error": "Não foi possível salvar seu tempo limite de sessão. Tente novamente.",
+                "proposed_effective": "Proposto após salvar: {value}",
+                "over_pending_limit": "(acima do máximo proposto)",
+                "limited_note": "Sua preferência salva excede o máximo proposto da clínica e será limitada quando a política for salva."
             },
             "practice_session_policy": {
                 "title": "Tempo limite de sessão do consultório",

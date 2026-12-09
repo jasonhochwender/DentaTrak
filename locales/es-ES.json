@@ -1300,20 +1300,23 @@
                 "description": "Elige cuánto tiempo puedes permanecer conectado sin actividad antes de cerrar sesión automáticamente. Es un periodo de inactividad, no un límite del tiempo total de sesión.",
                 "label": "Cerrar mi sesión después de",
                 "option": {
-                    "default": "Predeterminado del consultorio (recomendado) - {value}",
                     "1800": "30 minutos",
                     "3600": "1 hora",
                     "7200": "2 horas",
                     "14400": "4 horas",
                     "28800": "8 horas",
-                    "43200": "12 horas"
+                    "43200": "12 horas",
+                    "default": "Predeterminado del consultorio (recomendado) - {value}"
                 },
                 "effective": "Tu tiempo de espera actual: {value}",
                 "practice_locked": "Tu consultorio requiere que todos los miembros usen el tiempo del consultorio; la selección individual no está disponible.",
                 "customization_disabled": "Tu consultorio no permite preferencias individuales de tiempo de sesión.",
                 "save": "Guardar preferencia",
                 "saved": "Preferencia de tiempo de sesión guardada.",
-                "error": "No se pudo guardar tu tiempo de sesión. Inténtalo de nuevo."
+                "error": "No se pudo guardar tu tiempo de sesión. Inténtalo de nuevo.",
+                "proposed_effective": "Propuesto tras guardar: {value}",
+                "over_pending_limit": "(supera el máximo propuesto)",
+                "limited_note": "Su preferencia guardada supera el máximo propuesto de la clínica y se limitará al guardar la política."
             },
             "practice_session_policy": {
                 "title": "Tiempo de sesión del consultorio",

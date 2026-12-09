@@ -2955,20 +2955,23 @@
                 "description": "Legen Sie fest, wie lange Sie ohne Aktivität angemeldet bleiben, bevor Sie automatisch abgemeldet werden. Dies ist eine Inaktivitätsdauer, keine Begrenzung der Gesamtanmeldedauer.",
                 "label": "Abmelden nach",
                 "option": {
-                    "default": "Praxis-Standard (empfohlen) - {value}",
                     "1800": "30 Minuten",
                     "3600": "1 Stunde",
                     "7200": "2 Stunden",
                     "14400": "4 Stunden",
                     "28800": "8 Stunden",
-                    "43200": "12 Stunden"
+                    "43200": "12 Stunden",
+                    "default": "Praxis-Standard (empfohlen) - {value}"
                 },
                 "effective": "Ihr aktuelles Timeout: {value}",
                 "practice_locked": "Ihre Praxis verlangt, dass alle Mitglieder das Praxis-Timeout verwenden; eine individuelle Auswahl ist nicht verfügbar.",
                 "customization_disabled": "Ihre Praxis erlaubt keine individuellen Sitzungs-Timeout-Einstellungen.",
                 "save": "Einstellung speichern",
                 "saved": "Sitzungs-Timeout-Einstellung gespeichert.",
-                "error": "Das Sitzungs-Timeout konnte nicht gespeichert werden. Bitte erneut versuchen."
+                "error": "Das Sitzungs-Timeout konnte nicht gespeichert werden. Bitte erneut versuchen.",
+                "proposed_effective": "Nach dem Speichern vorgesehen: {value}",
+                "over_pending_limit": "(über dem vorgeschlagenen Maximum)",
+                "limited_note": "Ihre gespeicherte Einstellung überschreitet das vorgeschlagene Praxis-Maximum und wird beim Speichern der Richtlinie begrenzt."
             },
             "practice_session_policy": {
                 "title": "Praxis-Sitzungs-Timeout",

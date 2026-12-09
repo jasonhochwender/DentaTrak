@@ -2703,7 +2703,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (el) {
         el.textContent = '';
         el.style.display = 'none';
-        el.hidden = true;
+        el.hidden = false;
       }
     });
     document.querySelectorAll('.workflow-column-name-invalid').forEach(function(input) {
@@ -15529,6 +15529,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function practicePolicyShowError(msg, isExtendedConfirm) {
       stShow(practicePolicyError(), msg);
       policyErrorIsExtendedConfirm = !!(msg && isExtendedConfirm);
+      if (practiceSessionExtendedWarning) {
+        practiceSessionExtendedWarning.classList.toggle('confirm-required', policyErrorIsExtendedConfirm);
+      }
     }
     function practiceSessionClearConfirmError() {
       if (policyErrorIsExtendedConfirm) practicePolicyShowError('');
@@ -15541,6 +15544,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // the acknowledgment (the new configuration was never confirmed).
     function practiceSessionOnPolicyInput() {
       practiceSessionSyncOptions();
+      // The member controls mirror the PENDING policy immediately - the
+      // practice-default label, offered maximum, visibility and proposed
+      // effective value all track edits before they are saved.
+      syncUserTimeoutForPendingPolicy();
       var extended = practiceSessionIsExtended();
       if (!extended) {
         practiceSessionSyncExtendedWarning(); // hides warning + unchecks
@@ -15569,6 +15576,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!el) return;
       el.textContent = msg || '';
       el.style.display = msg ? '' : 'none';
+      // The shared reset marks message elements `hidden` - without clearing
+      // it here the UA display:none survives every later show() call.
+      el.hidden = !msg;
     }
     function sessionTimeoutError() { return document.getElementById('sessionTimeoutError'); }
     function sessionTimeoutSuccess() { return document.getElementById('sessionTimeoutSuccess'); }
@@ -15619,12 +15629,22 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
 
+    // Several callers can overlap a status fetch (init, modal-open revert,
+    // post-save resync). A response that resolves after a newer load, or
+    // after the admin started editing, must never clobber pending controls -
+    // stale loads were silently reverting selections, which also reset the
+    // dirty baseline so a later save submitted nothing and showed no error.
+    var practiceSessionPolicyLoadSeq = 0;
     function practiceSessionPolicyLoad() {
       if (!practiceSessionDefault) return;
+      var seq = ++practiceSessionPolicyLoadSeq;
+      var dirtyAtCall = practiceSessionPolicyDirty();
       fetch('api/practice-session-policy.php?action=status', { credentials: 'same-origin' })
         .then(function(r) { return r.json(); })
         .then(function(data) {
           if (!data.success) { practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error')); return; }
+          if (seq !== practiceSessionPolicyLoadSeq) return;
+          if (practiceSessionPolicyDirty() && !dirtyAtCall) return;
           practiceSessionDefault.value = String(data.default);
           practiceSessionCustomize.checked = !!data.customize;
           if (data.max) practiceSessionMax.value = String(data.max);
@@ -15639,6 +15659,7 @@ document.addEventListener('DOMContentLoaded', function () {
             customize: practiceSessionCustomize.checked,
             max: practiceSessionMax ? practiceSessionMax.value : ''
           };
+          syncUserTimeoutForPendingPolicy();
         })
         .then(function() { userSessionTimeoutRefresh(); })
         .catch(function() { practicePolicyShowError(t('settings.security.practice_session_policy.error')); });
@@ -15648,19 +15669,38 @@ document.addEventListener('DOMContentLoaded', function () {
       return t('settings.security.session_timeout.option.' + secs);
     }
 
+    // Last applied server state for the personal preference - lets the
+    // pending-policy sync distinguish the saved effective timeout from the
+    // one the current form edits would produce.
+    var userSessionTimeoutServerState = null;
+
     // Refreshes the personal preference controls from server truth - the
     // member endpoint resolves policy state for every role, so an admin's
     // just-saved policy change (or a practice switch) updates the offered
     // options, the locked-vs-select presentation, and the effective label
-    // without a page reload.
+    // without a page reload. A response that resolves after a newer refresh
+    // - or after the member started editing the select - keeps the pending
+    // selection instead of silently reverting it.
+    var userSessionTimeoutRefreshSeq = 0;
     function userSessionTimeoutRefresh() {
       var field = document.getElementById('userSessionTimeoutField');
       var locked = document.getElementById('sessionTimeoutLocked');
       if (!field && !locked && !userSessionTimeout) return;
+      var seq = ++userSessionTimeoutRefreshSeq;
+      var dirtyAtCall = userSessionTimeoutDirty();
       fetch('api/user-session-timeout.php', { credentials: 'same-origin' })
         .then(function(r) { return r.json(); })
         .then(function(data) {
           if (!data.success) return;
+          if (seq !== userSessionTimeoutRefreshSeq) return;
+          userSessionTimeoutServerState = {
+            customizationAllowed: !!data.customization_allowed,
+            practiceDefault: data.practice_default,
+            max: data.practice_max,
+            options: data.options || [],
+            preference: data.preference,
+            effective: data.effective
+          };
           var eff = document.getElementById('sessionTimeoutEffective');
           if (eff && data.effective) {
             eff.textContent = t('settings.security.session_timeout.effective', { value: stOptionLabel(data.effective) });
@@ -15669,11 +15709,19 @@ document.addEventListener('DOMContentLoaded', function () {
             if (field) field.style.display = 'none';
             if (locked) locked.style.display = '';
             userSessionTimeoutBaseline = null;
+            syncUserTimeoutForPendingPolicy();
             return;
           }
           if (locked) locked.style.display = 'none';
           if (field) field.style.display = '';
           if (!userSessionTimeout) return;
+          // A selection the member made while this fetch was in flight wins
+          // over the older server state - keep it (and its baseline) so the
+          // unsaved-changes flow still sees the pending edit.
+          if (userSessionTimeoutDirty() && !dirtyAtCall) {
+            syncUserTimeoutForPendingPolicy();
+            return;
+          }
           var allowed = [{
             value: 'practice_default',
             label: t('settings.security.session_timeout.option.default', { value: stOptionLabel(data.practice_default) })
@@ -15693,8 +15741,96 @@ document.addEventListener('DOMContentLoaded', function () {
           rebuildSessionSelectOptions(userSessionTimeout, allowed);
           userSessionTimeout.value = pref;
           userSessionTimeoutBaseline = userSessionTimeout.value;
+          syncUserTimeoutForPendingPolicy();
         })
         .catch(function() { /* keep server-rendered state */ });
+    }
+
+    // Pending practice-policy values as the admin is editing them, or null
+    // when the practice controls are absent (member view).
+    function pendingPracticePolicy() {
+      if (!practiceSessionDefault) return null;
+      var customize = !!(practiceSessionCustomize && practiceSessionCustomize.checked);
+      return {
+        default: parseInt(practiceSessionDefault.value, 10),
+        customize: customize,
+        max: customize && practiceSessionMax ? parseInt(practiceSessionMax.value, 10) : null
+      };
+    }
+
+    // The effective timeout the CURRENT form state would produce - compared
+    // against the saved effective value so the member can see what their
+    // pending edits will do before saving.
+    function pendingEffectiveTimeout(pending) {
+      // Member view has no policy controls - fall back to the saved policy
+      // so a personal-preference change still previews its effective value.
+      var pol = pending || (userSessionTimeoutServerState ? {
+        default: userSessionTimeoutServerState.practiceDefault,
+        customize: userSessionTimeoutServerState.customizationAllowed,
+        max: userSessionTimeoutServerState.max
+      } : null);
+      if (!pol) return null;
+      if (!pol.customize) return pol.default;
+      var sel = userSessionTimeout ? userSessionTimeout.value : 'practice_default';
+      if (sel === 'practice_default' || sel === null) return pol.default;
+      return Math.min(parseInt(sel, 10), pol.max);
+    }
+
+    // Shows the "proposed after saving" line only when pending edits change
+    // the effective timeout; the saved value stays on its own line so both
+    // are visible at once.
+    function updateProposedEffective() {
+      var proposedEl = document.getElementById('sessionTimeoutProposed');
+      if (!proposedEl) return;
+      var st = userSessionTimeoutServerState;
+      var proposed = pendingEffectiveTimeout(pendingPracticePolicy());
+      if (!st || proposed === null || proposed === st.effective) {
+        proposedEl.style.display = 'none';
+        proposedEl.textContent = '';
+        return;
+      }
+      proposedEl.textContent = t('settings.security.session_timeout.proposed_effective', { value: stOptionLabel(proposed) });
+      proposedEl.style.display = '';
+    }
+
+    // Rebuilds the member preference controls against the PENDING practice
+    // policy (before it is saved): visibility follows the pending customize
+    // flag, the practice-default option label tracks the pending default,
+    // and offered values never exceed the pending maximum. A preference or
+    // selection above the pending maximum stays visible but is flagged and
+    // explained rather than silently swapped out.
+    function syncUserTimeoutForPendingPolicy() {
+      var pending = pendingPracticePolicy();
+      var field = document.getElementById('userSessionTimeoutField');
+      var locked = document.getElementById('sessionTimeoutLocked');
+      var limitedEl = document.getElementById('sessionTimeoutLimitedNote');
+      if (!pending) { updateProposedEffective(); return; }
+      if (field) field.style.display = pending.customize ? '' : 'none';
+      if (locked) locked.style.display = pending.customize ? 'none' : '';
+      var overPending = false;
+      if (pending.customize && userSessionTimeout) {
+        var pendingMax = pending.max || pending.default;
+        var cur = userSessionTimeout.value;
+        var allowed = [{
+          value: 'practice_default',
+          label: t('settings.security.session_timeout.option.default', { value: stOptionLabel(pending.default) })
+        }];
+        practiceSessionOptionList.forEach(function(o) {
+          if (parseInt(o.value, 10) <= pendingMax) {
+            allowed.push({ value: o.value, label: stOptionLabel(parseInt(o.value, 10)) });
+          }
+        });
+        overPending = cur !== 'practice_default' && parseInt(cur, 10) > pendingMax;
+        if (overPending && !allowed.some(function(o) { return o.value === cur; })) {
+          allowed.push({
+            value: cur,
+            label: stOptionLabel(parseInt(cur, 10)) + ' ' + t('settings.security.session_timeout.over_pending_limit')
+          });
+        }
+        rebuildSessionSelectOptions(userSessionTimeout, allowed);
+      }
+      if (limitedEl) limitedEl.style.display = overPending ? '' : 'none';
+      updateProposedEffective();
     }
 
     if (practiceSessionCustomize) {
@@ -15721,6 +15857,11 @@ document.addEventListener('DOMContentLoaded', function () {
       // Members have no policy controls to load; refresh their preference UI
       // from server truth so a practice switch never shows stale options.
       userSessionTimeoutRefresh();
+    }
+    if (userSessionTimeout) {
+      userSessionTimeout.addEventListener('change', function() {
+        syncUserTimeoutForPendingPolicy();
+      });
     }
 
     // Saves the practice policy through the dedicated endpoint (own CSRF,
@@ -15767,7 +15908,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // resubmits what is still dirty.
     function saveSessionTimeoutChangesThen(formData) {
       if (sessionPolicyBusy) return;
-      // Extended-policy confirmation is validated before any request is sent.
+      // Every client-checkable rule is validated BEFORE any request fires -
+      // the session-timeout endpoints commit independently of the main save,
+      // so a failure caught here must not leave half-saved changes behind.
       if (practiceSessionPolicyDirty() && practiceSessionIsExtended() &&
           practiceSessionExtendedConfirm && !practiceSessionExtendedConfirm.checked) {
         practicePolicyShowError(t('settings.security.practice_session_policy.extended_confirm_required'), true);
@@ -15776,6 +15919,31 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         practiceSessionExtendedConfirm.focus();
         return;
+      }
+      // Blank workflow-column names - the same rule the server rejects with
+      // 'name required', checked here so a doomed save aborts before the
+      // session-timeout writes commit.
+      if (window.isPracticeAdmin) {
+        var blankColumnInput = null;
+        document.querySelectorAll('.workflow-column-label-input[data-internal-id]').forEach(function(inp) {
+          if (!blankColumnInput && (inp.value || '').trim() === '') blankColumnInput = inp;
+        });
+        if (blankColumnInput) {
+          blankColumnInput.classList.add('workflow-column-name-invalid');
+          var wcError = document.getElementById('workflowColumnsError');
+          if (wcError) {
+            wcError.textContent = t('settings.workflow_columns.name_required');
+            wcError.style.display = 'block';
+            wcError.hidden = false;
+            if (wcError.scrollIntoView) {
+              wcError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else {
+            showToast(t('settings.workflow_columns.name_required'), 'error');
+          }
+          blankColumnInput.focus();
+          return;
+        }
       }
       sessionPolicyBusy = true;
       var btn = document.getElementById('saveSettings');
@@ -15823,6 +15991,11 @@ document.addEventListener('DOMContentLoaded', function () {
       stShow(sessionTimeoutError(), '');
       stShow(sessionTimeoutSuccess(), '');
       if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+      if (practiceSessionExtendedWarning) practiceSessionExtendedWarning.classList.remove('confirm-required');
+      var proposedEl = document.getElementById('sessionTimeoutProposed');
+      if (proposedEl) { proposedEl.style.display = 'none'; proposedEl.textContent = ''; }
+      var limitedEl = document.getElementById('sessionTimeoutLimitedNote');
+      if (limitedEl) limitedEl.style.display = 'none';
     };
 
     if (practiceRequire2fa) {

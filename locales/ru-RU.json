@@ -2914,20 +2914,23 @@
                 "description": ",            .   ,      .",
                 "label": "  ",
                 "option": {
-                    "default": "    () - {value}",
                     "1800": "30 ",
                     "3600": "1 ",
                     "7200": "2 ",
                     "14400": "4 ",
                     "28800": "8 ",
-                    "43200": "12 "
+                    "43200": "12 ",
+                    "default": "    () - {value}"
                 },
                 "effective": " -: {value}",
                 "practice_locked": "  ,     - ;   .",
                 "customization_disabled": "      - .",
                 "save": " ",
                 "saved": " -  .",
-                "error": "   - .  ."
+                "error": "   - .  .",
+                "proposed_effective": "После сохранения: {value}",
+                "over_pending_limit": "(выше предложенного максимума)",
+                "limited_note": "Сохранённая настройка превышает предложенный максимум клиники и будет ограничена при сохранении политики."
             },
             "practice_session_policy": {
                 "title": "-  ",

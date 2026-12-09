@@ -1300,20 +1300,23 @@
                 "description": "Scegli per quanto tempo puoi restare connesso senza attività prima della disconnessione automatica. È un periodo di inattività, non un limite alla durata totale della sessione.",
                 "label": "Disconnettimi dopo",
                 "option": {
-                    "default": "Predefinito dello studio (consigliato) - {value}",
                     "1800": "30 minuti",
                     "3600": "1 ora",
                     "7200": "2 ore",
                     "14400": "4 ore",
                     "28800": "8 ore",
-                    "43200": "12 ore"
+                    "43200": "12 ore",
+                    "default": "Predefinito dello studio (consigliato) - {value}"
                 },
                 "effective": "Il tuo timeout attuale: {value}",
                 "practice_locked": "Lo studio richiede che tutti i membri usino il timeout dello studio; la selezione individuale non è disponibile.",
                 "customization_disabled": "Lo studio non consente preferenze individuali per il timeout di sessione.",
                 "save": "Salva preferenza",
                 "saved": "Preferenza timeout sessione salvata.",
-                "error": "Impossibile salvare il timeout di sessione. Riprova."
+                "error": "Impossibile salvare il timeout di sessione. Riprova.",
+                "proposed_effective": "Proposto dopo il salvataggio: {value}",
+                "over_pending_limit": "(supera il massimo proposto)",
+                "limited_note": "La tua preferenza salvata supera il massimo proposto dello studio e sarà limitata al salvataggio della politica."
             },
             "practice_session_policy": {
                 "title": "Timeout sessione dello studio",

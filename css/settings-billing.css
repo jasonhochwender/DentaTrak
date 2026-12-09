@@ -2302,6 +2302,27 @@ input#practiceName {
   color: #78350f;
 }
 
+/* Missing-acknowledgment state: the confirmation row is the control that
+   must be checked, so it gets the same red invalid treatment as other
+   flagged inputs (light + dark variants below). */
+.practice-session-extended-warning.confirm-required .option-row {
+  border: 1px solid #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+[data-theme="dark"] .practice-session-extended-warning.confirm-required .option-row {
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* Pending-vs-saved session timeout: the proposed effective value reads as
+   a secondary annotation under the saved "current timeout" line. */
+.session-timeout-proposed {
+  font-style: italic;
+}
+
 .practice-2fa-members-toggle {
   margin: 4px 0 10px;
 }

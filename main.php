@@ -4589,6 +4589,8 @@ endif;
                           </div>
                           <p class="section-description" id="sessionTimeoutLocked" <?php echo $stPolicy[1] ? 'style="display: none;"' : ''; ?>><?php echo t('settings.security.session_timeout.practice_locked'); ?></p>
                           <p class="section-description" id="sessionTimeoutEffective"><?php echo t('settings.security.session_timeout.effective', ['value' => $stLabel($stEffective)]); ?></p>
+                          <p class="section-description session-timeout-proposed" id="sessionTimeoutProposed" style="display: none;"></p>
+                          <p class="section-description" id="sessionTimeoutLimitedNote" style="display: none;"><?php echo t('settings.security.session_timeout.limited_note'); ?></p>
                           <div id="sessionTimeoutError" class="form-error" style="display: none;" role="alert"></div>
                           <div id="sessionTimeoutSuccess" class="form-success" style="display: none;" role="status"></div>
                         </div>
