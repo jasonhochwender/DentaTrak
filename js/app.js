@@ -6272,6 +6272,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  /** Upstream-deleted notice: the linked Open Dental record was verified
+      deleted (watch event or reconcile sweep). The DentaTrak case and its
+      history are retained; only the upstream record is gone. Called from
+      both the view path (populateCreateCaseForm) and editCaseHandler. */
+  function updateSourceDeletedNotice(caseData) {
+    var notice = document.getElementById('caseSourceDeletedNotice');
+    if (!notice) return;
+    var srcDeleted = !!(caseData && caseData.pmsSync && caseData.pmsSync.source_deleted_at);
+    notice.style.display = srcDeleted ? '' : 'none';
+  }
+
   function populateCreateCaseForm(caseData) {
     var form = document.getElementById('createCaseForm');
     if (!form) return;
@@ -6281,6 +6292,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (caseData.driveFolderId) {
       form.dataset.driveFolderId = caseData.driveFolderId;
     }
+
+    updateSourceDeletedNotice(caseData);
 
     // Populate basic fields - handle both camelCase and snake_case
     var patientFirstName = document.getElementById('patientFirstName');
@@ -10369,7 +10382,10 @@ document.addEventListener('DOMContentLoaded', function () {
         reviewedAt: caseData.reviewedAt || null,
         reviewedByUserId: caseData.reviewedByUserId || null,
         reviewedByName: caseData.reviewedByName || 'Unknown',
-        reviewStatus: caseData.reviewStatus || 'needs_review'
+        reviewStatus: caseData.reviewStatus || 'needs_review',
+        // PMS link state from list-cases (external id + source-deleted
+        // marker) - drives the card badge.
+        pmsSync: caseData.pmsSync || null
       };
 
       // Assignment info stored in completeData.assignedTo
@@ -10408,7 +10424,10 @@ document.addEventListener('DOMContentLoaded', function () {
         reviewedAt: completeData.reviewedAt || null,
         reviewedByUserId: completeData.reviewedByUserId || null,
         reviewedByName: completeData.reviewedByName || 'Unknown',
-        reviewStatus: completeData.reviewStatus || 'needs_review'
+        reviewStatus: completeData.reviewStatus || 'needs_review',
+        // PMS link state (external id + source-deleted marker) when the
+        // integration surface reports it for this case.
+        pmsSync: completeData.pmsSync || null
       };
       caseCard.dataset.caseJson = JSON.stringify(displayData);
       caseCard.dataset.caseId = displayData.id;
@@ -10494,7 +10513,13 @@ document.addEventListener('DOMContentLoaded', function () {
       if (pmsSync) {
         var pmsClass = null;
         var pmsText = null;
-        if (pmsSync.state === 'queued' || pmsSync.state === 'processing') {
+        if (pmsSync.source_deleted_at) {
+          // Upstream record verified deleted (watch event or reconcile
+          // sweep) - supersedes every other sync state; the DentaTrak
+          // case is retained and simply no longer synced.
+          pmsClass = 'deleted';
+          pmsText = t('od_send.badge_deleted');
+        } else if (pmsSync.state === 'queued' || pmsSync.state === 'processing') {
           pmsClass = 'pending';
           pmsText = t('od_send.badge_pending');
         } else if (pmsSync.state === 'conflict' || pmsSync.state === 'failed') {
@@ -10768,6 +10793,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Remember the current case data for later heavy/secondary updates.
     currentEditCaseId = caseData.id || caseData.case_id || null;
     currentEditCaseData = caseData;
+    updateSourceDeletedNotice(caseData);
 
     // Check if any case is currently being printed
     if (window.isPrintingCase) {

@@ -3004,6 +3004,12 @@ endif;
               </span>
             </div>
 
+            <!-- Upstream-deleted notice: shown when the linked PMS record was
+                 verified deleted. The DentaTrak case is retained unchanged. -->
+            <div id="caseSourceDeletedNotice" class="case-source-deleted-notice" role="status" style="display: none;">
+              <?php echo t('od_send.case_deleted_notice'); ?>
+            </div>
+
             <form id="createCaseForm" class="case-tab-panel case-tab-panel-active" enctype="multipart/form-data" novalidate>
 <?php if (isFeatureEnabled('SHOW_ACTIVITY_TIMELINE')): ?>
               <!-- Activity Timeline (visible when editing existing cases) -->

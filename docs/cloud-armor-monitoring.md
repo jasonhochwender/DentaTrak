@@ -195,15 +195,23 @@ over 15 minutes. Live policy:
 ### 2i-b. Internal/test connection notification channel
 
 Connections designated internal/test get
-`config_json.notifications.channel = "internal"` (super-user action
-`admin-practices.php?action=set_integration_notification_channel`). Such
-connections emit `[IntegrationAlertSuppressed]` instead of
-`[IntegrationAlert]` — a tag the policies above deliberately do NOT
-match, so no external e-mail fires — while the
-`integration_admin_alerts` rows, dedup, and history are identical. No
-practice IDs are hardcoded; the flag lives on the connection row and any
-connection can be moved between channels. Severity on the row stays
-meaningful (check-failing on a customer connection is `critical`).
+`config_json.notifications.channel = "internal"` — set in Practice
+Administration → Subscription tab → "Ops notification channel" (writes
+`admin_audit_log`), or via the super-user action
+`admin-practices.php?action=set_integration_notification_channel`. Such
+connections emit `[IntegrationSuppressedAlert]` instead of
+`[IntegrationAlert]` — a tag sharing NO contiguous substring with
+`IntegrationAlert`, so neither the exact-match filters above nor a
+substring filter on `IntegrationAlert` can ever match it; no external
+e-mail fires — while the `integration_admin_alerts` rows, dedup, and
+history are identical. No practice IDs are hardcoded; the flag lives on
+the connection row and any connection can be moved between channels.
+Severity on the row stays meaningful (check-failing on a customer
+connection is `critical`).
+
+**Isolation check:** suppression is per-connection inside `emitMarker` —
+an internal channel can never affect another connection's tag, and a
+customer (external-channel) connection always emits the alertable tag.
 
 ### 2k. Deletion-reconciliation failures (recommended policy — not yet provisioned)
 
@@ -212,11 +220,14 @@ resource.type="cloud_run_revision"
 textPayload=~"\[IntegrationAlert\] type=deletion_reconcile_failing"
 ```
 
-Raised when the daily sweep (`OD_DELETE_RECONCILE`) aborts on transient
-upstream errors; auto-resolves on the next clean pass. Confirmed
-deletions emit `deletion_reconcile_confirmed` as resolved info rows —
-operational history, not alert-worthy. Provision only after
-`OD_DELETE_RECONCILE` is enabled.
+Raised when the daily sweep (`OD_DELETE_RECONCILE`) aborts: transient
+upstream errors (`network|auth|rate_limited|...`), the positive-control
+check failing (`no_positive_control` — reads broken, 404s untrusted), or
+an unexpectedly large missing set (`mass_missing` — needs human review).
+Auto-resolves on the next clean pass. Confirmed deletions emit
+`deletion_reconcile_confirmed` as resolved info rows — operational
+history, not alert-worthy. Provision only after `OD_DELETE_RECONCILE`
+is enabled.
 
 ### 2j. Worker budget check (verified)
 
@@ -225,6 +236,15 @@ Health polling runs inside the per-minute worker AFTER the event drain
 interval-gated at 15 min and `GET_LOCK`ed per connection). Queued events
 therefore wait ≤ one scheduler tick regardless of health-check duration;
 health work only ever occupies otherwise-idle worker time.
+
+Deletion reconciliation runs last in the same worker tick (after inbound,
+outbound and health work). Two bounds keep it from delaying anything:
+`OD_DELETE_RECONCILE_TIME_BUDGET` (90 s per connection pass, cursor
+carries the rest) and `OD_DELETE_RECONCILE_GLOBAL_BUDGET` (240 s across
+all connections per invocation — later connections defer to the next
+tick). Requests are paced at `OD_DELETE_RECONCILE_DELAY_MS` (1.1 s),
+well under the ApiReadAll ~1 req/5 s guidance, so a large customer base
+spreads its ~1-GET-per-mapped-case-per-day cost across ticks.
 
 ## 3. Other webhook endpoints — false-positive exposure review
 

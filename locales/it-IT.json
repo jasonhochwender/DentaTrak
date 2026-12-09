@@ -4013,7 +4013,9 @@
         "invalid_json": "Richiesta non valida.",
         "badge_linked": "Open Dental",
         "badge_pending": "Invio…",
-        "badge_attention": "La sincronizzazione richiede attenzione"
+        "badge_attention": "La sincronizzazione richiede attenzione",
+        "badge_deleted": "Eliminato in Open Dental",
+        "case_deleted_notice": "Il caso Open Dental collegato è stato eliminato. Questo record DentaTrak è stato conservato e non è più sincronizzato."
     },
     "api": {
         "method_not_allowed": "Metodo non consentito.",

@@ -58,6 +58,8 @@ IntegrationDeleteReconcile.php`.
 
 ## Draft vendor support inquiry
 
+(Extracted for review: `open-dental-vendor-inquiry.md`.)
+
 > **Subject:** LabCaseDeleted subscription — which LabCase delete paths
 > populate `deletedobj`?
 >

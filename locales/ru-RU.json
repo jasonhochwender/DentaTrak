@@ -2174,7 +2174,9 @@
         "invalid_json": "Неверный запрос.",
         "badge_linked": "Open Dental",
         "badge_pending": "Отправка…",
-        "badge_attention": "Синхронизация требует внимания"
+        "badge_attention": "Синхронизация требует внимания",
+        "badge_deleted": "Удалено в Open Dental",
+        "case_deleted_notice": "Связанный кейс Open Dental был удалён. Эта запись DentaTrak сохранена и больше не синхронизируется."
     },
     "api": {
         "method_not_allowed": "Метод не разрешён.",

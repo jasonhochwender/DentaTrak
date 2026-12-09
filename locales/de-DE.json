@@ -1521,7 +1521,9 @@
         "invalid_json": "Ungültige Anfrage.",
         "badge_linked": "Open Dental",
         "badge_pending": "Wird gesendet…",
-        "badge_attention": "Sync erfordert Aufmerksamkeit"
+        "badge_attention": "Sync erfordert Aufmerksamkeit",
+        "badge_deleted": "In Open Dental gelöscht",
+        "case_deleted_notice": "Der verknüpfte Open-Dental-Fall wurde gelöscht. Dieser DentaTrak-Datensatz wurde beibehalten und wird nicht mehr synchronisiert."
     },
     "api": {
         "method_not_allowed": "Methode nicht erlaubt.",

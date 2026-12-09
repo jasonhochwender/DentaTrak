@@ -4065,7 +4065,9 @@
         "invalid_json": "Invalid request.",
         "badge_linked": "Open Dental",
         "badge_pending": "Sending…",
-        "badge_attention": "Sync needs attention"
+        "badge_attention": "Sync needs attention",
+        "badge_deleted": "Deleted in Open Dental",
+        "case_deleted_notice": "The linked Open Dental case was deleted. This DentaTrak record has been retained and is no longer synced."
     },
     "api": {
         "method_not_allowed": "Method not allowed.",

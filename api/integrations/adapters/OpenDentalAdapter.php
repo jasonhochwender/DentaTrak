@@ -519,6 +519,25 @@ class OpenDentalAdapter implements PmsAdapterInterface {
         return true;
     }
 
+    /**
+     * Positive control for deletion reconciliation: a single GET /labcases
+     * (Limit=1) proving the API still reads correctly before per-record
+     * 404s are trusted as deletions. A clean response - even an empty
+     * list - is success; a genuinely mass-deleted practice still passes.
+     *
+     * @throws OpenDentalApiException not_found (list endpoint itself
+     *         unreachable -> control failed), unexpected_response
+     *         (malformed success), or a transient category.
+     */
+    public function verifyApiReadable(array $credentials): bool {
+        $page = $this->get('/labcases', $credentials, ['Offset' => 0, 'Limit' => 1]);
+        if (!is_array($page)) {
+            throw new OpenDentalApiException('unexpected_response', 200, '/labcases',
+                'Open Dental returned a malformed response.');
+        }
+        return true;
+    }
+
     /** GET /labcases (single page, documented filters only). */
     public function listLabCases(array $credentials, array $filters = [], int $offset = 0): array {
         $allowed = ['PatNum', 'LaboratoryNum', 'AptNum', 'PlannedAptNum', 'ProvNum'];

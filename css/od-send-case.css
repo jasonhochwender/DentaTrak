@@ -110,6 +110,38 @@
 .pms-sync-linked { background: #dcfce7; color: #166534; }
 .pms-sync-pending { background: #fef9c3; color: #854d0e; }
 .pms-sync-attention { background: #fee2e2; color: #991b1b; }
+/* Source record deleted upstream - neutral: informational, not an error. */
+.pms-sync-deleted { background: #e2e8f0; color: #475569; }
+
+/* Case-modal notice for a verified upstream deletion. Subtle and
+   explanatory - the DentaTrak record is retained unchanged. */
+.case-source-deleted-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.case-source-deleted-notice::before {
+  content: "\2139"; /* information source glyph */
+  font-weight: 600;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .case-source-deleted-notice {
+  border-color: #334155;
+  background: #1e293b;
+  color: #94a3b8;
+}
+[data-theme="dark"] .pms-sync-deleted {
+  background: #334155;
+  color: #cbd5e1;
+}
 
 @media (max-width: 560px) {
   .od-send-field-row { flex-direction: column; align-items: stretch; }

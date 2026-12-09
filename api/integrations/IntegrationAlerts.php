@@ -40,7 +40,7 @@ class IntegrationAlerts {
     /**
      * Notification channels. 'external' (default) emits the
      * [IntegrationAlert] marker the Cloud Logging alert policies match;
-     * 'internal' emits [IntegrationAlertSuppressed] instead - the alert
+     * 'internal' emits [IntegrationSuppressedAlert] instead - the alert
      * row, history and dedup are identical, but the external e-mail
      * pipeline never sees it. Designated per connection via
      * config_json.notifications.channel (super-user managed); NO
@@ -49,7 +49,10 @@ class IntegrationAlerts {
     const CHANNEL_EXTERNAL = 'external';
     const CHANNEL_INTERNAL = 'internal';
     const MARKER_TAG             = '[IntegrationAlert]';
-    const MARKER_TAG_SUPPRESSED  = '[IntegrationAlertSuppressed]';
+    // Deliberately shares NO contiguous substring with MARKER_TAG:
+    // even a sloppy substring filter on 'IntegrationAlert' can never
+    // match the suppressed tag.
+    const MARKER_TAG_SUPPRESSED  = '[IntegrationSuppressedAlert]';
 
     /** Re-emit the log marker for a still-open alert at most this often. */
     const LOG_COOLDOWN_SECONDS = 21600; // 6h
@@ -252,9 +255,9 @@ class IntegrationAlerts {
      *
      * Suppression: internal/test connections (config_json.notifications
      * .channel = 'internal') emit MARKER_TAG_SUPPRESSED instead of
-     * MARKER_TAG. The production policies match the literal string
-     * "[IntegrationAlert]" (docs/cloud-armor-monitoring.md); the
-     * suppressed tag intentionally does not contain that literal, so no
+     * MARKER_TAG. The suppressed tag shares no contiguous substring with
+     * "[IntegrationAlert]", so neither the exact-match production filters
+     * nor a substring filter on 'IntegrationAlert' can match it - no
      * external notification fires while the alert row/history stays
      * complete for the admin surface.
      *

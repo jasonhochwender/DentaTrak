@@ -441,18 +441,11 @@ class IntegrationEvents {
                 'Mapped DentaTrak case no longer exists; update skipped.');
         }
 
-        // The source record demonstrably exists (we just fetched it), so a
-        // stale source_deleted_at marker from an earlier delete event/404
-        // is cleared - the marker must reflect current upstream reality.
-        try {
-            $pdo->prepare("
-                UPDATE integration_entity_mappings
-                SET source_deleted_at = NULL
-                WHERE id = :id AND source_deleted_at IS NOT NULL
-            ")->execute([':id' => (int)$mapping['id']]);
-        } catch (Throwable $e) {
-            // Pre-migration schema (column absent) - marker unsupported.
-        }
+        // The source record demonstrably exists (we just fetched it), so
+        // all stale deletion evidence is cleared - the marker AND any
+        // reconcile missing-observation counters must reflect current
+        // upstream reality and never stack across a proven retrieval.
+        self::clearDeletionEvidence($pdo, (int)$mapping['id']);
 
         // Self-heal the patient back-link on legacy mappings: cases imported
         // before external_parent_id was stamped pick it up on their next
@@ -652,6 +645,34 @@ class IntegrationEvents {
 
         return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
             'Case updated: ' . count($changedFields) . ' field(s).');
+    }
+
+    /**
+     * Clear every piece of upstream-deletion evidence on a mapping after
+     * the record was demonstrably retrieved (inbound event or reconcile
+     * 'exists'): the source_deleted_at marker and the reconcile
+     * missing-observation counters. Pre-migration schemas simply skip the
+     * columns that do not exist yet.
+     */
+    public static function clearDeletionEvidence(PDO $pdo, int $mappingId): void {
+        try {
+            $pdo->prepare("
+                UPDATE integration_entity_mappings
+                SET source_deleted_at = NULL
+                WHERE id = :id AND source_deleted_at IS NOT NULL
+            ")->execute([':id' => $mappingId]);
+        } catch (Throwable $e) {
+            // Pre-migration schema (column absent) - marker unsupported.
+        }
+        try {
+            $pdo->prepare("
+                UPDATE integration_entity_mappings
+                SET upstream_missing_count = 0, upstream_missing_checked_at = NULL
+                WHERE id = :id AND upstream_missing_count > 0
+            ")->execute([':id' => $mappingId]);
+        } catch (Throwable $e) {
+            // Pre-migration schema - reconcile counters unsupported.
+        }
     }
 
     /**

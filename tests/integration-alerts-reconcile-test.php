@@ -178,6 +178,16 @@ function mappingRow(PDO $pdo, int $connectionId, string $externalId): ?array {
 class ReconcileStubAdapter {
     public $verdicts = []; // external_id(int) => 'exists'|'missing'|category
     public $calls = [];
+    /** Positive-control verdict: 'ok' or an OpenDentalApiException category. */
+    public $control = 'ok';
+    public $controlCalls = 0;
+    public $controlSleepMs = 0;
+    public function verifyApiReadable(array $credentials): bool {
+        $this->controlCalls++;
+        if ($this->controlSleepMs > 0) { usleep($this->controlSleepMs * 1000); }
+        if ($this->control === 'ok') { return true; }
+        throw new OpenDentalApiException($this->control, 500, '/labcases');
+    }
     public function verifyLabCaseExists(array $credentials, int $num): bool {
         $this->calls[] = $num;
         $v = $this->verdicts[$num] ?? 'exists';
@@ -207,7 +217,7 @@ try {
         'Test alert', 'Body', null, ['category' => 'network', 'consecutive' => 5, 'duration_s' => 900]);
     $lines = markerLines($logFile);
     $joined = implode("\n", $lines);
-    ok('internal channel emits suppressed marker', strpos($joined, '[IntegrationAlertSuppressed]') !== false);
+    ok('internal channel emits suppressed marker', strpos($joined, '[IntegrationSuppressedAlert]') !== false);
     ok('suppressed marker lacks the external tag literal',
         strpos($joined, '[IntegrationAlert] type=') === false, 'GCP policy literal must not match');
     ok('marker enriched with provider/category/count/duration',
@@ -393,7 +403,119 @@ try {
         }
     }
 
-    // --- B6: projection visibility ---
+    // --- B6: positive control ---
+    // A connection whose reads are broken (auth/permission/API change)
+    // must not trust ANY 404: the pass aborts before checking a single
+    // mapping, so deletion counters can never accumulate during an outage.
+    $cidC = fxConnection($pdo, $practiceId, 'test_reconcile_c', []);
+    $fx['connections'][] = $cidC;
+    $connC = IntegrationManager::findConnection($pdo, $cidC);
+    fxCase($pdo, $practiceId, $caseC = 'rconC1' . substr(bin2hex(random_bytes(4)), 0, 6));
+    $fx['cases'][] = $caseC;
+    fxMapping($pdo, $cidC, '73001', $caseC);
+    $adapterC = new ReconcileStubAdapter();
+    $adapterC->verdicts[73001] = 'missing'; // everything would 404 anyway
+    $adapterC->control = 'auth';
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connC, $adapterC, []);
+    $m = mappingRow($pdo, $cidC, '73001');
+    ok('failed positive control aborts before any record check',
+        $r['aborted'] === true && $adapterC->calls === [] && (int)$m['upstream_missing_count'] === 0);
+    $al = $pdo->query("SELECT * FROM integration_admin_alerts WHERE connection_id={$cidC} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetch(PDO::FETCH_ASSOC);
+    ok('control failure raises deduped warning alert', $al && $al['status'] === 'open');
+
+    // List endpoint itself gone (API rework) -> no_positive_control.
+    $connC = IntegrationManager::findConnection($pdo, $cidC);
+    $connC['config_json'] = json_encode(['delete_reconcile' => ['cursor' => 0, 'resume_at' => null]]);
+    $adapterC->control = 'not_found';
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connC, $adapterC, []);
+    $cfgC = IntegrationDeleteReconcile::reconcileConfig(IntegrationManager::findConnection($pdo, $cidC));
+    ok('list-endpoint 404 aborts as no_positive_control with long backoff',
+        $r['aborted'] === true && strpos((string)$cfgC['last_error'], 'no_positive_control') !== false
+        && strtotime((string)$cfgC['resume_at']) - time() > 3600);
+
+    // Healthy control + genuine deletion -> normal counting resumes.
+    $connC = IntegrationManager::findConnection($pdo, $cidC);
+    $connC['config_json'] = json_encode(['delete_reconcile' => ['cursor' => 0, 'resume_at' => null]]);
+    $adapterC->control = 'ok';
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connC, $adapterC, []);
+    $m = mappingRow($pdo, $cidC, '73001');
+    ok('healthy control lets missing observations count normally',
+        $r['aborted'] === false && (int)$m['upstream_missing_count'] === 1);
+
+    // --- B7: mass-missing cap ---
+    // More than MAX_MISSING missing records in one pass aborts instead of
+    // marking - an unexpectedly large missing set goes to a human.
+    $cidD = fxConnection($pdo, $practiceId, 'test_reconcile_d', []);
+    $fx['connections'][] = $cidD;
+    $connD = IntegrationManager::findConnection($pdo, $cidD);
+    foreach ([74001, 74002, 74003, 74004] as $num) {
+        $c = 'rcon' . $num . substr(bin2hex(random_bytes(4)), 0, 6);
+        fxCase($pdo, $practiceId, $c);
+        $fx['cases'][] = $c;
+        fxMapping($pdo, $cidD, (string)$num, $c);
+    }
+    $adapterD = new ReconcileStubAdapter();
+    $adapterD->verdicts = [74001 => 'missing', 74002 => 'missing', 74003 => 'missing', 74004 => 'missing'];
+    putenv('OD_DELETE_RECONCILE_MAX_MISSING=2');
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connD, $adapterD, []);
+    $cfgD = IntegrationDeleteReconcile::reconcileConfig(IntegrationManager::findConnection($pdo, $cidD));
+    $marked = (int)$pdo->query("SELECT COUNT(*) FROM integration_entity_mappings WHERE connection_id={$cidD} AND source_deleted_at IS NOT NULL")->fetchColumn();
+    ok('mass-missing pass aborts and marks nothing',
+        $r['aborted'] === true && strpos((string)$cfgD['last_error'], 'mass_missing') !== false && $marked === 0);
+    ok('mass-missing abort did not check the remaining mapping',
+        !in_array(74004, $adapterD->calls, true));
+    putenv('OD_DELETE_RECONCILE_MAX_MISSING=5');
+
+    // --- B8: stale-evidence invalidation on inbound activity ---
+    // A proven live record clears BOTH the marker and the reconcile
+    // counters - evidence can never stack across a retrieval.
+    $pdo->exec("UPDATE integration_entity_mappings SET upstream_missing_count=1, upstream_missing_checked_at=NOW(), source_deleted_at=NOW()
+                WHERE connection_id={$cidD} AND external_id='74001'");
+    IntegrationEvents::clearDeletionEvidence($pdo, (int)$pdo->query(
+        "SELECT id FROM integration_entity_mappings WHERE connection_id={$cidD} AND external_id='74001'")->fetchColumn());
+    $m = mappingRow($pdo, $cidD, '74001');
+    ok('inbound evidence clears marker + missing counters',
+        (int)$m['upstream_missing_count'] === 0 && $m['upstream_missing_checked_at'] === null && $m['source_deleted_at'] === null);
+
+    // --- B9: global worker budget ---
+    // A slow first connection defers later ones to the next tick so the
+    // sweep can never crowd out event drains. processDue only sweeps
+    // provider='open_dental', so a second OD connection needs its own
+    // fixture practice (one connection per practice/provider).
+    $pid2 = null;
+    try {
+        $ownerId = (int)$pdo->query("SELECT created_by FROM practices WHERE id={$practiceId}")->fetchColumn();
+        $pdo->prepare("INSERT INTO practices (practice_id, practice_name, created_by, created_at, updated_at)
+                       VALUES (:pid, :pn, :cb, NOW(), NOW())")
+            ->execute([':pid' => 'fx-recon-' . bin2hex(random_bytes(6)),
+                       ':pn' => 'ReconcileBudgetFixture', ':cb' => $ownerId ?: 1]);
+        $pid2 = (int)$pdo->lastInsertId();
+        $fx['practices'][] = $pid2;
+    } catch (Throwable $e) {
+        $pid2 = 0;
+    }
+    if ($pid2 > 0) {
+        putenv('OD_DELETE_RECONCILE_GLOBAL_BUDGET=1');
+        $cidE = fxConnection($pdo, $pid2, 'open_dental', []);
+        $fx['connections'][] = $cidE;
+        $adapterB->controlSleepMs = 1200; // first (lower id) OD conn runs > 1s
+        IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile',
+            ['last_run_at' => null, 'resume_at' => null, 'cursor' => 0]);
+        IntegrationManager::updateConfigBlock($pdo, $cidE, 'delete_reconcile',
+            ['last_run_at' => null, 'resume_at' => null, 'cursor' => 0]);
+        $byConn = function ($c) use ($cidR, $cidE, $adapterB, $adapterC) {
+            return (int)$c['id'] === $cidE ? $adapterC : $adapterB;
+        };
+        $s = IntegrationDeleteReconcile::processDue($pdo, $byConn, fn($c) => []);
+        ok('global budget defers later connections',
+            $s['checked'] >= 1 && $s['budget_deferred'] >= 1);
+        $adapterB->controlSleepMs = 0;
+        putenv('OD_DELETE_RECONCILE_GLOBAL_BUDGET=240');
+    } else {
+        skip('global worker budget', 'could not create fixture practice');
+    }
+
+    // --- B10: projection visibility ---
     $proj = IntegrationDeleteReconcile::statusProjection(IntegrationManager::findConnection($pdo, $cidR));
     ok('statusProjection exposes run state', $proj === null || array_key_exists('last_run_at', $proj));
 
@@ -412,6 +534,9 @@ try {
             $pdo->prepare('DELETE FROM case_updates WHERE case_id = :id')->execute([':id' => $c]);
             $pdo->prepare('DELETE FROM cases_cache WHERE case_id = :id')->execute([':id' => $c]);
         } catch (Throwable $e) {}
+    }
+    foreach ($fx['practices'] ?? [] as $pid) {
+        try { $pdo->exec("DELETE FROM practices WHERE id = {$pid}"); } catch (Throwable $e) {}
     }
     IntegrationManager::clearAdapterFactories();
     if (isset($logFile) && file_exists($logFile)) { @unlink($logFile); }

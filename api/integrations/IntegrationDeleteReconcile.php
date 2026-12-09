@@ -28,6 +28,20 @@
  *    EXISTING markSourceDeleted mechanism stamps source_deleted_at; the
  *    DentaTrak case, its mapping, workflow status, notes and history are
  *    NEVER touched.
+ *  - POSITIVE CONTROL: before any mapping is checked, one clean
+ *    list-read (verifyApiReadable, GET /labcases Limit=1) must succeed.
+ *    A provider state that breaks reads entirely (credentials revoked,
+ *    permission change, API rework) fails the control and aborts the
+ *    pass - 404s are only trusted while reads demonstrably work. An
+ *    empty list still passes: a genuinely empty practice is healthy.
+ *  - MASS-MISSING CAP: if a pass observes more than
+ *    MAX_MISSING_PER_PASS missing records it aborts as 'mass_missing'
+ *    and alerts - an unexpectedly large missing set needs human review,
+ *    not an automated sweep.
+ *  - STALE-EVIDENCE INVALIDATION: a successful retrieval resets the
+ *    mapping's counter here, and ANY inbound webhook event for the
+ *    record clears source_deleted_at + the missing counters in
+ *    IntegrationEvents (the event proves the record exists).
  *  - Per-connection GET_LOCK prevents concurrent workers; a transient
  *    failure aborts ONLY that connection's pass with a bounded backoff
  *    (resume_at) so one unavailable practice cannot disrupt others.
@@ -77,8 +91,23 @@ class IntegrationDeleteReconcile {
     const REQUEST_DELAY_MS = 1100;
     /** Wall-clock cap for one connection pass; cursor carries the rest. */
     const TIME_BUDGET_SECONDS = 90;
+    /**
+     * Wall-clock cap for the WHOLE invocation across connections. As the
+     * customer base grows the per-connection budgets would otherwise stack
+     * inside a single worker tick; unprocessed connections simply run on
+     * the next tick (interval-gated, so each still sweeps ~daily).
+     */
+    const GLOBAL_BUDGET_SECONDS = 240;
+    /**
+     * More than this many missing observations in one pass is treated as
+     * a provider-side anomaly (or a genuine mass deletion needing human
+     * review), never an automatic mass-marking. Env-tunable.
+     */
+    const MAX_MISSING_PER_PASS = 5;
     /** Backoff before retrying a connection after a transient failure. */
     const BACKOFF_SECONDS = 900;
+    /** Longer backoff after a suspicious pass (mass-missing / no control). */
+    const SUSPICIOUS_BACKOFF_SECONDS = 21600; // 6h
 
     /**
      * Upstream-error categories that mean "couldn't check" - never
@@ -131,9 +160,11 @@ class IntegrationDeleteReconcile {
     public static function processDue(PDO $pdo, ?callable $adapterResolver = null,
                                       ?callable $credentialsResolver = null): array {
         $interval = self::intEnv('OD_DELETE_RECONCILE_INTERVAL_SEC', self::INTERVAL_SECONDS);
+        $globalBudget = self::intEnv('OD_DELETE_RECONCILE_GLOBAL_BUDGET', self::GLOBAL_BUDGET_SECONDS);
+        $globalDeadline = $globalBudget > 0 ? time() + $globalBudget : PHP_INT_MAX;
         $summary = ['checked' => 0, 'skipped_fresh' => 0, 'deferred' => 0,
-                    'locked' => 0, 'errors' => 0, 'verified' => 0,
-                    'missing' => 0, 'confirmed' => 0, 'aborted' => 0];
+                    'budget_deferred' => 0, 'locked' => 0, 'errors' => 0,
+                    'verified' => 0, 'missing' => 0, 'confirmed' => 0, 'aborted' => 0];
 
         $conns = $pdo->query("
             SELECT * FROM integration_connections
@@ -142,6 +173,12 @@ class IntegrationDeleteReconcile {
         ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         foreach ($conns as $connection) {
+            // Whole-invocation budget: later connections wait for the next
+            // worker tick so the sweep can never crowd out event drains.
+            if (time() >= $globalDeadline) {
+                $summary['budget_deferred']++;
+                continue;
+            }
             $connectionId = (int)$connection['id'];
             $cfg = self::reconcileConfig($connection);
             $now = time();
@@ -215,6 +252,7 @@ class IntegrationDeleteReconcile {
         $budget       = self::intEnv('OD_DELETE_RECONCILE_TIME_BUDGET', self::TIME_BUDGET_SECONDS);
         $confirmReq   = max(1, self::intEnv('OD_DELETE_RECONCILE_CONFIRMATIONS', self::CONFIRMATIONS_REQUIRED));
         $reconfirmGap = self::intEnv('OD_DELETE_RECONCILE_RECONFIRM_GAP', self::RECONFIRM_GAP_SECONDS);
+        $maxMissing   = max(1, self::intEnv('OD_DELETE_RECONCILE_MAX_MISSING', self::MAX_MISSING_PER_PASS));
         $deadline     = time() + $budget;
 
         $out = ['verified' => 0, 'missing' => 0, 'confirmed' => 0,
@@ -225,7 +263,36 @@ class IntegrationDeleteReconcile {
         $abortCategory = null;
         $resumeAt = null;
 
-        while ($processed < $batch && time() < $deadline) {
+        // POSITIVE CONTROL: one clean list-read proves the API responds
+        // correctly BEFORE any 404 is trusted as a deletion. A provider
+        // state that 404s everything (credential/permission/API change)
+        // fails the control and aborts the pass; a genuine mass deletion
+        // still passes (an empty list is a healthy response), bounded by
+        // MAX_MISSING_PER_PASS below.
+        try {
+            $adapter->verifyApiReadable($credentials);
+        } catch (OpenDentalApiException $e) {
+            if ($e->category === 'not_found') {
+                $lastError = 'no_positive_control: list read returned not_found';
+                $abortCategory = 'no_positive_control';
+            } else {
+                $lastError = 'control_' . $e->category . ': ' . substr($e->getMessage(), 0, 180);
+                $abortCategory = $e->category;
+            }
+            $backoff = ($e->category === 'rate_limited' && ($e->retryAfterSeconds ?? 0) > 0)
+                ? min(3600, (int)$e->retryAfterSeconds)
+                : ($abortCategory === 'no_positive_control'
+                    ? self::SUSPICIOUS_BACKOFF_SECONDS : self::BACKOFF_SECONDS);
+            $resumeAt = gmdate('Y-m-d H:i:s', time() + $backoff);
+            $out['aborted'] = true;
+        } catch (Throwable $e) {
+            $lastError = 'control_unexpected: ' . substr($e->getMessage(), 0, 180);
+            $abortCategory = 'unexpected_response';
+            $resumeAt = gmdate('Y-m-d H:i:s', time() + self::BACKOFF_SECONDS);
+            $out['aborted'] = true;
+        }
+
+        while (!$out['aborted'] && $processed < $batch && time() < $deadline) {
             $stmt = $pdo->prepare("
                 SELECT id, external_id, upstream_missing_count, upstream_missing_checked_at
                 FROM integration_entity_mappings
@@ -302,6 +369,16 @@ class IntegrationDeleteReconcile {
                 // Candidate deletion: one independent observation per pass.
                 // A re-observation inside RECONFIRM_GAP does not stack.
                 $out['missing']++;
+                if ($out['missing'] > $maxMissing) {
+                    // Mass-missing is a provider-side anomaly or a genuine
+                    // mass deletion - either way it needs human review via
+                    // the alert, not an automated marking run.
+                    $lastError = 'mass_missing: ' . $out['missing'] . ' missing observations in one pass';
+                    $abortCategory = 'mass_missing';
+                    $resumeAt = gmdate('Y-m-d H:i:s', time() + self::SUSPICIOUS_BACKOFF_SECONDS);
+                    $out['aborted'] = true;
+                    break 2;
+                }
                 $checkedAt = strtotime((string)($mapping['upstream_missing_checked_at'] ?? '')) ?: 0;
                 $priorCount = (int)($mapping['upstream_missing_count'] ?? 0);
                 if ($priorCount > 0 && $checkedAt > 0 && (time() - $checkedAt) < $reconfirmGap) {
