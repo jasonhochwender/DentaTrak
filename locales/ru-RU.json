@@ -15,7 +15,8 @@
         "expiring_subtext": "Нажмите ниже, чтобы продолжить работу, иначе сеанс будет завершён автоматически.",
         "logout_now": "Выйти сейчас",
         "stay_logged_in": "Остаться в системе",
-        "extended": "Сеанс продлён. Вы можете продолжить работу."
+        "extended": "Сеанс продлён. Вы можете продолжить работу.",
+        "time_remaining_announce": "      {count} ."
     },
     "users": {
         "users": "Пользователи",
@@ -2906,6 +2907,38 @@
                 "revoke_success_title": "Сеансы завершены",
                 "revoke_success": "Сеансы вашего аккаунта завершены во всех других браузерах и на всех устройствах.",
                 "revoke_error": "Не удалось завершить другие сеансы. Повторите попытку."
+            },
+            "session_timeout": {
+                "title": "- ",
+                "description": ",            .   ,      .",
+                "label": "  ",
+                "option": {
+                    "default": "    () - {value}",
+                    "1800": "30 ",
+                    "3600": "1 ",
+                    "7200": "2 ",
+                    "14400": "4 ",
+                    "28800": "8 ",
+                    "43200": "12 "
+                },
+                "effective": " -: {value}",
+                "practice_locked": "  ,     - ;   .",
+                "customization_disabled": "      - .",
+                "save": " ",
+                "saved": " -  .",
+                "error": "   - .  ."
+            },
+            "practice_session_policy": {
+                "title": "-  ",
+                "description": "          ,     .",
+                "default_label": "-   ",
+                "customize_label": "   - ",
+                "customize_description": " ,    -    .  ,      .",
+                "max_label": "  -",
+                "save": " ",
+                "saved": " -   .",
+                "error": "    - .  .",
+                "default_exceeds_max": "       ."
             }
         },
         "data_privacy": {

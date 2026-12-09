@@ -14,11 +14,21 @@ $sessionTimeout = (int)(getenv('SESSION_TIMEOUT') ?: ($_ENV['SESSION_TIMEOUT'] ?
 $sessionTimeout = max(300, min(86400, $sessionTimeout)); // clamp between 5 min and 24 hours
 $sessionWarningTime = (int)(getenv('SESSION_WARNING_TIME') ?: ($_ENV['SESSION_WARNING_TIME'] ?? 300));
 $sessionWarningTime = max(60, min($sessionTimeout - 60, $sessionWarningTime)); // at least 60s, before timeout
-$sessionGcLifetime = (int)($sessionTimeout * 1.5);
+// Absolute session ceiling (login-to-logout, regardless of activity). Finite
+// and separate from the inactivity window so an extended inactivity policy
+// can never produce an unbounded session. Default 24h; deployment-tunable.
+$sessionAbsoluteLifetime = (int)(getenv('SESSION_ABSOLUTE_LIFETIME') ?: ($_ENV['SESSION_ABSOLUTE_LIFETIME'] ?? 86400));
+$sessionAbsoluteLifetime = max(3600, min(604800, $sessionAbsoluteLifetime)); // clamp 1h - 7d
+// The storage-layer expiry must outlive the LONGEST selectable inactivity
+// window (12h) plus margin, not merely the deployment default: an idle user
+// produces no session writes, so a too-short gc_maxlifetime silently deletes
+// the row mid-window and logs them out early.
+$sessionGcLifetime = max((int)($sessionTimeout * 1.5), 46800);
 
-define('SESSION_TIMEOUT', $sessionTimeout);        // inactivity timeout (default 60 minutes)
+define('SESSION_TIMEOUT', $sessionTimeout);        // deployment inactivity default (60 minutes unless overridden)
 define('SESSION_WARNING_TIME', $sessionWarningTime); // warning before timeout (default 5 minutes)
-define('SESSION_GC_LIFETIME', $sessionGcLifetime);  // must exceed timeout to allow keepalive
+define('SESSION_ABSOLUTE_LIFETIME', $sessionAbsoluteLifetime); // finite absolute session cap
+define('SESSION_GC_LIFETIME', $sessionGcLifetime);  // must exceed the max selectable inactivity window
 define('UPLOAD_PING_WINDOW', $sessionTimeout);      // upload keepalive is only valid for the current inactivity window
 
 // Set GC lifetime before appConfig.php starts the session so the PDO handler picks it up
@@ -28,6 +38,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Load app configuration and start the session with the shared PDO handler
 require_once __DIR__ . '/appConfig.php';
+require_once __DIR__ . '/session-policy.php';
 
 // Legacy remember-me authentication cookies are no longer issued or accepted
 // anywhere - "Remember my email" only pre-fills the login form. Clear the
@@ -103,6 +114,42 @@ function expireInactivitySession() {
 }
 
 /**
+ * The session's effective inactivity window, resolved per request from the
+ * centralized policy (practice default -> member preference within the
+ * practice maximum). Falls back to the deployment SESSION_TIMEOUT when no
+ * user/practice context exists (pre-auth, pending 2FA, missing schema).
+ */
+function getEffectiveSessionTimeout() {
+    $pdo = $GLOBALS['pdo'] ?? null;
+    if (!$pdo instanceof PDO || empty($_SESSION['db_user_id'])) {
+        return SESSION_TIMEOUT;
+    }
+    return SessionTimeoutPolicy::resolve(
+        $pdo,
+        (int)$_SESSION['db_user_id'],
+        isset($_SESSION['current_practice_id']) ? (int)$_SESSION['current_practice_id'] : null
+    );
+}
+
+/**
+ * Absolute session age cap: login-to-logout regardless of activity.
+ * @return int Seconds since the session was created
+ */
+function getSessionAbsoluteAge() {
+    // Sessions predating the absolute-lifetime stamp are stamped lazily at
+    // their first post-feature request so they are not force-expired en masse.
+    // Anonymous sessions carry no stamp - the absolute cap only applies to
+    // authenticated sessions.
+    if (empty($_SESSION['db_user_id'])) {
+        return 0;
+    }
+    if (empty($_SESSION['session_created_at'])) {
+        $_SESSION['session_created_at'] = time();
+    }
+    return time() - (int)$_SESSION['session_created_at'];
+}
+
+/**
  * Check if session has timed out due to inactivity
  * @return bool True if session is still valid, false if timed out
  */
@@ -114,11 +161,17 @@ function checkSessionTimeout() {
         return true;
     }
 
+    // Finite absolute lifetime applies even to continuously-active sessions.
+    if (getSessionAbsoluteAge() > SESSION_ABSOLUTE_LIFETIME) {
+        expireInactivitySession();
+        return false;
+    }
+
     $lastReference = getSessionInactivityReference();
     if ($lastReference > 0) {
         $inactiveTime = time() - $lastReference;
 
-        if ($inactiveTime > SESSION_TIMEOUT) {
+        if ($inactiveTime > getEffectiveSessionTimeout()) {
             // Session has timed out - destroy it. The user must complete a
             // full credential login again; nothing restores access silently.
             expireInactivitySession();
@@ -135,12 +188,16 @@ function checkSessionTimeout() {
  */
 function getSessionTimeRemaining() {
     $lastReference = getSessionInactivityReference();
+    $timeout = getEffectiveSessionTimeout();
     if ($lastReference <= 0) {
-        return SESSION_TIMEOUT;
+        $remaining = $timeout;
+    } else {
+        $remaining = max(0, $timeout - (time() - $lastReference));
     }
-
-    $elapsed = time() - $lastReference;
-    return max(0, SESSION_TIMEOUT - $elapsed);
+    // The absolute cap can expire an otherwise-active session sooner than
+    // the inactivity window would.
+    $absoluteRemaining = SESSION_ABSOLUTE_LIFETIME - getSessionAbsoluteAge();
+    return max(0, min($remaining, $absoluteRemaining));
 }
 
 // Check for session timeout (only for logged-in users)

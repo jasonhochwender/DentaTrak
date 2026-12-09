@@ -109,6 +109,7 @@ node_modules/
 !/tests/download-zip-memory-test.php
 !/tests/download-zip-headers-test.php
 !/tests/session-timeout-test.php
+!/tests/session-timeout-policy-test.php
 !/tests/session-timeout-js-test.js
 !/tests/session-remember-timeout-test.php
 !/tests/session-timeout-page-coverage-test.php

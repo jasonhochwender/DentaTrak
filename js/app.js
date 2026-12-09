@@ -15353,6 +15353,127 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
 
+    // ---- Session inactivity timeout (member preference + practice policy) ----
+    var userSessionTimeout = document.getElementById('userSessionTimeout');
+    var saveSessionTimeoutBtn = document.getElementById('saveSessionTimeoutBtn');
+    var practiceSessionDefault = document.getElementById('practiceSessionDefault');
+    var practiceSessionCustomize = document.getElementById('practiceSessionCustomize');
+    var practiceSessionMax = document.getElementById('practiceSessionMax');
+    var practiceSessionMaxField = document.getElementById('practiceSessionMaxField');
+    var savePracticeSessionPolicyBtn = document.getElementById('savePracticeSessionPolicyBtn');
+    var sessionPolicyBusy = false;
+
+    function stShow(el, msg) {
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.display = msg ? '' : 'none';
+    }
+    function sessionTimeoutError() { return document.getElementById('sessionTimeoutError'); }
+    function sessionTimeoutSuccess() { return document.getElementById('sessionTimeoutSuccess'); }
+    function practicePolicyError() { return document.getElementById('practiceSessionPolicyError'); }
+    function practicePolicySuccess() { return document.getElementById('practiceSessionPolicySuccess'); }
+
+    if (saveSessionTimeoutBtn && userSessionTimeout) {
+      saveSessionTimeoutBtn.addEventListener('click', function() {
+        if (sessionPolicyBusy) return;
+        sessionPolicyBusy = true;
+        saveSessionTimeoutBtn.disabled = true;
+        stShow(sessionTimeoutError(), '');
+        stShow(sessionTimeoutSuccess(), '');
+        fetch('api/user-session-timeout.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          credentials: 'same-origin',
+          body: JSON.stringify({ timeout: userSessionTimeout.value })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.success) {
+            stShow(sessionTimeoutSuccess(), data.message || '');
+            var eff = document.getElementById('sessionTimeoutEffective');
+            if (eff && data.effective) {
+              var label = null;
+              for (var i = 0; i < userSessionTimeout.options.length; i++) {
+                if (parseInt(userSessionTimeout.options[i].value, 10) === data.effective) {
+                  label = userSessionTimeout.options[i].text;
+                  break;
+                }
+              }
+              if (label) {
+                eff.textContent = eff.textContent.replace(/:.*$/, ': ' + label);
+              }
+            }
+          } else {
+            stShow(sessionTimeoutError(), data.message || t('settings.security.session_timeout.error'));
+          }
+        })
+        .catch(function() { stShow(sessionTimeoutError(), t('settings.security.session_timeout.error')); })
+        .finally(function() {
+          sessionPolicyBusy = false;
+          saveSessionTimeoutBtn.disabled = false;
+        });
+      });
+    }
+
+    function practiceSessionPolicyLoad() {
+      if (!practiceSessionDefault) return;
+      fetch('api/practice-session-policy.php?action=status', { credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.success) { stShow(practicePolicyError(), data.message || t('settings.security.practice_session_policy.error')); return; }
+          practiceSessionDefault.value = String(data.default);
+          practiceSessionCustomize.checked = !!data.customize;
+          if (data.max) practiceSessionMax.value = String(data.max);
+          practiceSessionMaxField.style.display = data.customize ? '' : 'none';
+          practiceSessionDefault.disabled = false;
+          practiceSessionCustomize.disabled = false;
+          savePracticeSessionPolicyBtn.disabled = false;
+        })
+        .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); });
+    }
+
+    if (practiceSessionCustomize) {
+      practiceSessionCustomize.addEventListener('change', function() {
+        practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
+      });
+    }
+
+    if (savePracticeSessionPolicyBtn) {
+      savePracticeSessionPolicyBtn.addEventListener('click', function() {
+        if (sessionPolicyBusy) return;
+        sessionPolicyBusy = true;
+        savePracticeSessionPolicyBtn.disabled = true;
+        stShow(practicePolicyError(), '');
+        stShow(practicePolicySuccess(), '');
+        fetch('api/practice-session-policy.php?action=update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            default: parseInt(practiceSessionDefault.value, 10),
+            customize: practiceSessionCustomize.checked,
+            max: practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : null
+          })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (data.success) {
+            stShow(practicePolicySuccess(), data.message || '');
+            practiceSessionPolicyLoad();
+          } else {
+            stShow(practicePolicyError(), data.message || t('settings.security.practice_session_policy.error'));
+            practiceSessionPolicyLoad(); // revert UI to server truth
+          }
+        })
+        .catch(function() { stShow(practicePolicyError(), t('settings.security.practice_session_policy.error')); })
+        .finally(function() {
+          sessionPolicyBusy = false;
+          savePracticeSessionPolicyBtn.disabled = false;
+        });
+      });
+      practiceSessionPolicyLoad();
+    }
+
     if (practiceRequire2fa) {
       practiceRequire2fa.disabled = true; // until status loads
       practice2faLoadStatus();

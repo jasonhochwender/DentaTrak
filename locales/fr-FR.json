@@ -1293,6 +1293,38 @@
                 "revoke_success_title": "Déconnecté",
                 "revoke_success": "Votre compte a été déconnecté sur tous les autres navigateurs et appareils.",
                 "revoke_error": "Impossible de déconnecter les autres sessions. Veuillez réessayer."
+            },
+            "session_timeout": {
+                "title": "Expiration de session",
+                "description": "Choisissez combien de temps vous pouvez rester connecté sans activité avant d'être déconnecté automatiquement. Il s'agit d'une période d'inactivité, et non d'une limite de la durée totale de connexion.",
+                "label": "Me déconnecter après",
+                "option": {
+                    "default": "Défaut du cabinet (recommandé) - {value}",
+                    "1800": "30 minutes",
+                    "3600": "1 heure",
+                    "7200": "2 heures",
+                    "14400": "4 heures",
+                    "28800": "8 heures",
+                    "43200": "12 heures"
+                },
+                "effective": "Votre délai actuel : {value}",
+                "practice_locked": "Votre cabinet exige que tous les membres utilisent le délai du cabinet; la sélection individuelle n'est pas disponible.",
+                "customization_disabled": "Votre cabinet n'autorise pas les préférences individuelles de délai de session.",
+                "save": "Enregistrer la préférence",
+                "saved": "Préférence de délai de session enregistrée.",
+                "error": "Impossible d'enregistrer votre délai de session. Veuillez réessayer."
+            },
+            "practice_session_policy": {
+                "title": "Délai de session du cabinet",
+                "description": "Définissez la période d'inactivité avant déconnexion pour tous les membres du cabinet, et s'ils peuvent choisir la leur.",
+                "default_label": "Délai d'inactivité par défaut",
+                "customize_label": "Permettre aux membres de personnaliser leur délai de session",
+                "customize_description": "Lorsque activé, les membres peuvent choisir un délai jusqu'au maximum ci-dessous. Lorsque désactivé, tous utilisent le défaut du cabinet.",
+                "max_label": "Délai maximal permis",
+                "save": "Enregistrer la politique",
+                "saved": "Politique de délai de session enregistrée.",
+                "error": "Impossible d'enregistrer la politique de délai de session. Veuillez réessayer.",
+                "default_exceeds_max": "Le défaut du cabinet ne peut pas dépasser le maximum permis."
             }
         },
         "data_privacy": {
@@ -3899,7 +3931,8 @@
         "expiring_subtext": "Cliquez ci-dessous pour continuer à travailler, sinon vous serez déconnecté automatiquement.",
         "logout_now": "Se déconnecter maintenant",
         "stay_logged_in": "Rester connecté",
-        "extended": "Session prolongée. Vous pouvez continuer à travailler."
+        "extended": "Session prolongée. Vous pouvez continuer à travailler.",
+        "time_remaining_announce": "Déconnexion automatique dans {count} minute(s)"
     },
     "comments": {
         "mentions_loading": "Chargement des utilisateurs...",

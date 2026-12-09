@@ -16,6 +16,7 @@
   var sessionCheckGeneration = 0;
 
   var warningModal = null;
+  var previouslyFocusedElement = null;
   var countdownInterval = null;
   var lastActivityTime = Date.now();
   var isWarningShown = false;
@@ -185,26 +186,32 @@
     if (isWarningShown) return;
     isWarningShown = true;
 
-    // Create modal
+    // Create modal (alertdialog: the countdown is time-critical and must be
+    // announced immediately by assistive technology)
     warningModal = document.createElement('div');
     warningModal.id = 'sessionTimeoutModal';
+    warningModal.setAttribute('role', 'alertdialog');
+    warningModal.setAttribute('aria-modal', 'true');
+    warningModal.setAttribute('aria-labelledby', 'sessionTimeoutTitle');
+    warningModal.setAttribute('aria-describedby', 'sessionTimeoutDesc');
     warningModal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100000; display: flex; align-items: center; justify-content: center;';
 
     var content = document.createElement('div');
     content.style.cssText = 'background: white; border-radius: 12px; padding: 32px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.3);';
 
     content.innerHTML =
-      '<div style="width: 64px; height: 64px; background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">' +
+      '<div style="width: 64px; height: 64px; background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;" aria-hidden="true">' +
         '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
           '<circle cx="12" cy="12" r="10"/>' +
           '<polyline points="12 6 12 12 16 14"/>' +
         '</svg>' +
       '</div>' +
-      '<h2 style="margin: 0 0 12px; font-size: 1.4rem; color: #1f2937;">' + t('session.expiring_title') + '</h2>' +
-      '<p style="margin: 0 0 8px; color: #6b7280; font-size: 1rem;">' +
+      '<h2 id="sessionTimeoutTitle" style="margin: 0 0 12px; font-size: 1.4rem; color: #1f2937;">' + t('session.expiring_title') + '</h2>' +
+      '<p id="sessionTimeoutDesc" style="margin: 0 0 8px; color: #6b7280; font-size: 1rem;">' +
         t('session.expiring_text') +
       '</p>' +
-      '<div id="sessionCountdown" style="font-size: 2rem; font-weight: 700; color: #d97706; margin: 16px 0;"></div>' +
+      '<div id="sessionCountdown" role="timer" aria-hidden="true" style="font-size: 2rem; font-weight: 700; color: #d97706; margin: 16px 0;"></div>' +
+      '<div id="sessionCountdownAnnounce" class="sr-only" aria-live="polite" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;"></div>' +
       '<p style="margin: 0 0 24px; color: #9ca3af; font-size: 0.9rem;">' +
         t('session.expiring_subtext') +
       '</p>' +
@@ -215,6 +222,14 @@
 
     warningModal.appendChild(content);
     document.body.appendChild(warningModal);
+
+    // Move focus into the dialog so keyboard and screen-reader users land on
+    // the actionable control; keep it simple - only two buttons exist.
+    previouslyFocusedElement = document.activeElement;
+    var extendFocusBtn = document.getElementById('sessionExtendBtn');
+    if (extendFocusBtn && typeof extendFocusBtn.focus === 'function') {
+      extendFocusBtn.focus();
+    }
 
     // Start countdown
     startCountdown(timeRemaining);
@@ -247,6 +262,13 @@
         countdownEl.textContent = minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
       }
 
+      // Announce only at minute boundaries (and the final 30s) so the live
+      // region doesn't fire every second.
+      var announceEl = document.getElementById('sessionCountdownAnnounce');
+      if (announceEl && (seconds === 0 || (minutes === 0 && seconds === 30))) {
+        announceEl.textContent = t('session.time_remaining_announce', { count: Math.max(1, minutes) });
+      }
+
       if (remaining <= 0) {
         // The client-side countdown reached zero, but the real decision is
         // made by the server. Ask the server immediately instead of assuming
@@ -276,6 +298,11 @@
     if (warningModal && warningModal.parentNode) {
       warningModal.parentNode.removeChild(warningModal);
       warningModal = null;
+    }
+
+    if (previouslyFocusedElement && typeof previouslyFocusedElement.focus === 'function') {
+      previouslyFocusedElement.focus();
+      previouslyFocusedElement = null;
     }
   }
 

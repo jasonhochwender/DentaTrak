@@ -159,7 +159,8 @@
         "expiring_subtext": "Klicken Sie unten, um weiterzuarbeiten, oder Sie werden automatisch abgemeldet.",
         "logout_now": "Jetzt abmelden",
         "stay_logged_in": "Angemeldet bleiben",
-        "extended": "Sitzung verlängert. Sie können weiterarbeiten."
+        "extended": "Sitzung verlängert. Sie können weiterarbeiten.",
+        "time_remaining_announce": "Automatische Abmeldung in {count} Minute(n)"
     },
     "users": {
         "users": "Benutzer",
@@ -2947,6 +2948,38 @@
                 "revoke_success_title": "Abgemeldet",
                 "revoke_success": "Ihr Konto wurde auf allen anderen Browsern und Geräten abgemeldet.",
                 "revoke_error": "Andere Sitzungen konnten nicht abgemeldet werden. Bitte versuchen Sie es erneut."
+            },
+            "session_timeout": {
+                "title": "Sitzungs-Timeout",
+                "description": "Legen Sie fest, wie lange Sie ohne Aktivität angemeldet bleiben, bevor Sie automatisch abgemeldet werden. Dies ist eine Inaktivitätsdauer, keine Begrenzung der Gesamtanmeldedauer.",
+                "label": "Abmelden nach",
+                "option": {
+                    "default": "Praxis-Standard (empfohlen) - {value}",
+                    "1800": "30 Minuten",
+                    "3600": "1 Stunde",
+                    "7200": "2 Stunden",
+                    "14400": "4 Stunden",
+                    "28800": "8 Stunden",
+                    "43200": "12 Stunden"
+                },
+                "effective": "Ihr aktuelles Timeout: {value}",
+                "practice_locked": "Ihre Praxis verlangt, dass alle Mitglieder das Praxis-Timeout verwenden; eine individuelle Auswahl ist nicht verfügbar.",
+                "customization_disabled": "Ihre Praxis erlaubt keine individuellen Sitzungs-Timeout-Einstellungen.",
+                "save": "Einstellung speichern",
+                "saved": "Sitzungs-Timeout-Einstellung gespeichert.",
+                "error": "Das Sitzungs-Timeout konnte nicht gespeichert werden. Bitte erneut versuchen."
+            },
+            "practice_session_policy": {
+                "title": "Praxis-Sitzungs-Timeout",
+                "description": "Legen Sie die Inaktivitätsdauer bis zur Abmeldung für die gesamte Praxis fest und ob Mitglieder ihre eigene wählen dürfen.",
+                "default_label": "Standard-Inaktivitätsdauer",
+                "customize_label": "Mitgliedern erlauben, ihr Sitzungs-Timeout anzupassen",
+                "customize_description": "Bei Aktivierung können Mitglieder ein Timeout bis zum Maximum unten wählen. Bei Deaktivierung gilt der Praxis-Standard für alle.",
+                "max_label": "Maximal zulässiges Timeout",
+                "save": "Richtlinie speichern",
+                "saved": "Praxis-Sitzungs-Timeout-Richtlinie gespeichert.",
+                "error": "Die Richtlinie konnte nicht gespeichert werden. Bitte erneut versuchen.",
+                "default_exceeds_max": "Der Praxis-Standard darf das zulässige Maximum nicht überschreiten."
             }
         },
         "data_privacy": {

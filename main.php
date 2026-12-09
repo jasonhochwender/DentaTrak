@@ -4495,6 +4495,38 @@ endif;
                           </button>
                           <div id="signOutSessionsError" class="form-error" style="display: none;" role="alert"></div>
                         </div>
+
+                        <!-- Session Inactivity Timeout Preference -->
+                        <?php
+                        $stPolicy = SessionTimeoutPolicy::practicePolicy($pdo, (int)$currentPracticeId);
+                        $stUserPref = SessionTimeoutPolicy::userPreference($pdo, (int)($_SESSION['db_user_id'] ?? 0));
+                        $stEffective = SessionTimeoutPolicy::resolve($pdo, (int)($_SESSION['db_user_id'] ?? 0), (int)$currentPracticeId);
+                        $stAllowed = SessionTimeoutPolicy::allowedUserOptions($pdo, (int)$currentPracticeId);
+                        $stLabel = function (int $s): string { return t('settings.security.session_timeout.option.' . $s); };
+                        ?>
+                        <div class="security-section">
+                          <h4 class="subsection-title"><?php echo t('settings.security.session_timeout.title'); ?><span class="settings-scope"><?php echo t('settings.display.scope.account'); ?></span></h4>
+                          <p class="section-description"><?php echo t('settings.security.session_timeout.description'); ?></p>
+                          <?php if ($stPolicy[1]): /* customization allowed */ ?>
+                          <div class="form-field">
+                            <label for="userSessionTimeout"><?php echo t('settings.security.session_timeout.label'); ?></label>
+                            <select id="userSessionTimeout" name="userSessionTimeout" class="form-select">
+                              <option value="practice_default" <?php echo $stUserPref === null ? 'selected' : ''; ?>><?php echo t('settings.security.session_timeout.option.default', ['value' => $stLabel($stPolicy[0])]); ?></option>
+                              <?php foreach ($stAllowed as $opt): ?>
+                              <option value="<?php echo (int)$opt; ?>" <?php echo $stUserPref === $opt ? 'selected' : ''; ?>><?php echo $stLabel($opt); ?></option>
+                              <?php endforeach; ?>
+                            </select>
+                          </div>
+                          <?php else: ?>
+                          <p class="section-description" id="sessionTimeoutLocked"><?php echo t('settings.security.session_timeout.practice_locked'); ?></p>
+                          <?php endif; ?>
+                          <p class="section-description" id="sessionTimeoutEffective"><?php echo t('settings.security.session_timeout.effective', ['value' => $stLabel($stEffective)]); ?></p>
+                          <div id="sessionTimeoutError" class="form-error" style="display: none;" role="alert"></div>
+                          <div id="sessionTimeoutSuccess" class="form-success" style="display: none;" role="status"></div>
+                          <?php if ($stPolicy[1]): ?>
+                          <button type="button" id="saveSessionTimeoutBtn" class="btn-secondary"><?php echo t('settings.security.session_timeout.save'); ?></button>
+                          <?php endif; ?>
+                        </div>
                         <?php if ($isCurrentUserPracticeAdmin): ?>
                         <!-- Practice-Wide 2FA Enforcement (owner/admin only) -->
                         <div class="security-section practice-2fa-section">
@@ -4523,6 +4555,36 @@ endif;
                           </div>
                           <div id="practice2faError" class="form-error" style="display: none;"></div>
                           <div id="practice2faSuccess" class="form-success" style="display: none;"></div>
+                        </div>
+
+                        <!-- Practice Session Timeout Policy (owner/admin only) -->
+                        <div class="security-section">
+                          <h4 class="subsection-title"><?php echo t('settings.security.practice_session_policy.title'); ?><span class="settings-scope"><?php echo t('settings.display.scope.practice'); ?></span></h4>
+                          <p class="section-description"><?php echo t('settings.security.practice_session_policy.description'); ?></p>
+                          <div class="form-field">
+                            <label for="practiceSessionDefault"><?php echo t('settings.security.practice_session_policy.default_label'); ?></label>
+                            <select id="practiceSessionDefault" name="practiceSessionDefault" class="form-select" disabled>
+                              <?php foreach (SessionTimeoutPolicy::OPTIONS as $opt): ?>
+                              <option value="<?php echo (int)$opt; ?>" <?php echo $stPolicy[0] === $opt ? 'selected' : ''; ?>><?php echo $stLabel($opt); ?></option>
+                              <?php endforeach; ?>
+                            </select>
+                          </div>
+                          <div class="option-row">
+                            <label for="practiceSessionCustomize"><?php echo t('settings.security.practice_session_policy.customize_label'); ?></label>
+                            <input type="checkbox" id="practiceSessionCustomize" name="practiceSessionCustomize" <?php echo $stPolicy[1] ? 'checked' : ''; ?> disabled>
+                          </div>
+                          <p class="section-description"><?php echo t('settings.security.practice_session_policy.customize_description'); ?></p>
+                          <div class="form-field" id="practiceSessionMaxField" <?php echo $stPolicy[1] ? '' : 'style="display: none;"'; ?>>
+                            <label for="practiceSessionMax"><?php echo t('settings.security.practice_session_policy.max_label'); ?></label>
+                            <select id="practiceSessionMax" name="practiceSessionMax" class="form-select">
+                              <?php foreach (SessionTimeoutPolicy::OPTIONS as $opt): ?>
+                              <option value="<?php echo (int)$opt; ?>" <?php echo ($stPolicy[2] ?? $stPolicy[0]) === $opt ? 'selected' : ''; ?>><?php echo $stLabel($opt); ?></option>
+                              <?php endforeach; ?>
+                            </select>
+                          </div>
+                          <div id="practiceSessionPolicyError" class="form-error" style="display: none;" role="alert"></div>
+                          <div id="practiceSessionPolicySuccess" class="form-success" style="display: none;" role="status"></div>
+                          <button type="button" id="savePracticeSessionPolicyBtn" class="btn-secondary" disabled><?php echo t('settings.security.practice_session_policy.save'); ?></button>
                         </div>
                         <?php endif; ?>
                       </div>

@@ -1293,6 +1293,38 @@
                 "revoke_success_title": "Signed out",
                 "revoke_success": "Your account has been signed out on all other browsers and devices.",
                 "revoke_error": "Unable to sign out other sessions. Please try again."
+            },
+            "session_timeout": {
+                "title": "Session Timeout",
+                "description": "Choose how long you can stay signed in while inactive. This is a period of inactivity, not a limit on your total time signed in.",
+                "label": "Sign me out after",
+                "option": {
+                    "default": "Practice default (recommended) - {value}",
+                    "1800": "30 minutes",
+                    "3600": "1 hour",
+                    "7200": "2 hours",
+                    "14400": "4 hours",
+                    "28800": "8 hours",
+                    "43200": "12 hours"
+                },
+                "effective": "Your current timeout: {value}",
+                "practice_locked": "Your practice requires all members to use the practice timeout, so individual selection is not available.",
+                "customization_disabled": "Your practice does not allow individual session timeout preferences.",
+                "save": "Save Preference",
+                "saved": "Session timeout preference saved.",
+                "error": "Unable to save your session timeout. Please try again."
+            },
+            "practice_session_policy": {
+                "title": "Practice Session Timeout",
+                "description": "Set the sign-out period of inactivity that applies to everyone in this practice, and whether members may choose their own.",
+                "default_label": "Default inactivity timeout",
+                "customize_label": "Allow members to customize their session timeout",
+                "customize_description": "When enabled, members may choose a timeout up to the maximum below. When disabled, everyone uses the practice default.",
+                "max_label": "Maximum permitted timeout",
+                "save": "Save Policy",
+                "saved": "Practice session timeout policy saved.",
+                "error": "Unable to save the practice session timeout policy. Please try again.",
+                "default_exceeds_max": "The practice default cannot be longer than the permitted maximum."
             }
         },
         "data_privacy": {
@@ -3982,7 +4014,8 @@
         "expiring_subtext": "Click below to continue working, or you'll be logged out automatically.",
         "logout_now": "Log Out Now",
         "stay_logged_in": "Stay Logged In",
-        "extended": "Session extended. You can continue working."
+        "extended": "Session extended. You can continue working.",
+        "time_remaining_announce": "{count} minute(s) until automatic logout"
     },
     "comments": {
         "mentions_loading": "Loading users...",

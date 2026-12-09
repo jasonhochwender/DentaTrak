@@ -1293,6 +1293,38 @@
                 "revoke_success_title": "Disconnesso",
                 "revoke_success": "Il tuo account è stato disconnesso su tutti gli altri browser e dispositivi.",
                 "revoke_error": "Impossibile disconnettere le altre sessioni. Riprova."
+            },
+            "session_timeout": {
+                "title": "Timeout sessione",
+                "description": "Scegli per quanto tempo puoi restare connesso senza attività prima della disconnessione automatica. È un periodo di inattività, non un limite alla durata totale della sessione.",
+                "label": "Disconnettimi dopo",
+                "option": {
+                    "default": "Predefinito dello studio (consigliato) - {value}",
+                    "1800": "30 minuti",
+                    "3600": "1 ora",
+                    "7200": "2 ore",
+                    "14400": "4 ore",
+                    "28800": "8 ore",
+                    "43200": "12 ore"
+                },
+                "effective": "Il tuo timeout attuale: {value}",
+                "practice_locked": "Lo studio richiede che tutti i membri usino il timeout dello studio; la selezione individuale non è disponibile.",
+                "customization_disabled": "Lo studio non consente preferenze individuali per il timeout di sessione.",
+                "save": "Salva preferenza",
+                "saved": "Preferenza timeout sessione salvata.",
+                "error": "Impossibile salvare il timeout di sessione. Riprova."
+            },
+            "practice_session_policy": {
+                "title": "Timeout sessione dello studio",
+                "description": "Imposta il periodo di inattività prima della disconnessione per tutto lo studio e se i membri possono scegliere il proprio.",
+                "default_label": "Timeout di inattività predefinito",
+                "customize_label": "Consenti ai membri di personalizzare il timeout di sessione",
+                "customize_description": "Se attivo, i membri possono scegliere un timeout fino al massimo sotto indicato. Se disattivo, tutti usano il predefinito dello studio.",
+                "max_label": "Timeout massimo consentito",
+                "save": "Salva criterio",
+                "saved": "Criterio timeout sessione dello studio salvato.",
+                "error": "Impossibile salvare il criterio di timeout sessione. Riprova.",
+                "default_exceeds_max": "Il predefinito dello studio non può superare il massimo consentito."
             }
         },
         "data_privacy": {
@@ -3899,7 +3931,8 @@
         "expiring_subtext": "Clicca qui sotto per continuare a lavorare, altrimenti verrai disconnesso automaticamente.",
         "logout_now": "Esci ora",
         "stay_logged_in": "Rimani connesso",
-        "extended": "Sessione prolungata. Puoi continuare a lavorare."
+        "extended": "Sessione prolungata. Puoi continuare a lavorare.",
+        "time_remaining_announce": "Disconnessione automatica tra {count} minuto/i"
     },
     "comments": {
         "mentions_loading": "Caricamento degli utenti...",
