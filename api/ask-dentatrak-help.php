@@ -644,7 +644,7 @@ function buildAskDentatrakOpenDentalHelp(string $menu, string $integrations, str
     $out = [];
     $out[] = <<<TXT
 {$provider} integration (all under "{$menu}" > "{$integrations}"):
-What it is: {$i('providers.open_dental.description')} Access {$planNote} - every practice on an active or trialing plan can connect; the card shows a lock notice when the practice is not subscribed. There is NO plan-tier restriction: Operate, Control and Scale all include the {$provider} integration - do not tell an Operate subscriber they must upgrade to use it.
+What it is: {$i('providers.open_dental.description')} Access {$planNote} - practices on the Control or Scale plan can connect, and eligible trials also qualify; the card shows a lock notice when the practice is not entitled. An Operate subscriber CANNOT use the integration while on Operate - tell them an upgrade to Control is required.
 TXT;
 
     /* --- Connect / setup flow, from the rendered step copy --- */
