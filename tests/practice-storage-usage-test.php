@@ -49,6 +49,17 @@ function assertTrue(string $name, bool $cond, string $ctx = ''): void {
     else { $failed++; echo "FAIL: {$name}" . ($ctx ? " ({$ctx})" : '') . "\n"; }
 }
 
+assertEq(
+    'encoded GCS logo object path extraction',
+    'logos/22/logo_abc.png',
+    practiceStorageLogoObjectPath('api/logo.php?p=' . rawurlencode('logos/22/logo_abc.png'))
+);
+assertEq(
+    'invalid logo object path rejected',
+    null,
+    practiceStorageLogoObjectPath('api/logo.php?p=' . rawurlencode('../secret'))
+);
+
 $tag = 'storaget_' . substr(uniqid(), -6);
 $pidA = 0; $pidB = 0;
 $createdFiles = [];

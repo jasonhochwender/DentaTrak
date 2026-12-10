@@ -229,6 +229,7 @@ try {
     if ($subMetrics['trial_ending_14d']) $attention[] = ['kind' => 'trials_ending', 'count' => $subMetrics['trial_ending_14d'], 'label' => 'trials expire within 14 days', 'link' => 'admin-practices.php?subscription=trialing&trial_window=14'];
     if ($subMetrics['trial_expired']) $attention[] = ['kind' => 'trial_expired', 'count' => $subMetrics['trial_expired'], 'label' => 'expired trials without conversion', 'link' => 'admin-practices.php?subscription=trial_expired'];
     if ($integrationIssues) $attention[] = ['kind' => 'integration_issues', 'count' => $integrationIssues, 'label' => $integrationIssues === 1 ? 'practice has integration errors or stopped sync' : 'practices have integration errors or stopped sync', 'link' => 'admin-practices.php?integration=issue'];
+    if ($integrationDegraded) $attention[] = ['kind' => 'integration_degraded', 'count' => $integrationDegraded, 'label' => $integrationDegraded === 1 ? 'practice needs integration attention' : 'practices need integration attention', 'link' => 'admin-practices.php?integration=degraded'];
     // Attention links use the same demo/test scope as business metrics; the
     // platform storage totals above intentionally remain all-scope because
     // demo files still consume real storage.
@@ -245,7 +246,7 @@ try {
         $inv = $caseInventory[$pid] ?? [];
         if (!ovDateActive($inv['last_activity_at'] ?? null)) $inactiveOperational++;
     }
-    if ($inactiveOperational > 0) $attention[] = ['kind' => 'inactive_activity', 'count' => $inactiveOperational, 'label' => $inactiveOperational === 1 ? 'practice has no practice-specific activity in 30 days' : 'practices have no practice-specific activity in 30 days', 'link' => 'admin-practices.php?activity=inactive30'];
+    if ($inactiveOperational > 0) $attention[] = ['kind' => 'inactive_activity', 'count' => $inactiveOperational, 'label' => $inactiveOperational === 1 ? 'practice has no practice-specific activity in 30 days' : 'practices have no practice-specific activity in 30 days', 'link' => 'admin-practices.php?activity=inactive30&active=1'];
     $metrics['attention'] = $attention;
     $metrics['alerts'] = $attention; // backward-compatible shape
 

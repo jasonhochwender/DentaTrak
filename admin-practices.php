@@ -572,12 +572,13 @@ $userEmail = $_SESSION['user_email'] ?? '';
 
         .users-table th,
         .users-table td {
-            padding: 8px 10px;
+            padding: 5px 7px;
             text-align: left;
             border-bottom: 1px solid #e5e7eb;
             white-space: normal;
             overflow-wrap: anywhere;
-            vertical-align: top;
+            vertical-align: middle;
+            line-height: 1.25;
         }
         .users-table th:nth-child(1), .users-table td:nth-child(1) { width: 16%; }
         .users-table th:nth-child(2), .users-table td:nth-child(2) { width: 13%; }
@@ -892,6 +893,24 @@ $userEmail = $_SESSION['user_email'] ?? '';
         .settings-row .settings-value {
             font-weight: 500;
             color: #1f2937;
+        }
+
+        .settings-row-inline {
+            justify-content: flex-start;
+            gap: 10px;
+            align-items: center;
+        }
+        .settings-row-inline .settings-value {
+            display: inline-flex;
+            align-items: center;
+        }
+        .integration-link {
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .integration-link:hover {
+            filter: brightness(.96);
+            text-decoration: underline;
         }
         
         .settings-list {
@@ -1372,7 +1391,9 @@ $userEmail = $_SESSION['user_email'] ?? '';
                             <option value="visible">Visible practices</option><option value="hidden">Hidden practices</option><option value="all">All incl. hidden</option>
                         </select>
                         <input type="hidden" id="trialWindowFilter" value="">
+                        <button class="action-btn" id="refreshIncompleteStorageBtn" onclick="refreshIncompleteStorage()">Refresh incomplete measurements</button>
                         <button class="action-btn primary" onclick="loadPractices()">↻ <?php echo t('admin_practices.refresh'); ?></button>
+                        <span id="storageBatchStatus" class="secondary" style="align-self:center"></span>
                     </div>
                 </div>
                 <div id="practicesTableBody">
@@ -1583,7 +1604,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
         else if (initialParams.get('include_hidden') === '1') visibilityMode = 'all';
         if (visibilityMode === 'hidden') currentView = 'hidden';
         let directoryIncludeHidden = visibilityMode === 'all';
-        let directoryFilters = { subscription: initialParams.get('subscription') || '', storage: initialParams.get('storage') || '', integration: initialParams.get('integration') || '', activity: initialParams.get('activity') || '', demo: initialParams.get('demo') || '', registered: initialParams.get('registered') || '', trial_window: initialParams.get('trial_window') || '' };
+        let directoryFilters = { subscription: initialParams.get('subscription') || '', storage: initialParams.get('storage') || '', integration: initialParams.get('integration') || '', activity: initialParams.get('activity') || '', demo: initialParams.get('demo') || '', registered: initialParams.get('registered') || '', trial_window: initialParams.get('trial_window') || '', active: initialParams.get('active') || '' };
         let directorySort = { key: initialParams.get('sort') || 'name', dir: initialParams.get('dir') === 'desc' ? 'desc' : 'asc' };
         if (initialParams.get('q')) practiceSearch = initialParams.get('q').trim();
         // Detail tab survives practice switches; defaults to Settings on
@@ -1747,7 +1768,10 @@ $userEmail = $_SESSION['user_email'] ?? '';
             return end >= now && end <= max;
         }
         function practiceActivityWithin30(p) {
-            const raw = p.last_practice_activity_at || (p.adoption && p.adoption.last_activity) || null;
+            // Practice-specific activity only. Do not fall back to
+            // adoption.last_activity: that blended field may contain an
+            // account-wide sign-in and is not evidence of work in this practice.
+            const raw = p.last_practice_activity_at || null;
             if (!raw) return false;
             const ts = new Date(String(raw).replace(' ', 'T'));
             return !isNaN(ts) && ts.getTime() >= Date.now() - 30*24*60*60*1000;
@@ -1808,6 +1832,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
             }
             if (directoryFilters.integration) visible = visible.filter(p => ((p.integration_health || {}).state || 'not_configured') === directoryFilters.integration);
             if (directoryFilters.activity) visible = visible.filter(p => directoryFilters.activity === 'active30' ? practiceActivityWithin30(p) : !practiceActivityWithin30(p));
+            if (directoryFilters.active === '1') visible = visible.filter(p => p.is_active === true || p.is_active === '1' || p.is_active === 1);
             if (directoryFilters.demo) visible = visible.filter(p => directoryFilters.demo === 'only' ? !!p.is_demo : !p.is_demo);
             if (directoryFilters.registered === '30d') {
                 const cutoff = Date.now() - 30*24*60*60*1000;
@@ -1905,8 +1930,9 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     '<td class="col-users">' + userCount + '</td>' +
                     '<td class="col-cases">' + totalCases + '</td>' +
                     '<td class="col-login" title="Account-wide member login, not proof of practice access">' + escapeHtml(lastLogin.text) + '</td>' +
-                    '<td class="col-storage">' + (storageState === 'uncalculated' ? '<span class="neutral-badge">Not measured</span>' : escapeHtml(storageText)) + '</td>' +
-                    '<td class="col-integration" title="' + escapeHtml(integration.label || 'Not configured') + '"><span class="neutral-badge ' + integrationClass + '">' + escapeHtml(integration.label === 'Not configured' ? 'No integration' : (integration.label || 'No integration')) + '</span></td>' +
+                    '<td class="col-storage">' + (storageState === 'uncalculated' ? '<span class="neutral-badge">Not measured</span>' : escapeHtml(storageText)) +
+                        (storageState !== 'measured' && storageState !== 'uncalculated' ? '<span class="secondary">' + escapeHtml(storageState === 'refreshing' ? 'Refreshing' : storageState) + '</span>' : '') + '</td>' +
+                    '<td class="col-integration" title="' + escapeHtml((integration.provider_reasons && Object.values(integration.provider_reasons)[0] && Object.values(integration.provider_reasons)[0].reason) || integration.label || 'Not configured') + '"><a class="neutral-badge integration-link ' + integrationClass + '" href="admin-practices.php?practice_id=' + practice.id + '&tab=integrations" onclick="event.stopPropagation()">' + escapeHtml(integration.label === 'Not configured' ? 'No integration' : (integration.label || 'No integration')) + '</a></td>' +
                     '<td class="col-actions" onclick="event.stopPropagation()">' +
                         '<button class="action-btn actions-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' + practiceName + '" onclick="toggleActionsMenu(event, ' + practice.id + ')">⋯</button>' +
                         '<div class="actions-menu" id="actionsMenu-' + practice.id + '" role="menu" aria-label="Actions for ' + practiceName + '">' +
@@ -2329,6 +2355,10 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 html += row('Last case import/update', it.last_case_write_at ? formatDateTime(it.last_case_write_at) : '—');
                 html += row('Cases imported', it.cases_imported || 0);
                 html += row('Failed events (30d)', it.failed_events || 0);
+                html += row('Unresolved failed events', it.unresolved_failed_events || 0);
+                html += row('Superseded failures (historical)', it.resolved_failed_events || 0);
+                html += row('Health assessment', it.health_reason || '—');
+                html += row('Recommended action', it.recommended_action || '—');
                 html += row('Pending reconciliations', it.pending_reconciliations || 0);
                 html += row('Last error', conn.last_error || it.last_error || '—');
                 if (!it.entitled && conn.status) {
@@ -3202,7 +3232,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
             if (!storage || !storage.calculated) {
                 el.innerHTML = '<div class="summary-grid">' +
                     summaryRow('Measurement status', 'Not measured') +
-                    summaryRow('Total storage', 'Not measured') +
+                    summaryRow('Total storage', 'Not measured — never treated as zero') +
+                    summaryRow('Explanation', 'No storage measurement has completed for this practice yet. Use Refresh to measure it.') +
                     '</div>' +
                     '<div style="margin-top:10px"><button type="button" class="action-btn primary" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
                     ' <span id="storageStatus" style="font-size:0.85rem;margin-left:8px"></span></div>';
@@ -3230,17 +3261,57 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 '</div></details>';
 
             const notes = [];
-            if (storage.partial) notes.push(t('admin_practices.storage_partial_note'));
+            const noteExplanations = {
+                branding_object_missing: 'Branding/logo object could not be measured. This is a file availability issue, not a measurement-service failure; refresh once after the measurement correction to confirm.',
+                scanner_objects_missing: 'One or more scanner file records reference missing storage objects. Missing customer files are excluded rather than counted as zero-sized.',
+                unmeasured_attachments: 'One or more case or comment attachments could not be measured. They are excluded from the total rather than represented as zero.'
+            };
+            (storage.notes || []).forEach(n => notes.push(noteExplanations[n] || n));
+            if (!notes.length && storage.partial) notes.push(t('admin_practices.storage_partial_note'));
             if ((storage.unmeasured_files || 0) > 0) notes.push(t('admin_practices.storage_unmeasured', { count: storage.unmeasured_files }));
             if (storage.refresh_in_progress) notes.push(t('admin_practices.storage_refresh_running'));
-            if (notes.length || storage.last_error) {
-                html += '<div style="margin-top:8px;font-size:.82rem;color:#6b7280">' + notes.map(n => escapeHtml(n)).join('<br>') +
-                    (storage.last_error ? '<br><span style="color:#dc2626">' + escapeHtml(t('admin_practices.storage_last_error')) + '</span>' : '') + '</div>';
+            if (storage.last_error) notes.push('The last measurement refresh failed; the displayed total is the previous successful cached measurement.');
+            if (notes.length) {
+                html += '<div style="margin-top:8px;font-size:.82rem;color:#6b7280">' + notes.map(n => escapeHtml(n)).join('<br>') + '</div>';
             }
             html += '<div style="margin-top:10px"><button type="button" class="action-btn" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
                 ' <span id="storageStatus" style="font-size:.85rem;margin-left:8px"></span></div>' +
                 '<p style="font-size:.76rem;color:#9ca3af;margin:8px 0 0">' + escapeHtml(t('admin_practices.storage_scope_note')) + '</p>';
             el.innerHTML = html;
+        }
+
+        let storageBatchRunning = false;
+        function refreshIncompleteStorage() {
+            if (storageBatchRunning) return;
+            storageBatchRunning = true;
+            const btn = document.getElementById('refreshIncompleteStorageBtn');
+            const status = document.getElementById('storageBatchStatus');
+            if (btn) btn.disabled = true;
+            let processed = 0;
+            const step = () => {
+                postJson('api/admin-practices.php?action=refresh_incomplete_storage', { limit: 1 })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (!data || !data.success) throw new Error((data && data.message) || 'refresh failed');
+                        processed += data.processed || 0;
+                        if (status) status.textContent = processed + ' refreshed · ' + (data.remaining || 0) + ' remaining';
+                        if ((data.remaining || 0) > 0 && (data.processed || 0) > 0) {
+                            window.setTimeout(step, 350);
+                        } else {
+                            storageBatchRunning = false;
+                            if (btn) btn.disabled = false;
+                            if (status) status.textContent = processed ? processed + ' measurement(s) refreshed' : 'No incomplete measurements';
+                            loadPractices();
+                        }
+                    })
+                    .catch(() => {
+                        storageBatchRunning = false;
+                        if (btn) btn.disabled = false;
+                        if (status) status.textContent = 'Measurement refresh failed';
+                    });
+            };
+            if (status) status.textContent = 'Refreshing incomplete measurements…';
+            step();
         }
 
         function refreshStorageUsage(practiceId) {
@@ -3415,15 +3486,18 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     (user.can_edit_cases === true || user.can_edit_cases === 1 || user.can_edit_cases === '1') ? 'Edit cases' : '',
                     (user.is_lab === true || user.is_lab === 1 || user.is_lab === '1') ? 'Lab' : ''
                 ].filter(Boolean).join(' · ');
+                const classificationLabels = { dental_practice: 'Dental practice', dso: 'DSO / group', lab: 'Dental laboratory', other: 'Other' };
+                const classificationLabel = classificationLabels[user.organization_type] || 'Dental practice';
+                const labApproval = (user.lab_practice_creation_approved === true || user.lab_practice_creation_approved === 1 || user.lab_practice_creation_approved === '1') ? ' · lab creation approved' : '';
                 html += '<tr>' +
                     '<td data-name="' + escapeHtml(name.toLowerCase()) + '" data-created-at="' + (user.user_created_at || '') + '" data-status="' + escapeHtml(status) + '"><strong>' + escapeHtml(name) + '</strong><br><small class="text-muted">' + escapeHtml(user.email) + '</small><br><small class="text-muted"' + statusClass + '>' + escapeHtml(status) + ' · Created ' + escapeHtml(formatDate(user.user_created_at)) + '</small></td>' +
-                    '<td data-role="' + escapeHtml(role) + '">' + escapeHtml(role) + '<br><small class="text-muted">' + escapeHtml(permissions || 'Standard access') + '</small></td>' +
+                    '<td data-role="' + escapeHtml(role) + '">' + escapeHtml(role) + '<br><small class="text-muted">' + escapeHtml(permissions || 'Standard access') + '</small><br><small class="text-muted" title="Account-wide organization classification. It does not change practice-level roles or analytics.">Type: ' + escapeHtml(classificationLabel + labApproval) + '</small></td>' +
                     '<td data-last-login="' + (user.last_login || '') + '" title="Account-wide sign-in. ' + escapeHtml(login.title) + '"' + loginClass + '>' + escapeHtml(login.text) + '</td>' +
                     '<td>' + (user.last_practice_activity_at ? escapeHtml(formatDateTime(user.last_practice_activity_at)) : '<span class="text-muted">No practice activity</span>') + '</td>' +
                     '<td>' + (user.totp_enabled ? '<span class="status-badge active">2FA enabled</span>' : '<span class="text-muted">2FA off</span>') + '<br><small class="text-muted">Preference ' + escapeHtml(formatTimeoutSeconds(user.session_timeout_pref)) + ' · Effective <strong>' + escapeHtml(formatTimeoutSeconds(user.effective_session_timeout)) + '</strong></small></td>' +
                     '<td>' + envHtml + '</td>' +
                     '<td><small><strong>Practice:</strong> ' + practiceInsightsHtml + '<br><strong>Lab:</strong> ' + labInsightsHtml + '</small></td>' +
-                    '<td><div class="user-actions"><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button><button class="action-btn" onclick="classifyPracticeUser(' + user.id + ')">Classify</button></div></td>' +
+                    '<td><div class="user-actions"><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button><button class="action-btn" title="Edit account-wide organization type and lab-practice creation approval" onclick="classifyPracticeUser(' + user.id + ')">Edit account type</button></div></td>' +
                     '</tr>';
             });
 
@@ -3907,7 +3981,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 visibilityBlock =
                     '<div class="settings-subsection"><div class="settings-subsection-title">Practice visibility</div>' +
                     '<p style="font-size:0.82rem;color:#6b7280;margin:0 0 10px">' + escapeHtml(visibilityLabel) + ' Hiding does not affect access, cases, subscriptions, notifications, or PHI records.</p>' +
-                    '<div class="settings-row"><span class="settings-label">Directory visibility</span><span class="settings-value">' + visibilityButton + '</span></div></div>';
+                    '<div class="settings-row settings-row-inline"><span class="settings-label">Directory visibility</span><span class="settings-value">' + visibilityButton + '</span></div></div>';
             }
 
             const backupRow = window.showGoogleDriveBackupSetting
@@ -4043,7 +4117,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 '<h4>Other configuration</h4>' + backupRow +
                 '<div class="settings-subsection"><div class="settings-subsection-title">' + escapeHtml(t('admin_practices.fabg_card_title')) + '</div>' +
                 '<p style="font-size:0.82rem;color:#6b7280;margin:0 0 10px">' + escapeHtml(t('admin_practices.fabg_card_desc')) + '</p>' +
-                '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('admin_practices.fabg_badge')) + '</span><span class="settings-value">' +
+                '<div class="settings-row settings-row-inline"><span class="settings-label">' + escapeHtml(t('admin_practices.fabg_badge')) + '</span><span class="settings-value">' +
                     '<input type="checkbox" id="psFabgPilot" ' + (settings.fabg_pilot ? 'checked' : '') + '></span></div></div>' +
                 visibilityBlock +
                 '</div>';

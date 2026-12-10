@@ -101,6 +101,21 @@ assertContains($baseDir . '/platform-admin.php', '/last successful cached measur
 assertContains($baseDir . '/platform-admin.php', '/stale</', 'errored largest-consumer rows must be labeled stale');
 assertContains($baseDir . '/admin-practices.php', '/integrationProviderLabel/', 'integration detail must use readable provider labels');
 assertContains($baseDir . '/admin-practices.php', '/Preference .* Effective/', 'users tab must label timeout preference and effective timeout distinctly');
+assertContains($baseDir . '/api/admin-practice-metrics.php', '/apmBatchIntegrationFailureResolution/', 'integration health must distinguish unresolved failures from superseded historical failures');
+assertContains($baseDir . '/api/admin-practice-metrics.php', '/apmIntegrationAssessment/', 'integration health must expose specific reasons and recommended actions');
+assertContains($baseDir . '/api/admin-practices.php', '/refresh_incomplete_storage/', 'super-admin storage maintenance action must exist');
+assertContains($baseDir . '/api/admin-practices.php', '/min\(3, \(int\)\(\$input/', 'incomplete-storage refresh must remain bounded');
+assertContains($baseDir . '/api/practice-storage-usage.php', '/practiceStorageLogoObjectPath/', 'storage measurement must parse encoded logo object paths');
+assertContains($baseDir . '/admin-practices.php', '/p\.last_practice_activity_at \|\| null/', 'directory activity must use practice-specific activity only');
+assertNotContains($baseDir . '/admin-practices.php', '/p\.last_practice_activity_at \|\| \(p\.adoption && p\.adoption\.last_activity\)/', 'directory activity must not fall back to account-wide login activity');
+assertContains($baseDir . '/api/platform-admin-overview.php', '/activity=inactive30&active=1/', 'inactive-practice deep link must match the overview active-practice predicate');
+assertContains($baseDir . '/api/platform-admin-overview.php', '/integration_degraded/', 'overview attention must include degraded integrations consistently');
+assertContains($baseDir . '/admin-practices.php', '/Edit account type/', 'classification action must use a descriptive label');
+assertContains($baseDir . '/admin-practices.php', '/Account-wide organization classification/i', 'classification display must explain account-wide scope');
+assertContains($baseDir . '/platform-admin.php', '/caseInventoryBar/', 'overview must render compact case inventory visualization');
+assertContains($baseDir . '/platform-admin.php', '/adoptionDonut/', 'overview must render compact practice adoption visualization');
+assertContains($baseDir . '/platform-admin.php', '/storageBars/', 'overview must render compact storage consumer bars');
+assertContains($baseDir . '/platform-admin.php', '/pa-scope-actions/', 'overview scope filters must be grouped to the right of the scope bar');
 
 // ---- 6. Locale coverage ----
 $locales = ['en-US','de-DE','es-ES','fr-CA','fr-FR','it-IT','ko-KR','pt-BR','ru-RU'];

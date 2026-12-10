@@ -482,6 +482,11 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
     }
 
     $subscription = is_array($public['subscription'] ?? null) ? $public['subscription'] : [];
+    $failureResolution = [];
+    if ($connectionRow !== null && $pdo instanceof PDO) {
+        $fr = apmBatchIntegrationFailureResolution($pdo, [(int)$connectionRow['id']]);
+        $failureResolution = $fr[(int)$connectionRow['id']] ?? [];
+    }
     $autoUpdates = $entitled
         && $public !== null
         && ($public['status'] ?? '') === 'active'
@@ -509,6 +514,19 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         $state = $stateMap[$public['status'] ?? ''] ?? 'pending';
     }
 
+    $assessment = apmIntegrationAssessment([
+        'provider' => $public['provider'] ?? ($connectionRow['provider'] ?? ''),
+        'state' => $state,
+        'sync_status' => $subscription['health_status'] ?? 'unknown',
+        'subscription_enabled' => !empty($subscription['enabled']) || (($subscription['status'] ?? '') === 'active'),
+        'critical_alert_count' => 0,
+        'open_alert_count' => is_array($public['subscription']['health']['open_alerts'] ?? null) ? count($public['subscription']['health']['open_alerts']) : 0,
+        'pending_reconciliations' => is_array($public['subscription']['health']['pending_reconciliations'] ?? null) ? count($public['subscription']['health']['pending_reconciliations']) : 0,
+        'unresolved_failed_events' => (int)($failureResolution['unresolved_failed_events'] ?? 0),
+        'unresolved_failed_entities' => (int)($failureResolution['unresolved_failed_entities'] ?? 0),
+        'resolved_failed_events' => (int)($failureResolution['resolved_failed_events'] ?? 0),
+    ]);
+
     return [
         'entitled'                => $entitled,
         'state'                   => $state,
@@ -523,6 +541,12 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         'pending_reconciliations' => is_array($public['subscription']['health']['pending_reconciliations'] ?? null)
             ? count($public['subscription']['health']['pending_reconciliations']) : 0,
         'failed_events'           => (int)($subscription['failed_events'] ?? 0),
+        'resolved_failed_events'  => (int)($failureResolution['resolved_failed_events'] ?? 0),
+        'unresolved_failed_events'=> (int)($failureResolution['unresolved_failed_events'] ?? 0),
+        'unresolved_failed_entities'=> (int)($failureResolution['unresolved_failed_entities'] ?? 0),
+        'health_reason'           => $assessment['reason'],
+        'recommended_action'      => $assessment['action'],
+        'assessment_severity'     => $assessment['severity'],
         'last_event_received_at'  => $subscription['last_event_received_at'] ?? null,
         'last_case_write_at'      => $public['last_case_write_at'] ?? null,
         'cases_imported'          => (int)($subscription['cases_imported'] ?? 0),
@@ -1628,6 +1652,52 @@ function handlePostRequest($action) {
 
             $result = refreshPracticeStorageUsage($pdo, (int)$practiceId);
             echo json_encode(array_merge(['success' => true], $result));
+            break;
+
+        case 'refresh_incomplete_storage':
+            // Bounded maintenance action for partial, failed, and uncalculated
+            // measurements. The browser drives this one practice at a time so
+            // object-storage stats are never fanned out across the platform.
+            $limit = max(1, min(3, (int)($input['limit'] ?? 1)));
+            $adminUserId = (int)($_SESSION['db_user_id'] ?? 0);
+            [$scopeFrag, $scopeParams] = paPracticeScopeSql('p.id', false, $adminUserId);
+            $loadCandidates = function() use ($pdo, $scopeFrag, $scopeParams) {
+                $stmt = $pdo->prepare("SELECT p.id, su.* FROM practices p LEFT JOIN practice_storage_usage su ON su.practice_id = p.id WHERE 1=1" . $scopeFrag . " ORDER BY p.id");
+                $stmt->execute($scopeParams);
+                $candidates = [];
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $pid = (int)$row['id'];
+                    $hasRow = !empty($row['practice_id']);
+                    $storageRow = $hasRow ? $row : null;
+                    $s = apmStorageStatus($storageRow);
+                    $staleRunning = ($row['status'] ?? '') === 'running'
+                        && (!empty($row['claimed_at']) && strtotime((string)$row['claimed_at']) <= time() - PRACTICE_STORAGE_REFRESH_STALE_SECONDS);
+                    if (!in_array($s['status'], ['partial', 'error', 'uncalculated'], true) && !$staleRunning) continue;
+                    $priority = $s['status'] === 'error' ? 0 : ($s['status'] === 'partial' ? 1 : 2);
+                    $candidates[] = ['practice_id' => $pid, 'status' => $s['status'], 'priority' => $priority];
+                }
+                usort($candidates, fn($a, $b) => $a['priority'] <=> $b['priority'] ?: $a['practice_id'] <=> $b['practice_id']);
+                return $candidates;
+            };
+
+            $candidates = $loadCandidates();
+            $batch = array_slice($candidates, 0, $limit);
+            $results = [];
+            foreach ($batch as $candidate) {
+                $r = refreshPracticeStorageUsage($pdo, (int)$candidate['practice_id']);
+                $usage = $r['usage'] ?? [];
+                $results[] = [
+                    'practice_id' => (int)$candidate['practice_id'],
+                    'prior_status' => $candidate['status'],
+                    'refreshed' => !empty($r['refreshed']),
+                    'in_progress' => !empty($r['in_progress']),
+                    'status' => $usage['refresh_in_progress'] ?? false ? 'refreshing' : (($usage['partial'] ?? false) ? 'partial' : (($usage['last_error'] ?? null) ? 'error' : (($usage['calculated'] ?? false) ? 'measured' : 'uncalculated'))),
+                    'unmeasured_files' => (int)($usage['unmeasured_files'] ?? 0),
+                ];
+            }
+            $remaining = count($loadCandidates());
+            logAdminAction('refresh_incomplete_storage', ['requested_limit' => $limit, 'processed' => count($results), 'remaining' => $remaining]);
+            echo json_encode(['success' => true, 'processed' => count($results), 'remaining' => $remaining, 'results' => $results]);
             break;
 
         case 'set_plan_override':

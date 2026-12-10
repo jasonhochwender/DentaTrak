@@ -225,6 +225,13 @@ function refreshPracticeStorageUsage(PDO $pdo, int $practiceId): array {
  * used by scanner files and attachments: 'gcs' and the dev-only 'local'
  * mirror under uploads/scan-objects.
  */
+/** Extract a validated GCS logo object path from a stored practice logo reference. */
+function practiceStorageLogoObjectPath(string $logoPath): ?string {
+    if (!preg_match('/[?&]p=([^&\s]+)/', $logoPath, $m)) return null;
+    $objectPath = rawurldecode($m[1]);
+    return preg_match('#^logos/\d+/[a-zA-Z0-9._-]+\.(jpe?g|png|gif|svg|webp)$#i', $objectPath) ? $objectPath : null;
+}
+
 function statStoredObjectSize(string $driver, string $storagePath): ?int {
     if ($storagePath === '') {
         return null;
@@ -438,8 +445,12 @@ function computePracticeStorageTotals(PDO $pdo, int $practiceId): array {
     $logoPath = (string)($logoStmt->fetchColumn() ?: '');
     if ($logoPath !== '') {
         $logoSize = null;
-        if (preg_match('/[?&]p=(logos\/[^&\s]+)/', $logoPath, $m)) {
-            $logoSize = statStoredObjectSize('gcs', $m[1]);
+        // upload-logo.php stores the object path rawurlencode()d inside the
+        // streaming URL. Decode the parameter before validating/stat'ing it;
+        // otherwise every current GCS logo is incorrectly reported missing.
+        $objectPath = practiceStorageLogoObjectPath($logoPath);
+        if ($objectPath !== null) {
+            $logoSize = statStoredObjectSize('gcs', $objectPath);
         } elseif (strpos($logoPath, 'uploads/') === 0 && strpos($logoPath, '..') === false) {
             $abs = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $logoPath);
             $logoSize = is_file($abs) ? (int)filesize($abs) : null;

@@ -224,15 +224,17 @@ function apmStorageStatus(?array $row): array {
             'unmeasured_files' => 0,
             'complete' => false,
             'last_error' => null,
+            'measurement_notes' => [],
         ];
     }
     $status = 'uncalculated';
+    $notes = json_decode($row['measurement_notes'] ?? '', true);
+    if (!is_array($notes)) $notes = [];
     if (($row['status'] ?? '') === 'running') {
         $status = 'refreshing';
     } elseif (!empty($row['last_error'])) {
         $status = 'error';
     } elseif (($row['calculated_at'] ?? null) !== null) {
-        $notes = json_decode($row['measurement_notes'] ?? '', true);
         $status = ((int)($row['unmeasured_files'] ?? 0) > 0 || !empty($notes)) ? 'partial' : 'measured';
     }
     return [
@@ -242,6 +244,7 @@ function apmStorageStatus(?array $row): array {
         'unmeasured_files' => (int)($row['unmeasured_files'] ?? 0),
         'complete' => $status === 'measured',
         'last_error' => !empty($row['last_error']) ? (string)$row['last_error'] : null,
+        'measurement_notes' => array_values($notes),
     ];
 }
 
@@ -296,6 +299,57 @@ function apmDemoPracticeMap(PDO $pdo, array $practiceIds, array $caseInventory =
 }
 
 /**
+ * Resolution-aware failed-event counts. Historical failure totals are retained
+ * separately; a failed row is treated as superseded only when the same entity
+ * later reached a non-failed terminal outcome. No external ids are exposed.
+ *
+ * @return array<int,array{failed_events:int,resolved_failed_events:int,unresolved_failed_events:int,unresolved_failed_entities:int}>
+ */
+function apmBatchIntegrationFailureResolution(PDO $pdo, array $connectionIds): array {
+    $connectionIds = array_values(array_unique(array_map('intval', $connectionIds)));
+    if (!$connectionIds || !apmTableExists($pdo, 'integration_external_events')) return [];
+    $ph = apmPlaceholders($connectionIds);
+    $out = [];
+    foreach ($connectionIds as $cid) {
+        $out[$cid] = ['failed_events' => 0, 'resolved_failed_events' => 0, 'unresolved_failed_events' => 0, 'unresolved_failed_entities' => 0];
+    }
+    try {
+        $f = $pdo->prepare("SELECT connection_id, external_entity_type, external_entity_id, processed_at FROM integration_external_events WHERE connection_id IN ($ph) AND status='failed' AND processed_at >= (NOW() - INTERVAL 30 DAY)");
+        $f->execute($connectionIds);
+        $failedRows = $f->fetchAll(PDO::FETCH_ASSOC);
+        if (!$failedRows) return $out;
+
+        $s = $pdo->prepare("SELECT connection_id, external_entity_type, external_entity_id, processed_at FROM integration_external_events WHERE connection_id IN ($ph) AND status <> 'failed' AND processed_at IS NOT NULL AND processed_at >= (NOW() - INTERVAL 45 DAY)");
+        $s->execute($connectionIds);
+        $success = [];
+        foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $key = (int)$row['connection_id'] . '|' . (string)$row['external_entity_type'] . '|' . (string)$row['external_entity_id'];
+            $success[$key][] = (string)$row['processed_at'];
+        }
+        $unresolvedEntities = [];
+        foreach ($failedRows as $row) {
+            $cid = (int)$row['connection_id'];
+            if (!isset($out[$cid])) continue;
+            $out[$cid]['failed_events']++;
+            $key = $cid . '|' . (string)$row['external_entity_type'] . '|' . (string)$row['external_entity_id'];
+            $resolved = false;
+            foreach ($success[$key] ?? [] as $successAt) {
+                if ($successAt > (string)$row['processed_at']) { $resolved = true; break; }
+            }
+            if ($resolved) $out[$cid]['resolved_failed_events']++;
+            else {
+                $out[$cid]['unresolved_failed_events']++;
+                $unresolvedEntities[$cid][$key] = true;
+            }
+        }
+        foreach ($unresolvedEntities as $cid => $entities) {
+            $out[$cid]['unresolved_failed_entities'] = count($entities);
+        }
+    } catch (Throwable $e) { /* optional diagnostic rollup */ }
+    return $out;
+}
+
+/**
  * Lightweight batch integration health for directory rows. This deliberately
  * avoids IntegrationManager::toPublicConnection(), whose detailed projection
  * performs several per-connection queries. Detail screens lazy-load that full
@@ -313,6 +367,7 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
 
     $connIds = array_map(fn($r) => (int)$r['id'], $connections);
     $cph = apmPlaceholders($connIds);
+    $failureResolution = apmBatchIntegrationFailureResolution($pdo, $connIds);
     $failed = [];
     $lastEvents = [];
     $imported = [];
@@ -432,6 +487,9 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
             'last_event_received_at' => $lastEvents[$cid] ?? null,
             'last_case_write_at' => $lastCaseWrites[$cid] ?? null,
             'failed_events' => $failed[$cid] ?? 0,
+            'resolved_failed_events' => (int)($failureResolution[$cid]['resolved_failed_events'] ?? 0),
+            'unresolved_failed_events' => (int)($failureResolution[$cid]['unresolved_failed_events'] ?? 0),
+            'unresolved_failed_entities' => (int)($failureResolution[$cid]['unresolved_failed_entities'] ?? 0),
             'cases_imported' => $imported[$cid] ?? 0,
             'open_alert_count' => $alertInfo['open'],
             'critical_alert_count' => $alertInfo['critical'],
@@ -444,49 +502,55 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
     return $out;
 }
 
+/** Return a specific, admin-actionable assessment for one provider status. */
+function apmIntegrationAssessment(array $status): array {
+    $state = (string)($status['state'] ?? 'pending');
+    $sync = (string)($status['sync_status'] ?? 'unknown');
+    $provider = (string)($status['provider'] ?? '');
+    $critical = (int)($status['critical_alert_count'] ?? 0);
+    $unresolved = (int)($status['unresolved_failed_events'] ?? 0);
+    $unresolvedEntities = (int)($status['unresolved_failed_entities'] ?? 0);
+    $resolved = (int)($status['resolved_failed_events'] ?? 0);
+    $pendingReconcile = (int)($status['pending_reconciliations'] ?? 0);
+    $openAlerts = (int)($status['open_alert_count'] ?? 0);
+
+    if ($critical > 0) return ['severity' => 'issue', 'reason' => $critical . ' critical integration alert(s) are open.', 'action' => 'Review the open alerts and resolve the underlying connection problem.'];
+    if ($state === 'error') return ['severity' => 'issue', 'reason' => 'Connection verification is in an error state.', 'action' => 'Review the recorded error, correct configuration if needed, and run Test Connection.'];
+    if ($state === 'disabled') return ['severity' => 'issue', 'reason' => 'The integration is disabled.', 'action' => 'Re-enable and verify it only if the practice intends to use the integration.'];
+    if (in_array($sync, ['stopped', 'disconnected'], true)) return ['severity' => 'issue', 'reason' => 'Remote synchronization is ' . $sync . '.', 'action' => 'Run Test Connection and re-establish the remote subscription; do not merely clear historical counters.'];
+    if ($state === 'pending') return ['severity' => 'warning', 'reason' => 'Connection verification was never completed.', 'action' => 'Open the integration details and run Test Connection to finish or correct setup.'];
+    if ($unresolved > 0) {
+        $reason = $unresolved . ' failed event(s) in the last 30 days have not been superseded by a successful sync';
+        if ($unresolvedEntities > 0) $reason .= ' across ' . $unresolvedEntities . ' entit' . ($unresolvedEntities === 1 ? 'y' : 'ies');
+        $reason .= '.' . ($resolved > 0 ? ' ' . $resolved . ' other failed event(s) were later superseded and are historical evidence only.' : '');
+        return ['severity' => 'warning', 'reason' => $reason, 'action' => 'Review or retry the unresolved failed events; if HTTP 400 failures recur, investigate the affected upstream records with the vendor.'];
+    }
+    if ($pendingReconcile > 0) return ['severity' => 'warning', 'reason' => $pendingReconcile . ' reconciliation item(s) are awaiting review.', 'action' => 'Review the pending reconciliations in the integration details.'];
+    if ($openAlerts > 0) return ['severity' => 'warning', 'reason' => $openAlerts . ' integration alert(s) are open.', 'action' => 'Review the open alerts in the integration details.'];
+    $syncIsConcerning = in_array($sync, ['degraded', 'unavailable'], true) || ($sync === 'unknown' && ($provider === 'open_dental' || !empty($status['subscription_enabled'])));
+    if ($syncIsConcerning) return ['severity' => 'warning', 'reason' => 'Remote synchronization health is ' . $sync . '.', 'action' => 'Run the existing non-destructive health check/Test Connection and confirm recent event flow.'];
+    return ['severity' => 'healthy', 'reason' => 'Connected and currently healthy.', 'action' => 'No administrative action required.'];
+}
+
 /** Roll up lightweight provider health into one directory-friendly status. */
 function apmIntegrationRollup(?array $providerStatuses, bool $entitled): array {
     if (!$entitled) {
-        return [
-            'state' => 'not_available_on_plan',
-            'label' => 'Not on plan',
-            'configured' => is_array($providerStatuses) ? count($providerStatuses) : 0,
-            'connected' => 0,
-            'issues' => 0,
-            'warnings' => 0,
-        ];
+        return ['state' => 'not_available_on_plan', 'label' => 'Not on plan', 'configured' => is_array($providerStatuses) ? count($providerStatuses) : 0, 'connected' => 0, 'issues' => 0, 'warnings' => 0, 'provider_reasons' => []];
     }
     if (!$providerStatuses) {
-        return [
-            'state' => $entitled ? 'not_configured' : 'not_available_on_plan',
-            'label' => $entitled ? 'Not configured' : 'Not on plan',
-            'configured' => 0,
-            'connected' => 0,
-            'issues' => 0,
-            'warnings' => 0,
-        ];
+        return ['state' => 'not_configured', 'label' => 'Not configured', 'configured' => 0, 'connected' => 0, 'issues' => 0, 'warnings' => 0, 'provider_reasons' => []];
     }
-    $issues = 0; $warnings = 0; $connected = 0;
-    foreach ($providerStatuses as $status) {
-        $state = $status['state'] ?? 'pending';
-        $sync = $status['sync_status'] ?? 'unknown';
-        if ($state === 'connected') $connected++;
-        if ($state === 'error' || $state === 'disabled' || in_array($sync, ['stopped', 'disconnected'], true) || (int)($status['critical_alert_count'] ?? 0) > 0) {
-            $issues++;
-        } elseif ($state === 'pending' || in_array($sync, ['degraded', 'unavailable', 'unknown'], true) || (int)($status['failed_events'] ?? 0) > 0 || (int)($status['pending_reconciliations'] ?? 0) > 0 || (int)($status['open_alert_count'] ?? 0) > 0) {
-            $warnings++;
-        }
+    $issues = 0; $warnings = 0; $connected = 0; $providerReasons = [];
+    foreach ($providerStatuses as $provider => $status) {
+        if (($status['state'] ?? '') === 'connected') $connected++;
+        $assessment = apmIntegrationAssessment($status);
+        $providerReasons[$provider] = $assessment;
+        if ($assessment['severity'] === 'issue') $issues++;
+        elseif ($assessment['severity'] === 'warning') $warnings++;
     }
     $state = 'healthy'; $label = 'Healthy';
     if ($issues) { $state = 'issue'; $label = $issues . ($issues === 1 ? ' issue' : ' issues'); }
-    elseif ($warnings) { $state = 'degraded'; $label = 'Degraded'; }
+    elseif ($warnings) { $state = 'degraded'; $label = 'Needs attention'; }
     elseif (!$connected) { $state = 'attention'; $label = 'Attention'; }
-    return [
-        'state' => $state,
-        'label' => $label,
-        'configured' => count($providerStatuses),
-        'connected' => $connected,
-        'issues' => $issues,
-        'warnings' => $warnings,
-    ];
+    return ['state' => $state, 'label' => $label, 'configured' => count($providerStatuses), 'connected' => $connected, 'issues' => $issues, 'warnings' => $warnings, 'provider_reasons' => $providerReasons];
 }
