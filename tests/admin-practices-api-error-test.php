@@ -12,17 +12,22 @@ $port = 18400;
 $docRoot = realpath($base);
 
 $serverCmd = "php -S 127.0.0.1:{$port} -t \"{$docRoot}\"";
+// File descriptors avoid the Windows/php -S pipe-buffer deadlock when the
+// server logs requests but the parent never drains stdout/stderr pipes.
+$stderrPath = sys_get_temp_dir() . '/dentatrak-api-error-' . $port . '.log';
+@file_put_contents(sys_get_temp_dir() . '/dt-null-in.txt', '');
 $descriptors = [
-    0 => ['pipe', 'r'],
-    1 => ['pipe', 'w'],
-    2 => ['pipe', 'w'],
+    0 => ['file', sys_get_temp_dir() . '/dt-null-in.txt', 'r'],
+    1 => ['file', sys_get_temp_dir() . '/dt-null-out.txt', 'w'],
+    2 => ['file', $stderrPath, 'w'],
 ];
 $process = proc_open($serverCmd, $descriptors, $pipes);
 if (!$process) {
     die("FAIL: Could not start dev server\n");
 }
-stream_set_blocking($pipes[1], false);
-stream_set_blocking($pipes[2], false);
+foreach ($pipes as $pipe) {
+    if (is_resource($pipe)) stream_set_blocking($pipe, false);
+}
 register_shutdown_function(function () use ($process, $pipes) {
     foreach ($pipes as $p) {
         if (is_resource($p)) fclose($p);
