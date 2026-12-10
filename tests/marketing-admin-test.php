@@ -291,6 +291,30 @@ foreach (['threadReasonNone','threadReasonAmbiguous','threadReasonUnavailable','
     assertContains($page, '/' . $k . ':/', "page must pass $k to the CRM UI");
 }
 
+// ---- 11. Canonical unsubscribe construction + fail-closed send safeguard ----
+$unsubSrc = $baseDir . '/api/marketing/MarketingUnsubscribe.php';
+$workerSrc = $baseDir . '/api/marketing-send-worker.php';
+$unsubPage = $baseDir . '/unsubscribe.php';
+$oneClick = $baseDir . '/api/unsubscribe-one-click.php';
+$mcpTools = $baseDir . '/api/marketing/McpCampaignTools.php';
+assertContains($unsubSrc, '/PRODUCTION_ORIGIN = \'https:\/\/dentatrak\.com\'/', 'central unsubscribe builder must define the canonical production origin');
+assertContains($unsubSrc, '/unapproved_scheme/', 'central unsubscribe builder must reject non-HTTPS base URLs');
+assertContains($unsubSrc, '/unapproved_domain/', 'central unsubscribe builder must reject unapproved domains');
+assertContains($unsubSrc, '/invalid_token/', 'central unsubscribe builder must validate token shape');
+assertContains($unsubSrc, '/validateTransmissionMaterials/', 'central unsubscribe builder must validate footer/header transmission materials');
+assertContains($mailer, '/MarketingUnsubscribe::urlForToken/', 'mailer must use the central unsubscribe URL builder');
+assertContains($mailer, '/MarketingUnsubscribe::validateTransmissionMaterials/', 'mailer must validate unsubscribe materials immediately before transmission');
+assertContains($mailer, '/unsubscribe validation failed/', 'mailer must fail closed with a token-free validation error');
+assertContains($mailer, '/unsubscribe_validation_failed/', 'mailer must write token-free administrative audit failures');
+assertContains($workerSrc, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'scheduled send worker must use the validated configured base URL');
+assertNotContains($workerSrc, '/getBaseUrl\(\)/', 'scheduled send worker must not use the missing getBaseUrl fallback that produced relative links');
+assertContains($api, '/MarketingUnsubscribe::previewUrl/', 'admin preview must use the centralized unsubscribe URL builder');
+assertContains($mcpTools, '/MarketingUnsubscribe::previewUrl/', 'MCP preview must use the centralized unsubscribe URL builder');
+assertContains($unsubPage, '/GET renders confirmation only/', 'footer unsubscribe GET must not mutate suppression');
+assertContains($unsubPage, '/REQUEST_METHOD.*POST/', 'footer unsubscribe mutation must require POST');
+assertContains($oneClick, '/REQUEST_METHOD.*POST/', 'one-click endpoint must require POST');
+assertContains($oneClick, '/List-Unsubscribe.*One-Click/', 'one-click endpoint must validate the RFC 8058 POST field');
+
 echo "marketing-admin-test: $passes passed, " . count($failures) . " failed\n";
 foreach ($failures as $f) echo "  FAIL: $f\n";
 exit($failures ? 1 : 0);

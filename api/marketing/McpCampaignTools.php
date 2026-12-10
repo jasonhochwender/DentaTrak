@@ -17,6 +17,7 @@ require_once __DIR__ . '/ProspectCrm.php';
 require_once __DIR__ . '/ProspectCrmAdmin.php';
 require_once __DIR__ . '/MarketingMailer.php';
 require_once __DIR__ . '/MarketingSendingPolicy.php';
+require_once __DIR__ . '/MarketingUnsubscribe.php';
 require_once __DIR__ . '/MarketingSignature.php';
 require_once __DIR__ . '/CampaignContentHash.php';
 require_once __DIR__ . '/MessageHtml.php';
@@ -394,7 +395,7 @@ final class McpCampaignTools
             : (string)$row['body_html'];
 
         $mailer = new MarketingMailer($this->pdo, $this->baseUrl);
-        $placeholder = $this->baseUrl . '/unsubscribe.php?t=preview';
+        $placeholder = MarketingUnsubscribe::previewUrl($this->baseUrl);
         $parts = $mailer->composeParts($body, $placeholder);
 
         $from = '';
