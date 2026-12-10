@@ -21,6 +21,7 @@
 require_once __DIR__ . '/appConfig.php';
 require_once __DIR__ . '/marketing/SuppressionService.php';
 require_once __DIR__ . '/marketing/MarketingMailer.php';
+require_once __DIR__ . '/marketing/MarketingUnsubscribe.php';
 header('Content-Type: application/json');
 $expected = getEnvVar('OUTREACH_API_TOKEN');
 if (!$expected || !hash_equals($expected, (string)($_SERVER['HTTP_X_OUTREACH_TOKEN'] ?? ''))) { http_response_code(403); exit('{}'); }
@@ -28,7 +29,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
 global $pdo;
 $in  = json_decode(file_get_contents('php://input'), true) ?? [];
 
-$mailer = new MarketingMailer($pdo, (string)($appConfig['baseUrl'] ?? ''));
+try {
+    $baseUrl = MarketingUnsubscribe::baseUrlFromConfig($appConfig);
+} catch (Throwable $e) {
+    error_log('[marketing-send] invalid marketing base URL: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['status' => 'failed', 'error' => 'marketing base url invalid']);
+    exit;
+}
+$mailer = new MarketingMailer($pdo, $baseUrl);
 $res = $mailer->send($in);
 
 // Delivery control (MARKETING_SENDING / MARKETING_SEND_ALLOWLIST) is

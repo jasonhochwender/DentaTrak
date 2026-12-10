@@ -108,7 +108,12 @@ if ($method === 'POST') {
 $action = (string)($_GET['action'] ?? $in['action'] ?? '');
 global $pdo;
 $svc = new SuppressionService($pdo);
-$baseUrl = (string)($appConfig['baseUrl'] ?? '');
+try {
+    $baseUrl = MarketingUnsubscribe::baseUrlFromConfig($appConfig);
+} catch (Throwable $e) {
+    error_log('[marketing-admin] invalid marketing base URL: ' . $e->getMessage());
+    mo_fail('marketing base url invalid', 500);
+}
 $sendingPolicy = new MarketingSendingPolicy();
 
 // Both marketing migrations must have run; fail closed with a clear

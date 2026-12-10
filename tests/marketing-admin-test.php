@@ -307,6 +307,8 @@ assertContains($mailer, '/MarketingUnsubscribe::validateTransmissionMaterials/',
 assertContains($mailer, '/unsubscribe validation failed/', 'mailer must fail closed with a token-free validation error');
 assertContains($mailer, '/unsubscribe_validation_failed/', 'mailer must write token-free administrative audit failures');
 assertContains($workerSrc, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'scheduled send worker must use the validated configured base URL');
+assertContains($sendEp, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'token send endpoint must use the validated configured base URL');
+assertContains($api, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'admin campaign send path must use the validated configured base URL');
 assertNotContains($workerSrc, '/getBaseUrl\(\)/', 'scheduled send worker must not use the missing getBaseUrl fallback that produced relative links');
 assertContains($api, '/MarketingUnsubscribe::previewUrl/', 'admin preview must use the centralized unsubscribe URL builder');
 assertContains($mcpTools, '/MarketingUnsubscribe::previewUrl/', 'MCP preview must use the centralized unsubscribe URL builder');

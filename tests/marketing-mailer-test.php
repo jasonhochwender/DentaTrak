@@ -147,6 +147,14 @@ ok('MIME carries List-Unsubscribe + one-click post', strpos($mime, 'List-Unsubsc
     && strpos($mime, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click') !== false);
 ok('MIME footer appended (logo + unsubscribe here)', strpos($mimeBody, 'dentatrak-logo-standard') !== false
     && strpos($mimeBody, 'unsubscribe here') !== false);
+$mimeUnsub = null;
+if (preg_match('/List-Unsubscribe: <(https:\/\/dentatrak\.com\/unsubscribe\.php\?t=([0-9a-f]{64}))>/', $mime, $um)) {
+    $mimeUnsub = $um[1];
+}
+ok('final MIME footer/text/header use the identical absolute token URL',
+    $mimeUnsub !== null
+    && strpos($mimeText, 'unsubscribe here: ' . $mimeUnsub) !== false
+    && strpos($mimeBody, 'href="' . $mimeUnsub . '"') !== false);
 
 $before = $sendCalls();
 $r2 = $mailer()->send(['to' => $TO, 'subject' => 'Hello', 'html' => '<p>Body</p>', 'campaign' => $CMP]);
@@ -296,7 +304,38 @@ foreach ($badBaseCases as $i => $badBase) {
         $ad !== '' && strpos($ad, $TO9) !== false && !preg_match('/[0-9a-f]{64}/', $ad));
 }
 
-// ---- 11. token preservation + suppression idempotence ---------------------------
+// ---- 11. transmission-material validator edge cases ------------------------------
+$validToken = str_repeat('a', 64);
+$validUrl = 'https://dentatrak.com/unsubscribe.php?t=' . $validToken;
+$validHtml = MarketingFooter::html($validUrl);
+$validText = MarketingFooter::text($validUrl);
+$validHeaders = MarketingFooter::headers($validUrl);
+$validatorThrows = static function (string $url, string $token, string $html, string $text, array $headers): bool {
+    try {
+        MarketingUnsubscribe::validateTransmissionMaterials($url, $token, $html, $text, $headers);
+        return false;
+    } catch (Throwable $e) {
+        return true;
+    }
+};
+try {
+    MarketingUnsubscribe::validateTransmissionMaterials($validUrl, $validToken, $validHtml, $validText, $validHeaders);
+    $validatorValid = true;
+} catch (Throwable $e) { $validatorValid = false; }
+ok('validator accepts canonical footer/text/headers', $validatorValid);
+ok('validator rejects relative unsubscribe URL', $validatorThrows('/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
+ok('validator rejects unapproved domain', $validatorThrows('https://evil.example/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
+ok('validator rejects non-HTTPS production URL', $validatorThrows('http://dentatrak.com/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
+ok('validator rejects invalid token shape', $validatorThrows($validUrl, 'not-a-valid-token', $validHtml, $validText, $validHeaders));
+$otherTokenUrl = 'https://dentatrak.com/unsubscribe.php?t=' . str_repeat('b', 64);
+ok('validator rejects token mismatch', $validatorThrows($validUrl, str_repeat('b', 64), $validHtml, $validText, $validHeaders));
+ok('validator rejects html/footer inconsistency', $validatorThrows($validUrl, $validToken, MarketingFooter::html($otherTokenUrl), $validText, $validHeaders));
+ok('validator rejects text/footer inconsistency', $validatorThrows($validUrl, $validToken, $validHtml, MarketingFooter::text($otherTokenUrl), $validHeaders));
+ok('validator rejects missing List-Unsubscribe header', $validatorThrows($validUrl, $validToken, $validHtml, $validText, ['List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click']));
+ok('validator rejects malformed one-click header', $validatorThrows($validUrl, $validToken, $validHtml, $validText, ['List-Unsubscribe' => '<' . $validUrl . '>', 'List-Unsubscribe-Post' => 'yes']));
+ok('validator rejects wrong unsubscribe path', $validatorThrows('https://dentatrak.com/other.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
+
+// ---- 12. token preservation + suppression idempotence ---------------------------
 $svcTest = new SuppressionService($pdo);
 $t1 = $svcTest->issueToken($TO9, 'test-mo-token-preserve');
 $t2 = $svcTest->issueToken($TO9, 'test-mo-token-preserve');
