@@ -23,6 +23,7 @@ require_once __DIR__ . '/marketing/CampaignSendSupport.php';
 require_once __DIR__ . '/marketing/CampaignSendRunner.php';
 require_once __DIR__ . '/marketing/CampaignContentHash.php';
 require_once __DIR__ . '/marketing/CampaignGenerator.php';
+require_once __DIR__ . '/marketing/MarketingUnsubscribe.php';
 require_once __DIR__ . '/ai-client.php';
 
 header('Content-Type: application/json');
@@ -46,7 +47,14 @@ $batchSize = mo_send_batch_size();
 $paceMs = max(0, min(10000, (int)(getenv('MARKETING_SEND_PACE_MS') ?: 1000)));
 $budgetSec = max(30, min(280, (int)(getenv('MARKETING_SEND_WORKER_BUDGET') ?: 240)));
 $deadline = time() + $budgetSec;
-$baseUrl = function_exists('getBaseUrl') ? getBaseUrl() : '';
+try {
+    $baseUrl = MarketingUnsubscribe::baseUrlFromConfig($appConfig);
+} catch (Throwable $e) {
+    error_log('[marketing-send-worker] invalid marketing base URL: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'marketing base url invalid']);
+    exit;
+}
 $actor = 'send-worker';
 
 $out = ['campaigns' => [], 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'uncertain' => 0, 'blocked' => 0];

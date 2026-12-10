@@ -276,7 +276,7 @@ if ($name==='check_eligibility') {
     if (isset($campaignTools[$name])) {
         require_once __DIR__ . '/../marketing/McpCampaignTools.php';
         try {
-            $ct = new McpCampaignTools($pdo, (string)$tokenRow['email'], (string)($appConfig['baseUrl'] ?? ''));
+            $ct = new McpCampaignTools($pdo, (string)$tokenRow['email'], MarketingUnsubscribe::baseUrlFromConfig($appConfig));
             $result = $ct->{$campaignTools[$name]}($a);
             $ok(['content'=>[['type'=>'text','text'=>json_encode($result)]]]);
         } catch (InvalidArgumentException $e) {

@@ -60,6 +60,7 @@ require_once __DIR__ . '/marketing/MessageHtml.php';
 require_once __DIR__ . '/marketing/SheetSyncException.php';
 require_once __DIR__ . '/marketing/CampaignSendSupport.php';
 require_once __DIR__ . '/marketing/CampaignSendRunner.php';
+require_once __DIR__ . '/marketing/MarketingUnsubscribe.php';
 require_once __DIR__ . '/marketing/CampaignGenerator.php';
 require_once __DIR__ . '/marketing/McpSendApproval.php';
 setSecurityHeaders();
@@ -107,7 +108,12 @@ if ($method === 'POST') {
 $action = (string)($_GET['action'] ?? $in['action'] ?? '');
 global $pdo;
 $svc = new SuppressionService($pdo);
-$baseUrl = (string)($appConfig['baseUrl'] ?? '');
+try {
+    $baseUrl = MarketingUnsubscribe::baseUrlFromConfig($appConfig);
+} catch (Throwable $e) {
+    error_log('[marketing-admin] invalid marketing base URL: ' . $e->getMessage());
+    mo_fail('marketing base url invalid', 500);
+}
 $sendingPolicy = new MarketingSendingPolicy();
 
 // Both marketing migrations must have run; fail closed with a clear
@@ -1056,7 +1062,7 @@ switch ($action) {
         if ($body === '') mo_fail('no message content');
 
         $mailer = new MarketingMailer($pdo, $baseUrl);
-        $placeholder = $baseUrl . '/unsubscribe.php?t=preview';
+        $placeholder = MarketingUnsubscribe::previewUrl($baseUrl);
         $parts = $mailer->composeParts($body, $placeholder);
 
         // Sender identity comes from the connected Gmail account; the
