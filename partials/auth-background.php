@@ -80,5 +80,27 @@ function renderAuthBackground(PDO $pdo, string $fallback = 'login'): void {
         echo '<img class="seasonal-deco' . $anim . $fx . '" src="' . htmlspecialchars($src, ENT_QUOTES)
             . '" alt="" loading="lazy" draggable="false" style="' . $style . '">';
     }
+
+    // Optional procedural snowfall layer: js/seasonal.js reads the config and
+    // clones the flake SVGs inline so each can carry its own color/size/timing.
+    $snowSpec = $theme['theme']['snow'] ?? null;
+    if (is_array($snowSpec)) {
+        $snowAssets = [];
+        foreach ((array)($snowSpec['assets'] ?? []) as $a) {
+            if (is_string($a) && seasonalAssetExists($cfg, $theme['theme_id'], $a)) {
+                $snowAssets[] = seasonalAssetUrl($cfg, $theme['theme_id'], $a);
+            }
+        }
+        if ($snowAssets) {
+            $snowCfg = [
+                'count'  => max(6, min(60, (int)($snowSpec['count'] ?? 40))),
+                'assets' => $snowAssets,
+                'colors' => array_values(array_filter((array)($snowSpec['colors'] ?? []), 'is_string')),
+            ];
+            echo '<div class="seasonal-snow" data-snow="'
+                . htmlspecialchars(json_encode($snowCfg), ENT_QUOTES) . '"></div>';
+        }
+    }
     echo '</div>';
+    echo '<script src="' . htmlspecialchars(appAssetUrl('js/seasonal.js'), ENT_QUOTES) . '" defer></script>';
 }
