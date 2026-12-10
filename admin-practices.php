@@ -652,7 +652,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
             background: white;
             border-radius: 12px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            overflow: hidden;
+            overflow: visible;
             min-width: 0;
         }
 
@@ -1138,10 +1138,17 @@ $userEmail = $_SESSION['user_email'] ?? '';
         .integration-issue { background:#fee2e2; color:#991b1b; }
         .integration-degraded { background:#fef3c7; color:#92400e; }
         .integration-healthy { background:#dcfce7; color:#166534; }
-        .detail-panel-header { padding: 14px 18px; }
+        .detail-sticky-head {
+            position: sticky;
+            top: 0;
+            z-index: 45;
+            background: #fff;
+            box-shadow: 0 1px 0 #e5e7eb;
+        }
+        .detail-panel-header { padding: 14px 18px 11px; }
         .detail-nav-row {
             display:grid;
-            grid-template-columns:minmax(260px,1.4fr) auto auto;
+            grid-template-columns:minmax(240px,360px) auto minmax(0,1fr);
             gap:12px;
             align-items:center;
         }
@@ -1150,9 +1157,10 @@ $userEmail = $_SESSION['user_email'] ?? '';
             min-width:0;
         }
         .practice-switcher input {
-            width:100%; height:36px; padding:8px 10px; border:1px solid #d1d5db; border-radius:6px;
-            font-size:.88rem; box-sizing:border-box;
+            width:100%; height:38px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:7px;
+            font-size:.95rem; font-weight:650; color:#111827; box-sizing:border-box; background:#fff;
         }
+        .practice-switcher input:focus { outline:2px solid #bfdbfe; outline-offset:1px; border-color:#60a5fa; }
         .practice-switcher-results {
             position:absolute; z-index:30; top:39px; left:0; right:0; max-height:280px; overflow-y:auto;
             background:#fff; border:1px solid #d1d5db; border-radius:7px; box-shadow:0 8px 20px rgba(0,0,0,.12);
@@ -1168,47 +1176,144 @@ $userEmail = $_SESSION['user_email'] ?? '';
         .detail-position {
             color:#6b7280; font-size:.8rem; white-space:nowrap;
         }
-        .detail-actions { display:flex; align-items:center; gap:7px; flex-wrap:nowrap; }
-        .summary-section { margin-bottom:20px; }
+        .detail-actions { display:flex; align-items:center; gap:7px; flex-wrap:nowrap; justify-self:end; }
+        .detail-nav-btn {
+            min-width:92px;
+            padding:7px 11px;
+            border-color:#bfdbfe;
+            background:#eff6ff;
+            color:#1d4ed8;
+            font-weight:650;
+        }
+        .detail-nav-btn:hover:not(:disabled) { background:#dbeafe; border-color:#93c5fd; }
+        .detail-nav-btn:disabled { opacity:.45; background:#f3f4f6; color:#6b7280; }
+        .detail-tabs {
+            overflow-x:auto;
+            overflow-y:hidden;
+            scrollbar-width:none;
+            background:#fff;
+        }
+        .detail-tabs::-webkit-scrollbar { display:none; }
+
+        .summary-metric-strip {
+            display:grid;
+            grid-template-columns:repeat(4,minmax(0,1fr));
+            gap:10px;
+            margin-bottom:14px;
+        }
+        .summary-metric {
+            border:1px solid #e5e7eb;
+            border-radius:8px;
+            background:#fff;
+            padding:10px 12px;
+            min-width:0;
+        }
+        .summary-metric .metric-label {
+            color:#6b7280;
+            font-size:.72rem;
+            font-weight:650;
+            letter-spacing:.035em;
+            text-transform:uppercase;
+            white-space:nowrap;
+        }
+        .summary-metric .metric-value {
+            color:#111827;
+            font-size:1.28rem;
+            line-height:1.25;
+            font-weight:700;
+            margin-top:3px;
+            white-space:nowrap;
+            overflow:hidden;
+            text-overflow:ellipsis;
+        }
+        .summary-metric .metric-note { color:#9ca3af; font-size:.72rem; margin-top:1px; white-space:nowrap; }
+        .summary-layout {
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:14px;
+            align-items:start;
+        }
+        .summary-section {
+            margin:0;
+            border:1px solid #e5e7eb;
+            border-radius:8px;
+            background:#fff;
+            padding:12px 14px;
+            min-width:0;
+        }
         .summary-section h4, .settings-card h4 {
             margin:0 0 9px; color:#111827; font-size:.92rem; font-weight:650;
         }
-        .summary-grid {
-            display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:7px 18px;
-        }
+        .summary-grid { display:grid; grid-template-columns:1fr; }
         .summary-item {
-            display:grid; grid-template-columns:minmax(110px,.8fr) minmax(0,1.2fr); gap:8px;
-            padding:5px 0; border-bottom:1px solid #f3f4f6; font-size:.84rem;
+            display:grid; grid-template-columns:minmax(132px,42%) minmax(0,1fr); gap:12px;
+            padding:6px 0; border-bottom:1px solid #f3f4f6; font-size:.84rem;
         }
-        .summary-item .label { color:#6b7280; }
-        .summary-item .value { color:#111827; font-weight:500; min-width:0; overflow-wrap:anywhere; }
+        .summary-item:last-child { border-bottom:0; }
+        .summary-item .label { color:#6b7280; line-height:1.35; }
+        .summary-item .value { color:#111827; font-weight:500; min-width:0; overflow-wrap:break-word; line-height:1.35; }
+        .summary-section-note { color:#6b7280; font-size:.76rem; margin-top:7px; line-height:1.4; }
         .settings-section-grid {
-            display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; align-items:start;
+            display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start;
         }
         .settings-card {
-            background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:12px 14px; margin-bottom:12px;
-            max-width:880px;
+            background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:12px 14px; margin:0;
+            min-width:0;
         }
-        .settings-card:has(.users-table), .settings-card:has(.phi-log-table) { max-width:none; }
+        .settings-card.settings-wide { grid-column:1 / -1; }
+        .settings-subsection {
+            margin-top:12px; padding-top:10px; border-top:1px solid #f3f4f6;
+        }
+        .settings-subsection-title { font-size:.78rem; font-weight:650; color:#6b7280; text-transform:uppercase; letter-spacing:.035em; margin-bottom:4px; }
         .settings-row {
-            display:grid; grid-template-columns:max-content auto; gap:10px 18px; align-items:center; justify-content:start;
-            padding:6px 0;
+            display:grid; grid-template-columns:minmax(155px,42%) minmax(0,1fr); gap:12px; align-items:center;
+            padding:7px 0; border-bottom:1px solid #f8fafc;
         }
-        .settings-row .settings-value { text-align:left; min-width:0; }
-        .settings-row .settings-label { max-width:380px; }
-        .settings-row input[type="text"], .settings-row input[type="number"], .settings-row select { max-width:180px; }
+        .settings-row:last-child { border-bottom:0; }
+        .settings-row .settings-label { color:#4b5563; font-size:.82rem; line-height:1.35; }
+        .settings-row .settings-value { text-align:left; min-width:0; color:#111827; font-size:.84rem; overflow-wrap:break-word; }
+        .settings-row .settings-value input[type="checkbox"] { margin:0; vertical-align:middle; }
+        .settings-row input[type="text"], .settings-row select { width:min(220px,100%); box-sizing:border-box; }
+        .settings-row input[type="number"] { width:72px; box-sizing:border-box; }
+        .settings-sublabel { color:#6b7280; font-size:.78rem; margin:0 3px 0 8px; }
+        .settings-save-bar {
+            grid-column:1 / -1;
+            position:sticky;
+            bottom:0;
+            z-index:20;
+            display:flex;
+            align-items:center;
+            justify-content:flex-end;
+            gap:9px;
+            background:rgba(255,255,255,.96);
+            border:1px solid #e5e7eb;
+            border-radius:8px;
+            padding:10px 12px;
+            box-shadow:0 -1px 3px rgba(0,0,0,.04);
+        }
         details.summary-details {
             border:1px solid #e5e7eb; border-radius:7px; padding:8px 10px; margin-top:8px; background:#fff;
         }
         details.summary-details summary { cursor:pointer; font-weight:600; color:#374151; }
+        #usersTable th, #usersTable td { padding:8px 9px; font-size:.8rem; }
+        #usersTable th:nth-child(6), #usersTable td:nth-child(6) { width:13%; }
+        #usersTable th:nth-child(7), #usersTable td:nth-child(7) { width:11%; }
+        #usersTable th:nth-child(8), #usersTable td:nth-child(8) { width:12%; }
+        .user-actions { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; white-space:nowrap; }
+        .user-actions .action-btn { padding:5px 8px; font-size:.76rem; }
+        @media (max-width: 1100px) {
+            .summary-layout, .settings-section-grid { grid-template-columns:1fr; }
+            .summary-metric-strip { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        }
         @media (max-width: 900px) {
             .users-table { min-width: 880px; }
             .table-header { align-items:flex-start; }
             .directory-toolbar { width:100%; justify-content:flex-start; }
             .directory-toolbar input[type="search"] { width:100%; max-width:none; }
             .detail-nav-row { grid-template-columns:1fr; }
-            .detail-actions { flex-wrap:wrap; }
-            .summary-item { grid-template-columns:1fr; gap:1px; }
+            .detail-actions { flex-wrap:wrap; justify-self:start; }
+            .summary-item, .settings-row { grid-template-columns:1fr; gap:3px; }
+            .summary-metric-strip { grid-template-columns:1fr; }
         }
 
     </style>
@@ -1980,6 +2085,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 (subStatusText ? ' • ' + subStatusText : '');
 
             document.getElementById('detailPanel').innerHTML =
+                '<div class="detail-sticky-head">' +
                 '<div class="detail-panel-header">' +
                     '<div class="detail-nav-row">' +
                         '<div class="practice-switcher">' +
@@ -1988,8 +2094,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
                         '</div>' +
                         '<div class="detail-position">' + escapeHtml(positionText) + '</div>' +
                         '<div class="detail-actions">' +
-                            '<button class="action-btn" ' + (hasPrev ? '' : 'disabled ') + 'onclick="navigatePractice(-1)">← Previous</button>' +
-                            '<button class="action-btn" ' + (hasNext ? '' : 'disabled ') + 'onclick="navigatePractice(1)">Next →</button>' +
+                            '<button class="action-btn detail-nav-btn" ' + (hasPrev ? '' : 'disabled ') + 'onclick="navigatePractice(-1)">← Previous</button>' +
+                            '<button class="action-btn detail-nav-btn" ' + (hasNext ? '' : 'disabled ') + 'onclick="navigatePractice(1)">Next →</button>' +
                             '<button class="action-btn" onclick="closePracticeDetail()">Directory</button>' +
                             '<button class="action-btn primary" onclick="printPracticeDetails(' + practiceId + ')">🖨️ ' + t('admin_practices.print') + '</button>' +
                         '</div>' +
@@ -2002,6 +2108,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     detailTabButton('settings', practiceId) +
                     detailTabButton('integrations', practiceId) +
                     detailTabButton('audit', practiceId) +
+                '</div>' +
                 '</div>' +
                 '<div class="detail-content" id="detailContent">' +
                     '<div class="loading">' + t('common.loading') + '</div>' +
@@ -2310,16 +2417,33 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 (value !== null && value !== undefined && value !== '' ? value : '—') + '</div></div>';
         }
 
+        function summaryMetric(label, value, note, valueId) {
+            return '<div class="summary-metric"><div class="metric-label">' + escapeHtml(label) + '</div>' +
+                '<div class="metric-value"' + (valueId ? ' id="' + valueId + '"' : '') + '>' + escapeHtml(value == null || value === '' ? '—' : String(value)) + '</div>' +
+                (note ? '<div class="metric-note">' + escapeHtml(note) + '</div>' : '') +
+                '</div>';
+        }
+
         function renderSummaryTab(practice) {
             const sub = practice.subscription || {};
+            const cm = practice.case_metrics || {};
             const escv = v => escapeHtml(v == null ? '' : String(v));
             const effectivePlan = (sub.effective_plan_display || sub.plan_display || '—') + (sub.plan_override_display ? ' (override)' : '');
             const actions = [];
             if (sub.is_trialing) actions.push('<button class="action-btn primary" onclick="openExtendTrialModal()">' + t('admin_practices.extend_trial_button') + '</button>');
             if (sub.owner_user_id) actions.push('<button class="action-btn" onclick="openPlanOverrideModal()">' + t('admin_practices.plan_override_button') + '</button>');
 
-            let html = '';
-            html += '<section class="summary-section"><h4>Practice identity & ownership</h4><div class="summary-grid">' +
+            const totalCases = cm.total_cases ?? practice.adoption?.total_cases ?? 0;
+            const lastLogin = practice.adoption && practice.adoption.last_login ? formatDate(practice.adoption.last_login) : 'Never';
+            let html = '<div class="summary-metric-strip">' +
+                summaryMetric('Users', practice.user_count || 0, 'practice members', 'summaryMetricUsersValue') +
+                summaryMetric('Total cases', totalCases, 'active + delivered + archived') +
+                summaryMetric('Trial remaining', sub.trial_time_remaining || sub.trial_display || '—', sub.status_display || 'No subscription') +
+                summaryMetric('Last login', lastLogin, 'account-wide', 'summaryMetricLoginValue') +
+                '</div>';
+
+            html += '<div class="summary-layout">';
+            html += '<section class="summary-section"><h4>Practice identity &amp; ownership</h4><div class="summary-grid">' +
                 summaryRow('Practice', escv(practice.practice_name || practice.display_name || practice.legal_name || '—')) +
                 summaryRow('Practice ID', escv(practice.id)) +
                 summaryRow('Legal name', escv(practice.legal_name || '—')) +
@@ -2330,13 +2454,12 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 summaryRow('FABG pilot', practice.fabg_pilot ? 'Enabled' : 'Not enabled') +
                 '</div></section>';
 
-            html += '<section class="summary-section"><h4>Subscription & trial</h4><div class="summary-grid">' +
+            html += '<section class="summary-section"><h4>Subscription &amp; trial</h4><div class="summary-grid">' +
                 summaryRow('Purchased plan', escv(sub.plan_display || '—')) +
                 summaryRow('Effective plan', escv(effectivePlan)) +
                 summaryRow('Subscription status', escv(sub.status_display || 'No subscription')) +
                 summaryRow('Trial status', escv(sub.trial_status || (sub.has_subscription ? 'Not on trial' : '—'))) +
                 summaryRow('Trial ends', sub.trial_ends_at ? escv(formatDate(sub.trial_ends_at)) : '—') +
-                summaryRow('Trial remaining', escv(sub.trial_time_remaining || sub.trial_display || '—')) +
                 summaryRow('Billing interval', escv(sub.billing_interval || '—')) +
                 summaryRow('Practices using subscription', escv(sub.owned_practice_count || '—')) +
                 '</div>' +
@@ -2348,38 +2471,42 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 summaryRow('Cancel at period end', sub.cancel_at_period_end ? 'Yes' : 'No') +
                 '</div></details></section>';
 
-            html += '<section class="summary-section"><h4>Adoption & activity</h4><div id="summaryAdoption"><div class="summary-grid">' +
-                summaryRow('Users', escv(practice.user_count || 0)) +
+            html += '<section class="summary-section"><h4>Case activity &amp; adoption</h4>' +
+                '<div id="summaryAdoption"><div class="summary-grid">' +
+                summaryRow('Adoption summary', '<span class="text-muted">Loading…</span>') +
+                summaryRow('Users with recorded login', '<span class="text-muted">Loading…</span>') +
+                summaryRow('Cases created · 30d', escv(practice.created_last_30_days ?? cm.created_last_30_days ?? 0)) +
+                summaryRow('Delivered · 30d', '<span class="text-muted">Loading…</span>') +
                 summaryRow('Last practice-specific activity', practice.last_practice_activity_at ? escv(formatDateTime(practice.last_practice_activity_at)) : 'Never') +
-                summaryRow('Account-wide last member login', practice.adoption && practice.adoption.last_login ? escv(formatDateTime(practice.adoption.last_login)) : 'Never') +
-                '</div><div class="text-muted" style="font-size:.78rem;margin-top:5px">Practice activity is case/workflow activity in this practice; login is an account-wide signal.</div></div></section>';
-
-            const cm = practice.case_metrics || {};
-            html += '<section class="summary-section"><h4>Case counts</h4><div class="summary-grid">' +
+                summaryRow('Account-wide last login', practice.adoption && practice.adoption.last_login ? escv(formatDateTime(practice.adoption.last_login)) : 'Never') +
+                '</div></div>' +
+                '<div class="settings-subsection"><div class="settings-subsection-title">Case inventory</div><div class="summary-grid">' +
                 summaryRow('Active cases', escv(practice.active_cases ?? cm.active_cases ?? 0)) +
                 summaryRow('Delivered cases', escv(practice.delivered_cases ?? cm.delivered_cases ?? 0)) +
                 summaryRow('Archived cases', escv(practice.archived_cases ?? cm.archived_cases ?? 0)) +
-                summaryRow('Total cases', escv(cm.total_cases ?? practice.adoption?.total_cases ?? 0)) +
-                summaryRow('Created last 30 days', escv(practice.created_last_30_days ?? cm.created_last_30_days ?? 0)) +
-                '</div></section>';
+                '</div></div>' +
+                '<div class="summary-section-note">Practice activity is case/workflow activity in this practice; login is an account-wide signal.</div></section>';
 
-            html += '<section class="summary-section"><h4>Storage usage & measurement</h4><div id="storageUsageSection"><div class="loading">' + t('common.loading') + '</div></div></section>';
+            html += '<section class="summary-section"><h4>Storage usage &amp; measurement</h4><div id="storageUsageSection"><div class="loading">' + t('common.loading') + '</div></div></section>';
+            html += '</div>';
             document.getElementById('detailContent').innerHTML = html;
         }
 
         function populateSummaryAdoption(adoption) {
             const el = document.getElementById('summaryAdoption');
             if (!el) return;
-            const html = '<div class="summary-grid">' +
+            const usersValue = document.getElementById('summaryMetricUsersValue');
+            if (usersValue && adoption.total_users != null) usersValue.textContent = String(adoption.total_users);
+            const loginValue = document.getElementById('summaryMetricLoginValue');
+            if (loginValue) loginValue.textContent = adoption.most_recent_login ? formatDate(adoption.most_recent_login) : 'Never';
+            el.innerHTML = '<div class="summary-grid">' +
                 summaryRow('Adoption summary', escapeHtml(adoption.summary || '—')) +
-                summaryRow('Users', adoption.total_users != null ? escapeHtml(String(adoption.total_users)) : '—') +
                 summaryRow('Users with recorded login', adoption.users_with_login != null ? escapeHtml(String(adoption.users_with_login)) : '—') +
                 summaryRow('Cases created · 30d', adoption.created_last_30_days != null ? escapeHtml(String(adoption.created_last_30_days)) : '—') +
                 summaryRow((adoption.terminal_label || 'Delivered') + ' · 30d', adoption.delivered_last_30_days != null ? escapeHtml(String(adoption.delivered_last_30_days)) : '—') +
-                summaryRow('Last practice-specific activity', adoption.last_activity ? escapeHtml(formatDateTime(adoption.last_activity)) : 'Never') +
+                summaryRow('Last practice-specific activity', adoption.last_case_activity ? escapeHtml(formatDateTime(adoption.last_case_activity)) : 'Never') +
                 summaryRow('Account-wide last login', adoption.most_recent_login ? escapeHtml(formatDateTime(adoption.most_recent_login)) : 'Never') +
-                '</div><div class="text-muted" style="font-size:.78rem;margin-top:5px">Practice activity is case/workflow activity in this practice; login is an account-wide signal.</div>';
-            el.innerHTML = html;
+                '</div>';
         }
 
         function renderSubscriptionTab(subscription, integration, practice) {
@@ -3074,8 +3201,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
 
             if (!storage || !storage.calculated) {
                 el.innerHTML = '<div class="summary-grid">' +
-                    summaryRow('Measurement status', 'Not calculated') +
-                    summaryRow('Total storage', 'Unknown — never zero-filled') +
+                    summaryRow('Measurement status', 'Not measured') +
+                    summaryRow('Total storage', 'Not measured') +
                     '</div>' +
                     '<div style="margin-top:10px"><button type="button" class="action-btn primary" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
                     ' <span id="storageStatus" style="font-size:0.85rem;margin-left:8px"></span></div>';
@@ -3296,7 +3423,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     '<td>' + (user.totp_enabled ? '<span class="status-badge active">2FA enabled</span>' : '<span class="text-muted">2FA off</span>') + '<br><small class="text-muted">Preference ' + escapeHtml(formatTimeoutSeconds(user.session_timeout_pref)) + ' · Effective <strong>' + escapeHtml(formatTimeoutSeconds(user.effective_session_timeout)) + '</strong></small></td>' +
                     '<td>' + envHtml + '</td>' +
                     '<td><small><strong>Practice:</strong> ' + practiceInsightsHtml + '<br><strong>Lab:</strong> ' + labInsightsHtml + '</small></td>' +
-                    '<td><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button><br><button class="action-btn" style="margin-top:5px" onclick="classifyPracticeUser(' + user.id + ')">Classify</button></td>' +
+                    '<td><div class="user-actions"><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button><button class="action-btn" onclick="classifyPracticeUser(' + user.id + ')">Classify</button></div></td>' +
                     '</tr>';
             });
 
@@ -3760,98 +3887,44 @@ $userEmail = $_SESSION['user_email'] ?? '';
         function renderSettingsTab(settings) {
             const cm = settings.case_management || {};
             const hl = settings.due_date_highlighting || {};
-
-            // Editable Display & Behavior settings - same controls, ranges,
-            // and conditional visibility as Settings > Display & Behavior.
-            let html = '';
-
             const practiceIdentity = settings.practice || {};
+            const sec = settings.security || {};
+            const sp = settings.session_policy || {};
+            const memberTotal = (settings.users || []).filter(u => u.active !== false).length;
             const localeOptions = (practiceIdentity.supported_locales || []).map(loc =>
                 '<option value="' + escapeHtml(loc.value) + '"' + (practiceIdentity.default_locale === loc.value ? ' selected' : '') + '>' + escapeHtml(loc.nativeName || loc.value) + '</option>'
             ).join('');
-            html += '<div class="settings-card">' +
-                '<h4>' + escapeHtml(t('admin_practices.settings_practice_card')) + '</h4>' +
-                '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('settings.practice.display_name')) + '</span><span class="settings-value">' +
-                    '<input type="text" id="psDisplayName" class="settings-number-input" style="width: 220px;" maxlength="255" value="' + escapeHtml(practiceIdentity.display_name || '') + '"></span></div>' +
-                (localeOptions
-                    ? '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('settings.practice.language.label')) + '</span><span class="settings-value">' +
-                        '<select id="psDefaultLanguage" class="settings-number-input" style="width: 220px;">' + localeOptions + '</select></span></div>'
-                    : '') +
-                '</div>';
 
-            html += '<div class="settings-card">' +
-                '<h4>Practice configuration <small style="font-weight:400;color:#6b7280">read-only</small></h4>' +
-                '<div class="settings-row"><span class="settings-label">Organization type</span><span class="settings-value">' + escapeHtml(practiceIdentity.organization_type || '—') + '</span></div>' +
-                '<div class="settings-row"><span class="settings-label">Country / region</span><span class="settings-value">' + escapeHtml([practiceIdentity.country_code, practiceIdentity.state_province].filter(Boolean).join(' · ') || '—') + '</span></div>' +
-                '<div class="settings-row"><span class="settings-label">Postal code</span><span class="settings-value">' + escapeHtml(practiceIdentity.postal_code || '—') + '</span></div>' +
-                '<div class="settings-row"><span class="settings-label">Time zone</span><span class="settings-value">' + escapeHtml(practiceIdentity.timezone || '—') + '</span></div>' +
-                '<div class="settings-row"><span class="settings-label">Agreement type</span><span class="settings-value">' + escapeHtml(practiceIdentity.agreement_type || '—') + '</span></div>' +
-                '<div class="settings-row"><span class="settings-label">Practice logo</span><span class="settings-value">' + (practiceIdentity.logo_path ? 'Configured' : 'Not configured') + '</span></div>' +
-                '<div class="settings-row"><span class="settings-label">Demo/test practice</span><span class="settings-value">' + (practiceIdentity.is_demo ? 'Yes' : 'No') + '</span></div>' +
-                '</div>';
-
-            html += '<div class="settings-card">' +
-                '<h4>Display &amp; Behavior</h4>' +
-                '<div class="settings-row"><span class="settings-label" style="cursor: help;" title="' + escapeHtml(t('settings.display.show_history_tab.tooltip')) + '">' + escapeHtml(t('settings.display.show_history_tab.label')) + '</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psShowCaseHistoryTab" ' + (settings.show_case_history_tab ? 'checked' : '') + '></span></div>' +
-                '<div class="settings-row"><span class="settings-label" style="cursor: help;" title="' + escapeHtml(t('settings.display.allow_card_delete.tooltip')) + '">' + escapeHtml(t('settings.display.allow_card_delete.label')) + '</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psAllowCardDelete" ' + (cm.allow_archiving_individual_cases ? 'checked' : '') + '></span></div>' +
-                '<div class="settings-row"><span class="settings-label">Auto-Archive Delivered Cases After (days, 0 = off)</span><span class="settings-value">' +
-                    '<input type="number" id="psDeliveredHideDays" min="0" max="365" class="settings-number-input" value="' + (cm.delivered_hide_days != null ? cm.delivered_hide_days : 0) + '"></span></div>' +
-                '<div class="settings-row"><span class="settings-label">Case Review Tracking</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psCaseReviewTracking" ' + (settings.case_review_tracking_enabled ? 'checked' : '') + '></span></div>' +
-                '<div class="settings-row"><span class="settings-label">Lab Acknowledgment</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psLabAcknowledgment" ' + (settings.lab_acknowledgment_enabled ? 'checked' : '') + '></span></div>' +
-                '</div>';
-
-            html += '<div class="settings-card">' +
-                '<h4>Due Date Highlighting</h4>' +
-                '<div class="settings-row"><span class="settings-label">Highlight Past Due</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psHighlightPastDue" ' + (hl.highlight_past_due ? 'checked' : '') + '>' +
-                    ' <span id="psPastDueDaysWrap"><label for="psPastDueDays" class="settings-sublabel">days</label> ' +
-                    '<input type="number" id="psPastDueDays" min="1" max="99" class="settings-number-input" value="' + (hl.past_due_days != null ? hl.past_due_days : 1) + '"></span></span></div>' +
-                '<div class="settings-row"><span class="settings-label">Highlight Coming Due</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psHighlightComingDue" ' + (hl.highlight_coming_due ? 'checked' : '') + '>' +
-                    ' <span id="psComingDueDaysWrap"><label for="psComingDueDays" class="settings-sublabel">days</label> ' +
-                    '<input type="number" id="psComingDueDays" min="1" max="99" class="settings-number-input" value="' + (hl.coming_due_days != null ? hl.coming_due_days : 5) + '"></span></span></div>' +
-                '<div class="settings-row"><span class="settings-label">Highlight Appointment Risk</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psHighlightAppointmentRisk" ' + (hl.highlight_appointment_risk ? 'checked' : '') + '>' +
-                    ' <span id="psAppointmentRiskDaysWrap"><label for="psAppointmentRiskDays" class="settings-sublabel">days</label> ' +
-                    '<input type="number" id="psAppointmentRiskDays" min="0" max="99" class="settings-number-input" value="' + (hl.appointment_risk_days != null ? hl.appointment_risk_days : 3) + '"></span></span></div>' +
-                '</div>';
-
-            if (window.showGoogleDriveBackupSetting) {
-                html += '<div class="settings-card">' +
-                    '<h4>Backup</h4>' +
-                    '<div class="settings-row"><span class="settings-label">Google Drive Backup</span><span class="settings-value">' +
-                        '<input type="checkbox" id="psGoogleDriveBackup" ' + (settings.google_drive_backup ? 'checked' : '') + '></span></div>' +
-                    '</div>';
+            const selected = practices.find(p => p.id === selectedPracticeId);
+            let visibilityBlock = '';
+            if (selected) {
+                const isHidden = !!selected.is_hidden;
+                const pName = escapeHtml(selected.practice_name || selected.legal_name || t('admin_practices.unnamed')).replace(/'/g, "\\'");
+                const visibilityLabel = isHidden ? 'This practice is hidden from the default Visible Practices list.' : 'This practice is visible in the default Visible Practices list.';
+                const visibilityButton = isHidden
+                    ? '<button class="action-btn success" onclick="confirmUnhidePractice(' + selectedPracticeId + ', \'' + pName + '\')">' + t('admin_practices.unhide_button') + '</button>'
+                    : '<button class="action-btn secondary" onclick="confirmHidePractice(' + selectedPracticeId + ', \'' + pName + '\')">' + t('admin_practices.hide_button') + '</button>';
+                visibilityBlock =
+                    '<div class="settings-subsection"><div class="settings-subsection-title">Practice visibility</div>' +
+                    '<p style="font-size:0.82rem;color:#6b7280;margin:0 0 10px">' + escapeHtml(visibilityLabel) + ' Hiding does not affect access, cases, subscriptions, notifications, or PHI records.</p>' +
+                    '<div class="settings-row"><span class="settings-label">Directory visibility</span><span class="settings-value">' + visibilityButton + '</span></div></div>';
             }
 
-            html += '<div class="settings-card">' +
-                '<h4>Workflow Stages</h4>' +
-                '<ol class="settings-list">' +
-                Object.values(settings.workflow_stages || {}).map(label => '<li>' + escapeHtml(label) + '</li>').join('') +
-                '</ol>' +
-                '</div>';
-            
-            html += '<div class="settings-card">' +
-                '<h4>Users</h4>';
+            const backupRow = window.showGoogleDriveBackupSetting
+                ? '<div class="settings-row"><span class="settings-label">Google Drive Backup</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psGoogleDriveBackup" ' + (settings.google_drive_backup ? 'checked' : '') + '></span></div>'
+                : '';
+
+            let usersInner = '';
             if (settings.users && settings.users.length > 0) {
-                html += '<div class="table-scroll"><table class="users-table"><thead><tr>' +
-                    '<th>Name</th>' +
-                    '<th>Email</th>' +
-                    '<th>Role</th>' +
-                    '<th class="permission">Admin</th>' +
-                    '<th class="permission">Assigned Only</th>' +
-                    '<th class="permission">Insights</th>' +
-                    '<th class="permission">Edit Cases</th>' +
-                    '<th class="permission">Incoming Scans</th>' +
-                    '<th class="permission">Lab</th>' +
-                    '<th class="permission">Active</th>' +
+                usersInner += '<div class="table-scroll"><table class="users-table"><thead><tr>' +
+                    '<th>Name</th><th>Email</th><th>Role</th><th class="permission">Admin</th>' +
+                    '<th class="permission">Assigned Only</th><th class="permission">Insights</th>' +
+                    '<th class="permission">Edit Cases</th><th class="permission">Incoming Scans</th>' +
+                    '<th class="permission">Lab</th><th class="permission">Active</th>' +
                     '</tr></thead><tbody>';
                 settings.users.forEach(user => {
-                    html += '<tr>' +
+                    usersInner += '<tr>' +
                         '<td><strong>' + escapeHtml(user.name || '-') + '</strong></td>' +
                         '<td>' + escapeHtml(user.email || '-') + '</td>' +
                         '<td>' + escapeHtml(user.role || '-') + '</td>' +
@@ -3864,86 +3937,126 @@ $userEmail = $_SESSION['user_email'] ?? '';
                         '<td class="permission">' + yesNo(user.active) + '</td>' +
                         '</tr>';
                 });
-                html += '</tbody></table></div>';
+                usersInner += '</tbody></table></div>';
             } else {
-                html += '<p style="font-size: 0.85rem; color: #6b7280;">No users found</p>';
+                usersInner = '<p style="font-size:0.85rem;color:#6b7280">No users found</p>';
             }
-            html += '</div>';
-            
-            html += '<div class="settings-card">' +
-                '<h4>Assignment Labels</h4>';
+
+            let assignmentsInner = '';
             const detailedLabels = settings.assignment_labels_detailed || [];
             if (detailedLabels.length > 0) {
                 const userNames = {};
                 (settings.users || []).forEach(u => { userNames[u.id] = u.name || u.email; });
-                html += '<table class="phi-log-table"><thead><tr><th>Label</th><th>Lab</th><th>Notification recipients</th></tr></thead><tbody>';
+                assignmentsInner += '<table class="phi-log-table"><thead><tr><th>Label</th><th>Lab</th><th>Notification recipients</th></tr></thead><tbody>';
                 detailedLabels.forEach(label => {
                     const recipients = (label.recipients || []).map(id => userNames[id] || ('User #' + id));
-                    html += '<tr>' +
+                    assignmentsInner += '<tr>' +
                         '<td>' + escapeHtml(label.label || '-') + '</td>' +
                         '<td>' + yesNo(label.is_lab) + '</td>' +
                         '<td>' + (recipients.length ? escapeHtml(recipients.join(', ')) : '<span class="text-muted">None configured</span>') + '</td>' +
                         '</tr>';
                 });
-                html += '</tbody></table>';
+                assignmentsInner += '</tbody></table>';
             } else if (settings.assignment_labels && settings.assignment_labels.length > 0) {
-                html += '<table class="phi-log-table"><thead><tr><th>Label</th><th>Lab</th></tr></thead><tbody>';
+                assignmentsInner += '<table class="phi-log-table"><thead><tr><th>Label</th><th>Lab</th></tr></thead><tbody>';
                 settings.assignment_labels.forEach(label => {
-                    html += '<tr>' +
-                        '<td>' + escapeHtml(label.label || '-') + '</td>' +
-                        '<td>' + yesNo(label.is_lab) + '</td>' +
-                        '</tr>';
+                    assignmentsInner += '<tr><td>' + escapeHtml(label.label || '-') + '</td><td>' + yesNo(label.is_lab) + '</td></tr>';
                 });
-                html += '</tbody></table>';
+                assignmentsInner += '</tbody></table>';
             } else {
-                html += '<p style="font-size: 0.85rem; color: #6b7280;">No assignment labels found</p>';
+                assignmentsInner = '<p style="font-size:0.85rem;color:#6b7280">No assignment labels found</p>';
             }
-            html += '</div>';
-            
-            html += '<div class="settings-card">' +
-                '<h4>' + escapeHtml(t('admin_practices.fabg_card_title')) + '</h4>' +
-                '<p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 12px;">' + escapeHtml(t('admin_practices.fabg_card_desc')) + '</p>' +
-                '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('admin_practices.fabg_badge')) + '</span><span class="settings-value">' +
-                    '<input type="checkbox" id="psFabgPilot" ' + (settings.fabg_pilot ? 'checked' : '') + '></span></div>' +
-                '</div>';
 
-            const sec = settings.security || {};
-            const memberTotal = (settings.users || []).filter(u => u.active !== false).length;
+            let html = '<div class="settings-section-grid">';
+
             html += '<div class="settings-card">' +
-                '<h4>Security</h4>' +
+                '<h4>General practice information</h4>' +
+                '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('settings.practice.display_name')) + '</span><span class="settings-value">' +
+                    '<input type="text" id="psDisplayName" class="settings-number-input" maxlength="255" value="' + escapeHtml(practiceIdentity.display_name || '') + '"></span></div>' +
+                (localeOptions
+                    ? '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('settings.practice.language.label')) + '</span><span class="settings-value">' +
+                        '<select id="psDefaultLanguage" class="settings-number-input">' + localeOptions + '</select></span></div>'
+                    : '') +
+                '<div class="settings-subsection"><div class="settings-subsection-title">Practice configuration · read-only</div>' +
+                '<div class="settings-row"><span class="settings-label">Organization type</span><span class="settings-value">' + escapeHtml(practiceIdentity.organization_type || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Country / region</span><span class="settings-value">' + escapeHtml([practiceIdentity.country_code, practiceIdentity.state_province].filter(Boolean).join(' · ') || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Postal code</span><span class="settings-value">' + escapeHtml(practiceIdentity.postal_code || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Time zone</span><span class="settings-value">' + escapeHtml(practiceIdentity.timezone || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Agreement type</span><span class="settings-value">' + escapeHtml(practiceIdentity.agreement_type || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Practice logo</span><span class="settings-value">' + (practiceIdentity.logo_path ? 'Configured' : 'Not configured') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Demo/test practice</span><span class="settings-value">' + (practiceIdentity.is_demo ? 'Yes' : 'No') + '</span></div>' +
+                '</div></div>';
+
+            html += '<div class="settings-card">' +
+                '<h4>Security &amp; inactivity</h4>' +
                 '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('settings.security.practice_2fa.toggle_label')) + '</span><span class="settings-value">' +
                     '<input type="checkbox" id="psRequire2fa" ' + (sec.require_2fa ? 'checked' : '') + '></span></div>' +
                 '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('admin_practices.settings_members_2fa')) + '</span><span class="settings-value">' +
                     (sec.members_with_2fa || 0) + ' / ' + memberTotal + '</span></div>' +
-                (function(){
-                    const sp = settings.session_policy || {};
-                    return '<div class="settings-row"><span class="settings-label">Default inactivity timeout</span><span class="settings-value">' + escapeHtml(formatTimeoutSeconds(sp.default)) + (sp.configured && sp.configured.default ? ' <small>(configured)</small>' : ' <small>(inherited default)</small>') + '</span></div>' +
-                    '<div class="settings-row"><span class="settings-label">Member customization permitted</span><span class="settings-value">' + (sp.customize ? 'Yes' : 'No') + '</span></div>' +
-                    '<div class="settings-row"><span class="settings-label">Maximum member timeout</span><span class="settings-value">' + escapeHtml(sp.max ? formatTimeoutSeconds(sp.max) : 'No maximum') + '</span></div>' +
-                    '<div class="settings-row"><span class="settings-label">Edit access</span><span class="settings-value"><small>Read-only in super-admin; customer practice settings remain authoritative.</small></span></div>';
-                })() +
+                '<div class="settings-subsection"><div class="settings-subsection-title">Inactivity timeout · read-only</div>' +
+                '<div class="settings-row"><span class="settings-label">Default inactivity timeout</span><span class="settings-value">' + escapeHtml(formatTimeoutSeconds(sp.default)) + (sp.configured && sp.configured.default ? ' <small>(configured)</small>' : ' <small>(inherited default)</small>') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Member customization permitted</span><span class="settings-value">' + (sp.customize ? 'Yes' : 'No') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Maximum member timeout</span><span class="settings-value">' + escapeHtml(sp.max ? formatTimeoutSeconds(sp.max) : 'No maximum') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Edit access</span><span class="settings-value"><small>Read-only in super-admin; customer practice settings remain authoritative.</small></span></div>' +
+                '</div></div>';
+
+            html += '<div class="settings-card">' +
+                '<h4>Display &amp; behavior</h4>' +
+                '<div class="settings-row"><span class="settings-label" style="cursor:help" title="' + escapeHtml(t('settings.display.show_history_tab.tooltip')) + '">' + escapeHtml(t('settings.display.show_history_tab.label')) + '</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psShowCaseHistoryTab" ' + (settings.show_case_history_tab ? 'checked' : '') + '></span></div>' +
+                '<div class="settings-row"><span class="settings-label" style="cursor:help" title="' + escapeHtml(t('settings.display.allow_card_delete.tooltip')) + '">' + escapeHtml(t('settings.display.allow_card_delete.label')) + '</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psAllowCardDelete" ' + (cm.allow_archiving_individual_cases ? 'checked' : '') + '></span></div>' +
+                '<div class="settings-row"><span class="settings-label">Auto-archive delivered cases after</span><span class="settings-value">' +
+                    '<input type="number" id="psDeliveredHideDays" min="0" max="365" class="settings-number-input" value="' + (cm.delivered_hide_days != null ? cm.delivered_hide_days : 0) + '"> <small class="text-muted">days, 0 = off</small></span></div>' +
+                '<div class="settings-row"><span class="settings-label">Case Review Tracking</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psCaseReviewTracking" ' + (settings.case_review_tracking_enabled ? 'checked' : '') + '></span></div>' +
+                '<div class="settings-row"><span class="settings-label">Lab Acknowledgment</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psLabAcknowledgment" ' + (settings.lab_acknowledgment_enabled ? 'checked' : '') + '></span></div>' +
                 '</div>';
 
             html += '<div class="settings-card">' +
-                '<button type="button" class="action-btn" id="psSaveSettingsBtn" onclick="savePracticeSettings(' + currentSettingsPracticeId + ')">Save Settings</button>' +
-                ' <span id="psSaveStatus" style="font-size: 0.85rem; margin-left: 8px;"></span>' +
+                '<h4>Due date highlighting</h4>' +
+                '<div class="settings-row"><span class="settings-label">Highlight Past Due</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psHighlightPastDue" ' + (hl.highlight_past_due ? 'checked' : '') + '>' +
+                    '<span id="psPastDueDaysWrap"><label for="psPastDueDays" class="settings-sublabel">days</label>' +
+                    '<input type="number" id="psPastDueDays" min="1" max="99" class="settings-number-input" value="' + (hl.past_due_days != null ? hl.past_due_days : 1) + '"></span></span></div>' +
+                '<div class="settings-row"><span class="settings-label">Highlight Coming Due</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psHighlightComingDue" ' + (hl.highlight_coming_due ? 'checked' : '') + '>' +
+                    '<span id="psComingDueDaysWrap"><label for="psComingDueDays" class="settings-sublabel">days</label>' +
+                    '<input type="number" id="psComingDueDays" min="1" max="99" class="settings-number-input" value="' + (hl.coming_due_days != null ? hl.coming_due_days : 5) + '"></span></span></div>' +
+                '<div class="settings-row"><span class="settings-label">Highlight Appointment Risk</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psHighlightAppointmentRisk" ' + (hl.highlight_appointment_risk ? 'checked' : '') + '>' +
+                    '<span id="psAppointmentRiskDaysWrap"><label for="psAppointmentRiskDays" class="settings-sublabel">days</label>' +
+                    '<input type="number" id="psAppointmentRiskDays" min="0" max="99" class="settings-number-input" value="' + (hl.appointment_risk_days != null ? hl.appointment_risk_days : 3) + '"></span></span></div>' +
                 '</div>';
 
-            const selected = practices.find(p => p.id === selectedPracticeId);
-            if (selected) {
-                const isHidden = !!selected.is_hidden;
-                const pName = escapeHtml(selected.practice_name || selected.legal_name || t('admin_practices.unnamed')).replace(/'/g, "\\'");
-                const visibilityLabel = isHidden ? 'This practice is hidden from the default All Practices list.' : 'This practice is visible in the default All Practices list.';
-                const visibilityButton = isHidden
-                    ? '<button class="action-btn success" onclick="confirmUnhidePractice(' + selectedPracticeId + ', \'' + pName + '\')">' + t('admin_practices.unhide_button') + '</button>'
-                    : '<button class="action-btn secondary" onclick="confirmHidePractice(' + selectedPracticeId + ', \'' + pName + '\')">' + t('admin_practices.hide_button') + '</button>';
-                html += '<div class="settings-card">' +
-                    '<h4>Practice Visibility</h4>' +
-                    '<p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 12px;">' + escapeHtml(visibilityLabel) + ' Hiding does not affect access, cases, subscriptions, notifications, or PHI records.</p>' +
-                    '<div class="settings-row">' + visibilityButton + '</div>' +
-                    '</div>';
-            }
+            html += '<div class="settings-card">' +
+                '<h4>Workflow stages</h4>' +
+                '<ol class="settings-list">' +
+                Object.values(settings.workflow_stages || {}).map(label => '<li>' + escapeHtml(label) + '</li>').join('') +
+                '</ol></div>';
 
+            html += '<div class="settings-card">' +
+                '<h4>Assignments &amp; labs</h4>' + assignmentsInner + '</div>';
+
+            html += '<div class="settings-card">' +
+                '<h4>Other configuration</h4>' + backupRow +
+                '<div class="settings-subsection"><div class="settings-subsection-title">' + escapeHtml(t('admin_practices.fabg_card_title')) + '</div>' +
+                '<p style="font-size:0.82rem;color:#6b7280;margin:0 0 10px">' + escapeHtml(t('admin_practices.fabg_card_desc')) + '</p>' +
+                '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('admin_practices.fabg_badge')) + '</span><span class="settings-value">' +
+                    '<input type="checkbox" id="psFabgPilot" ' + (settings.fabg_pilot ? 'checked' : '') + '></span></div></div>' +
+                visibilityBlock +
+                '</div>';
+
+            html += '<div class="settings-card settings-wide">' +
+                '<h4>User permission reference</h4>' + usersInner + '</div>';
+
+            html += '<div class="settings-save-bar">' +
+                '<span id="psSaveStatus" style="font-size:0.85rem;color:#6b7280"></span>' +
+                '<button type="button" class="action-btn primary" id="psSaveSettingsBtn" onclick="savePracticeSettings(' + currentSettingsPracticeId + ')">Save Settings</button>' +
+                '</div>';
+
+            html += '</div>';
             document.getElementById('detailContent').innerHTML = html;
             syncPracticeSettingInputs();
         }
