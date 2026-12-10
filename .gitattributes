@@ -1,0 +1,6 @@
+# Executable shell scripts must keep LF endings on every platform.
+# `gcloud builds submit` tars the working copy, so a Windows checkout with
+# core.autocrlf would otherwise inject CRLF and break Cloud Build steps
+# (`set -euo pipefail` -> "pipefail\r: invalid option name").
+*.sh        text eol=lf
+.githooks/* text eol=lf

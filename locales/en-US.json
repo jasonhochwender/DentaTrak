@@ -984,7 +984,10 @@
             "save_success_title": "Settings Updated",
             "save_success_message": "Your settings have been saved successfully.",
             "save_error": "Failed to save settings. Please try again.",
-            "admin_only_note": "These settings can only be changed by practice administrators."
+            "admin_only_note": "These settings can only be changed by practice administrators.",
+            "partial_save_policy": "The practice session policy was saved, but the remaining changes were not saved. Please review the error and try again.",
+            "partial_save_preference": "The session timeout preference was saved, but the remaining changes were not saved. Please review the error and try again.",
+            "partial_save_both": "The session timeout policy and preference were saved, but the remaining changes were not saved. Please review the error and try again."
         },
         "practice": {
             "title": "Practice",
@@ -1219,6 +1222,7 @@
                 "status_disabled": "Disabled",
                 "status_enabled": "Enabled",
                 "description": "Add an extra layer of security to your account by requiring a verification code from your authenticator app.",
+                "practice_required_note": "This practice requires two-factor authentication for all members.",
                 "enable": "Enable 2FA",
                 "disable": {
                     "confirm_message": "Are you sure you want to disable two-factor authentication? This will make your account less secure.",
@@ -1293,6 +1297,50 @@
                 "revoke_success_title": "Signed out",
                 "revoke_success": "Your account has been signed out on all other browsers and devices.",
                 "revoke_error": "Unable to sign out other sessions. Please try again."
+            },
+            "session_timeout": {
+                "title": "Session Timeout",
+                "description": "Choose how long you can stay signed in while inactive. This is a period of inactivity, not a limit on your total time signed in.",
+                "label": "Sign me out after",
+                "option": {
+                    "1800": "30 minutes",
+                    "3600": "1 hour",
+                    "7200": "2 hours",
+                    "14400": "4 hours",
+                    "28800": "8 hours",
+                    "43200": "12 hours",
+                    "default": "Practice default (recommended) - {value}"
+                },
+                "effective": "Your current timeout: {value}",
+                "practice_locked": "Your practice requires all members to use the practice timeout, so individual selection is not available.",
+                "customization_disabled": "Your practice does not allow individual session timeout preferences.",
+                "save": "Save Preference",
+                "saved": "Session timeout preference saved.",
+                "error": "Unable to save your session timeout. Please try again.",
+                "proposed_effective": "Proposed after saving: {value}",
+                "over_pending_limit": "(over the proposed maximum)",
+                "limited_note": "Your saved preference exceeds the proposed practice maximum and will be limited when the policy is saved.",
+                "schema_unavailable": "Session timeout preferences are not available yet.",
+                "schema_error": "Error checking session policy schema",
+                "unsupported_option": "Unsupported timeout option"
+            },
+            "practice_session_policy": {
+                "title": "Practice Session Timeout",
+                "description": "Set the sign-out period of inactivity that applies to everyone in this practice, and whether members may choose their own.",
+                "default_label": "Default inactivity timeout",
+                "customize_label": "Allow members to customize their session timeout",
+                "customize_description": "When enabled, members may choose a timeout up to the maximum below. When disabled, everyone uses the practice default.",
+                "max_label": "Maximum permitted timeout",
+                "save": "Save Policy",
+                "saved": "Practice session timeout policy saved.",
+                "error": "Unable to save the practice session timeout policy. Please try again.",
+                "default_exceeds_max": "The practice default cannot be longer than the permitted maximum.",
+                "extended_warning": "Longer inactivity timeouts may increase the risk of unauthorized access on unattended or shared workstations. Only enable extended timeouts where appropriate workstation security controls are in place.",
+                "extended_confirm_label": "I understand the risk and confirm this extended timeout policy.",
+                "extended_confirm_required": "Please confirm the extended-timeout warning before saving.",
+                "schema_unavailable": "Session timeout policy is not available yet. Please run pending migrations.",
+                "schema_error": "Error checking session policy schema",
+                "unsupported_default": "Unsupported default timeout option"
             }
         },
         "data_privacy": {
@@ -1455,6 +1503,18 @@
                 "auto_updates": "Automatic lab case updates:",
                 "auto_updates_on": "Active",
                 "auto_updates_off": "Not active",
+                "auto_updates_stopped": "Stopped by Open Dental",
+                "auto_updates_degraded": "Degraded",
+                "auto_updates_unavailable": "Status unavailable",
+                "sync_status": "Sync status:",
+                "sync_healthy": "Healthy",
+                "sync_degraded": "Degraded - intermittent delivery failures",
+                "sync_stopped": "Stopped - updates are not running",
+                "sync_unavailable": "Temporarily unavailable - cannot verify",
+                "sync_disconnected": "Disconnected",
+                "sync_disabled": "Disabled",
+                "sync_unknown": "Verifying...",
+                "alert": "Integration alert:",
                 "last_event_received": "Last event received:",
                 "last_case_write": "Last successful import/update:",
                 "cases_imported": "Cases imported:",
@@ -1496,6 +1556,11 @@
                 "subscribed": "Automatic lab case updates enabled.",
                 "unsubscribed": "Automatic lab case updates disabled.",
                 "subscribe_failed": "Unable to enable automatic lab case updates.",
+                "repaired": "Automatic lab case updates restored and verified.",
+                "repair_failed": "Unable to restore automatic updates. See the integration card for details.",
+                "retried": "{count} failed event(s) requeued for processing.",
+                "reconciled": "Review recorded.",
+                "reconcile_failed": "Unable to record the review decision.",
                 "key_generated": "Connection key generated. Copy it and add it in Open Dental (Step 2).",
                 "generate_failed": "Unable to generate a connection key. Please try again, or contact DentaTrak support."
             },
@@ -1503,6 +1568,20 @@
                 "enable": "Enable automatic updates",
                 "disable": "Disable automatic updates",
                 "disable_confirm": "Stop automatically importing Open Dental lab case changes? The connection stays active and existing cases are kept."
+            },
+            "repair": "Repair automatic updates",
+            "repair_confirm": "Re-enable the Open Dental subscription that stopped delivering updates? DentaTrak will verify it is active before reporting success.",
+            "retry_failed": "Retry failed events",
+            "reconcile": {
+                "title": "Needs review - possible matching case:",
+                "item": "Open Dental case {external} may match a manually created {type} case from {created}",
+                "unknown_type": "lab",
+                "link": "Link to existing",
+                "import": "Import as new",
+                "dismiss": "Not a match",
+                "confirm_link": "Link the Open Dental record to the existing case? Open Dental-managed details will sync onto it; your workflow data is preserved.",
+                "confirm_import": "Import the Open Dental record as a new case? This keeps both records.",
+                "confirm_dismiss": "Mark this case as not a match? The Open Dental record can then import normally."
             },
             "import": {
                 "button": "Import existing lab cases",
@@ -3753,7 +3832,10 @@
         "neutral": "Neutral",
         "negative": "Negative",
         "unable_to_send": "Unable to send feedback.",
-        "send_error": "Error sending feedback. Please try again later."
+        "send_error": "Error sending feedback. Please try again later.",
+        "errors": {
+            "missing_fields": "Missing required fields"
+        }
     },
     "demo_data": {
         "generate_failed": "Failed to generate cases.",
@@ -3951,7 +4033,8 @@
         "expiring_subtext": "Click below to continue working, or you'll be logged out automatically.",
         "logout_now": "Log Out Now",
         "stay_logged_in": "Stay Logged In",
-        "extended": "Session extended. You can continue working."
+        "extended": "Session extended. You can continue working.",
+        "time_remaining_announce": "{count} minute(s) until automatic logout"
     },
     "comments": {
         "mentions_loading": "Loading users...",
@@ -4029,7 +4112,10 @@
         "invalid_json": "Invalid request.",
         "badge_linked": "Open Dental",
         "badge_pending": "Sending…",
-        "badge_attention": "Sync needs attention"
+        "badge_attention": "Sync needs attention",
+        "badge_deleted": "Deleted in Open Dental",
+        "badge_deleted_tooltip": "Deleted in Open Dental. The DentaTrak case has been retained.",
+        "case_deleted_notice": "The linked Open Dental case was deleted. This DentaTrak record has been retained and is no longer synced."
     },
     "api": {
         "method_not_allowed": "Method not allowed.",
@@ -7112,6 +7198,9 @@
             "a5": "Open Settings and edit Workflow stages. You can rename, reorder, archive, or restore stages there.",
             "q6": "Which lab has the fastest turnaround?",
             "a6": "That lives in Practice Insights. Open Insights and compare turnaround by lab there."
+        },
+        "testimonials": {
+            "heading": "What practices say about DentaTrak"
         }
     },
     "legal": {
@@ -7387,7 +7476,70 @@
         "themes": "Seasonal Themes",
         "back_to_app": "Back to app",
         "menu_item": "Platform Administration",
-        "marketing": "Marketing Outreach"
+        "marketing": "Marketing Outreach",
+        "feedback": "Customer Feedback"
+    },
+    "survey": {
+        "unavailable": "This survey is not currently available.",
+        "optout_done": "You have been opted out of DentaTrak surveys.",
+        "optout_invalid": "This opt-out link is invalid.",
+        "link_invalid": "This survey link is invalid.",
+        "link_invalid_revoked": "This survey link is invalid or has been revoked.",
+        "link_expired": "This survey link has expired.",
+        "link_closed": "This survey is no longer available.",
+        "not_found": "Survey not found.",
+        "preview_requires_admin": "Preview requires administrator access.",
+        "confirmation": "Thank you for sharing your feedback. We appreciate your time and your help in making DentaTrak better.",
+        "validation_required": "Please complete the required questions.",
+        "submit_error": "Something went wrong submitting your response. Please try again.",
+        "preview_banner": "Administrator preview — submissions are not recorded.",
+        "phi_notice": "Please do not include patient names, patient information or other protected health information in your responses.",
+        "required_aria": "required",
+        "optional": "(optional)",
+        "disclosure": "Your response is associated with you and your practice so we can follow up appropriately.",
+        "preview_submit": "Preview submit (not recorded)",
+        "submit": "Submit feedback",
+        "email": {
+            "greeting": "Hi {name},",
+            "greeting_fallback": "there",
+            "closing": "Your feedback helps us continue improving DentaTrak and better supporting dental practices like yours.",
+            "signoff": "Thank you,",
+            "team": "The DentaTrak Team",
+            "footer": "You are receiving this survey because you use DentaTrak.",
+            "optout_link": "Opt out of future surveys",
+            "cta": "Share Your Feedback",
+            "approve_cta": "Review and Approve",
+            "invite_subject": "How is DentaTrak working for your practice?",
+            "invite_body1": "We hope DentaTrak has been helping your practice stay organized and simplify dental case management.",
+            "invite_body2": "As part of your experience with DentaTrak, we'd love to hear what's working well and where we could improve.",
+            "invite_body3": "We've put together a short survey that takes approximately one minute to complete.",
+            "reminder_subject": "We'd still love to hear your feedback",
+            "reminder_body": "We recently invited you to share your experience with DentaTrak. If you haven't had a chance, we'd appreciate a minute of your time.",
+            "testimonial_subject": "Please approve your DentaTrak testimonial",
+            "testimonial_body": "You kindly allowed us to share your feedback about DentaTrak. Before we publish anything, we'd like your explicit approval of the wording below.",
+            "testimonial_review": "Please review and approve or decline:",
+            "attribution_label": "Attribution:"
+        },
+        "testimonial": {
+            "page_title": "Testimonial Review",
+            "heading": "Please review your testimonial",
+            "intro": "You gave us permission to share your feedback. Here is the wording we would like to use:",
+            "attribution": "How should we attribute it?",
+            "attr_name_practice": "Your name and practice name",
+            "attr_practice_only": "Your practice name only",
+            "attr_anonymous": "Anonymous",
+            "approve": "Approve this testimonial",
+            "decline": "Decline",
+            "approved_msg": "Thank you — your testimonial has been approved for use.",
+            "declined_msg": "Understood — we will not use this testimonial.",
+            "not_pending": "This testimonial is no longer awaiting your approval.",
+            "link_invalid": "This approval link is invalid.",
+            "link_expired": "This approval link has expired."
+        },
+        "preview_not_recorded": "Preview mode — your answers were not recorded.",
+        "banner_text": "we'd love your 1-minute feedback.",
+        "banner_cta": "Share feedback",
+        "banner_dismiss": "Dismiss"
     },
     "announcements": {
         "region_label": "Announcements",

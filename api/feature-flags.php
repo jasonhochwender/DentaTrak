@@ -106,6 +106,12 @@ $FEATURE_DEFAULTS = [
                                        // designated staging test practices
                                        // can ever connect. Staging-only
                                        // until live OAuth is verified.
+    'OD_DELETE_RECONCILE' => false,    // Daily Open Dental deletion
+                                       // reconciliation sweep
+                                       // (IntegrationDeleteReconcile) inside
+                                       // the queue worker. OFF by default -
+                                       // enable after the migration has run
+                                       // and the mechanism has soaked.
 
     // ---- Public landing-page section visibility (index.php only) ----
     // These gate PRESENTATION of marketing sections. All markup, styles,
@@ -125,6 +131,10 @@ $FEATURE_DEFAULTS = [
                                            // (Ask DentaTrak) section
     'LANDING_SHOW_PMS' => false,           // Integrations (PMS/scanner)
                                            // section
+    'LANDING_SHOW_TESTIMONIALS' => false,  // Customer testimonials sourced
+                                           // from approved+published survey
+                                           // testimonials (also requires
+                                           // CUSTOMER_FEEDBACK)
 ];
 
 /**

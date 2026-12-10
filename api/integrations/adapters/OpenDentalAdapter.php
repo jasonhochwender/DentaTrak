@@ -225,6 +225,18 @@ class OpenDentalAdapter implements PmsAdapterInterface {
                     throw new OpenDentalApiException('unsupported_version', 400, $path,
                         'The office Open Dental version does not support this API method.');
                 }
+                // "An unexpected error occurred while processing your
+                // request." is an OD server-side failure masquerading as a
+                // 400 (observed intermittently on /labcases reads, Dec 2026).
+                // It is NOT a request validation problem and IS safely
+                // retryable - the bounded retry machinery absorbs the blip.
+                // Only this exact generic body is promoted; every other 400
+                // stays bad_request/terminal so genuine validation errors
+                // remain visible and actionable.
+                if (stripos($odMessage, 'unexpected error') !== false) {
+                    throw new OpenDentalApiException('server_error', 400, $path,
+                        'Open Dental reported an internal error (masked as HTTP 400); safe to retry.');
+                }
             }
             throw new OpenDentalApiException('bad_request', 400, $path);
         }
@@ -484,6 +496,46 @@ class OpenDentalAdapter implements PmsAdapterInterface {
     /** GET /labcases/{LabCaseNum} - null when the record does not exist. */
     public function getLabCase(array $credentials, int $labCaseNum): ?array {
         return $this->getOrNull("/labcases/{$labCaseNum}", $credentials);
+    }
+
+    /**
+     * GET /labcases/{LabCaseNum} strict existence check for deletion
+     * reconciliation. Unlike getLabCase(), a 2xx payload that is not a
+     * usable LabCase row throws unexpected_response instead of reading as
+     * "missing" - an incomplete success must never count as a deletion.
+     *
+     * @throws OpenDentalApiException not_found (record genuinely absent),
+     *         unexpected_response (malformed success), or a transient
+     *         category (network|auth|rate_limited|timeout|server_error|
+     *         econnector_offline|...)
+     */
+    public function verifyLabCaseExists(array $credentials, int $labCaseNum): bool {
+        $r = $this->get("/labcases/{$labCaseNum}", $credentials);
+        if (!is_array($r) || !isset($r['LabCaseNum'])) {
+            throw new OpenDentalApiException('unexpected_response', 200,
+                "/labcases/{$labCaseNum}",
+                'Open Dental returned a response that is not a LabCase row.');
+        }
+        return true;
+    }
+
+    /**
+     * Positive control for deletion reconciliation: a single GET /labcases
+     * (Limit=1) proving the API still reads correctly before per-record
+     * 404s are trusted as deletions. A clean response - even an empty
+     * list - is success; a genuinely mass-deleted practice still passes.
+     *
+     * @throws OpenDentalApiException not_found (list endpoint itself
+     *         unreachable -> control failed), unexpected_response
+     *         (malformed success), or a transient category.
+     */
+    public function verifyApiReadable(array $credentials): bool {
+        $page = $this->get('/labcases', $credentials, ['Offset' => 0, 'Limit' => 1]);
+        if (!is_array($page)) {
+            throw new OpenDentalApiException('unexpected_response', 200, '/labcases',
+                'Open Dental returned a malformed response.');
+        }
+        return true;
     }
 
     /** GET /labcases (single page, documented filters only). */

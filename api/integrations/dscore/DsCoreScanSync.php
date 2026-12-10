@@ -362,22 +362,15 @@ class DsCoreScanSync {
 
     /** Merge keys into config_json.scan_poll (never touches other keys). */
     private static function savePollState(PDO $pdo, int $connectionId, array $patch): void {
-        $stmt = $pdo->prepare("SELECT config_json FROM integration_connections WHERE id = :id LIMIT 1");
-        $stmt->execute([':id' => $connectionId]);
-        $config = json_decode((string)$stmt->fetchColumn(), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $poll = isset($config['scan_poll']) && is_array($config['scan_poll']) ? $config['scan_poll'] : [];
+        $sets = [];
+        $removes = [];
         foreach ($patch as $k => $v) {
             if ($v === null) {
-                unset($poll[$k]);
+                $removes[] = $k;
             } else {
-                $poll[$k] = $v;
+                $sets[$k] = $v;
             }
         }
-        $config['scan_poll'] = $poll;
-        $pdo->prepare("UPDATE integration_connections SET config_json = :cfg WHERE id = :id")
-            ->execute([':cfg' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'scan_poll', $sets, $removes);
     }
 }

@@ -33,7 +33,7 @@ if (!$isAuthenticated || $timeRemaining <= 0) {
         'message' => 'Not logged in',
         'reason' => ($timeRemaining <= 0 && $isAuthenticated) ? 'inactivity' : null,
         'timeRemaining' => 0,
-        'timeout' => SESSION_TIMEOUT,
+        'timeout' => getEffectiveSessionTimeout(),
         'warningTime' => SESSION_WARNING_TIME,
     ]);
     exit;
@@ -62,7 +62,7 @@ if ($requestMethod === 'POST') {
             'success' => true,
             'message' => $action === 'extend' ? 'Session extended' : 'Activity recorded',
             'timeRemaining' => $timeRemaining,
-            'timeout' => SESSION_TIMEOUT,
+            'timeout' => getEffectiveSessionTimeout(),
             'warningTime' => SESSION_WARNING_TIME,
         ]);
         exit;
@@ -80,7 +80,7 @@ echo json_encode([
     'success' => true,
     'loggedIn' => true,
     'timeRemaining' => $timeRemaining,
-    'timeout' => SESSION_TIMEOUT,
+    'timeout' => getEffectiveSessionTimeout(),
     'warningTime' => SESSION_WARNING_TIME,
     'showWarning' => $showWarning,
 ]);

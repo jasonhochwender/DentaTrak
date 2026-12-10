@@ -2639,6 +2639,9 @@
             "a5": "Abra Configurações e edite as etapas do workflow. Lá você pode renomear, reordenar, arquivar ou restaurar etapas.",
             "q6": "Qual laboratório tem a entrega mais rápida?",
             "a6": "Isso fica em Practice Insights. Abra Insights e compare os prazos por laboratório."
+        },
+        "testimonials": {
+            "heading": "O que as clínicas dizem sobre o DentaTrak"
         }
     },
     "navigation": {
@@ -2683,7 +2686,8 @@
         "expiring_subtext": "Clique abaixo para continuar trabalhando, ou você será desconectado automaticamente.",
         "logout_now": "Sair agora",
         "stay_logged_in": "Continuar conectado",
-        "extended": "Sessão estendida. Você pode continuar trabalhando."
+        "extended": "Sessão estendida. Você pode continuar trabalhando.",
+        "time_remaining_announce": "Desconexão automática em {count} minuto(s)"
     },
     "assignments": {
         "people": "Pessoas",
@@ -3790,7 +3794,10 @@
         "neutral": "Neutra",
         "negative": "Negativa",
         "unable_to_send": "Não foi possível enviar o feedback.",
-        "send_error": "Erro ao enviar o feedback. Tente novamente mais tarde."
+        "send_error": "Erro ao enviar o feedback. Tente novamente mais tarde.",
+        "errors": {
+            "missing_fields": "Campos obrigatórios ausentes"
+        }
     },
     "demo_data": {
         "generate_failed": "Falha ao gerar os casos.",
@@ -4127,7 +4134,8 @@
             "unavailable": "Pergunte ao {appName} não está disponível para sua clínica.",
             "empty_query": "Digite uma pergunta.",
             "no_answer": "Não encontrei uma resposta para isso. Tente perguntar como usar um recurso ou sobre os casos aos quais você tem acesso.",
-            "generic": "Desculpe, algo deu errado. Tente novamente."
+            "generic": "Desculpe, algo deu errado. Tente novamente.",
+            "rate_limited": "Você atingiu o limite de perguntas por hora. Tente novamente em alguns instantes."
         },
         "feedback": {
             "helpful": "Útil",
@@ -4477,7 +4485,10 @@
         "invalid_json": "Requisição inválida.",
         "badge_linked": "Open Dental",
         "badge_pending": "Enviando…",
-        "badge_attention": "Sincronização requer atenção"
+        "badge_attention": "Sincronização requer atenção",
+        "badge_deleted": "Excluído no Open Dental",
+        "badge_deleted_tooltip": "Excluído no Open Dental. O registro do DentaTrak foi mantido.",
+        "case_deleted_notice": "O caso vinculado do Open Dental foi excluído. Este registro do DentaTrak foi mantido e não é mais sincronizado."
     },
     "api": {
         "method_not_allowed": "Método não permitido.",
@@ -4969,7 +4980,10 @@
             "save_success_title": "Configurações atualizadas",
             "save_success_message": "Suas configurações foram salvas com sucesso.",
             "save_error": "Falha ao salvar as configurações. Tente novamente.",
-            "admin_only_note": "Estas configurações só podem ser alteradas por administradores da clínica."
+            "admin_only_note": "Estas configurações só podem ser alteradas por administradores da clínica.",
+            "partial_save_policy": "A política de sessão da clínica foi salva, mas as demais alterações não. Revise o erro e tente novamente.",
+            "partial_save_preference": "A preferência de tempo de sessão foi salva, mas as demais alterações não. Revise o erro e tente novamente.",
+            "partial_save_both": "A política e a preferência de tempo de sessão foram salvas, mas as demais alterações não. Revise o erro e tente novamente."
         },
         "practice": {
             "title": "Clínica",
@@ -5204,6 +5218,7 @@
                 "status_disabled": "Desativada",
                 "status_enabled": "Ativada",
                 "description": "Adicione uma camada extra de segurança à sua conta exigindo um código de verificação do seu aplicativo autenticador.",
+                "practice_required_note": "Esta clínica exige autenticação de dois fatores para todos os membros.",
                 "enable": "Ativar 2FA",
                 "disable": {
                     "confirm_message": "Tem certeza de que deseja desativar a autenticação de dois fatores? Isso tornará sua conta menos segura.",
@@ -5278,6 +5293,50 @@
                 "revoke_success_title": "Desconectado",
                 "revoke_success": "Sua conta foi desconectada em todos os outros navegadores e dispositivos.",
                 "revoke_error": "Não foi possível desconectar as outras sessões. Tente novamente."
+            },
+            "session_timeout": {
+                "title": "Tempo limite de sessão",
+                "description": "Escolha por quanto tempo você pode permanecer conectado sem atividade antes de ser desconectado automaticamente. É um período de inatividade, não um limite do tempo total de conexão.",
+                "label": "Desconectar-me após",
+                "option": {
+                    "1800": "30 minutos",
+                    "3600": "1 hora",
+                    "7200": "2 horas",
+                    "14400": "4 horas",
+                    "28800": "8 horas",
+                    "43200": "12 horas",
+                    "default": "Padrão do consultório (recomendado) - {value}"
+                },
+                "effective": "Seu tempo limite atual: {value}",
+                "practice_locked": "Seu consultório exige que todos os membros usem o tempo do consultório; a seleção individual não está disponível.",
+                "customization_disabled": "Seu consultório não permite preferências individuais de tempo limite de sessão.",
+                "save": "Salvar preferência",
+                "saved": "Preferência de tempo limite de sessão salva.",
+                "error": "Não foi possível salvar seu tempo limite de sessão. Tente novamente.",
+                "proposed_effective": "Proposto após salvar: {value}",
+                "over_pending_limit": "(acima do máximo proposto)",
+                "limited_note": "Sua preferência salva excede o máximo proposto da clínica e será limitada quando a política for salva.",
+                "schema_unavailable": "As preferências de tempo de sessão ainda não estão disponíveis.",
+                "schema_error": "Erro ao verificar o esquema da política de sessão",
+                "unsupported_option": "Opção de tempo não suportada"
+            },
+            "practice_session_policy": {
+                "title": "Tempo limite de sessão do consultório",
+                "description": "Defina o período de inatividade para desconexão de todos no consultório e se os membros podem escolher o próprio.",
+                "default_label": "Tempo limite de inatividade padrão",
+                "customize_label": "Permitir que os membros personalizem o tempo limite de sessão",
+                "customize_description": "Quando ativado, os membros podem escolher um tempo limite até o máximo abaixo. Quando desativado, todos usam o padrão do consultório.",
+                "max_label": "Tempo limite máximo permitido",
+                "save": "Salvar política",
+                "saved": "Política de tempo limite de sessão salva.",
+                "error": "Não foi possível salvar a política de tempo limite. Tente novamente.",
+                "default_exceeds_max": "O padrão do consultório não pode ser maior que o máximo permitido.",
+                "extended_warning": "Tempos de inatividade mais longos podem aumentar o risco de acesso não autorizado em estações de trabalho sem supervisão ou compartilhadas. Habilite tempos estendidos apenas onde houver controles de segurança adequados.",
+                "extended_confirm_label": "Entendo o risco e confirmo esta política de tempo estendido.",
+                "extended_confirm_required": "Confirme o aviso de tempo estendido antes de salvar.",
+                "schema_unavailable": "A política de tempo de sessão ainda não está disponível. Execute as migrações pendentes.",
+                "schema_error": "Erro ao verificar o esquema da política de sessão",
+                "unsupported_default": "Opção de tempo padrão não suportada"
             }
         },
         "data_privacy": {
@@ -5451,7 +5510,19 @@
                 "deletion_watch_unsupported": "Não disponível nesta versão do Open Dental",
                 "deletion_watch_error": "Não foi possível configurar - tente ativar as atualizações automáticas novamente",
                 "deletion_watch_not_configured": "Desativadas",
-                "never": "Nunca"
+                "never": "Nunca",
+                "auto_updates_stopped": "Interrompido pelo Open Dental",
+                "auto_updates_degraded": "Degradado",
+                "auto_updates_unavailable": "Status indisponível",
+                "sync_status": "Status de sincronização:",
+                "sync_healthy": "Saudável",
+                "sync_degraded": "Degradado - falhas de entrega intermitentes",
+                "sync_stopped": "Parado - as atualizações não estão em execução",
+                "sync_unavailable": "Temporariamente indisponível - não foi possível verificar",
+                "sync_disconnected": "Desconectado",
+                "sync_disabled": "Desativado",
+                "sync_unknown": "Verificando...",
+                "alert": "Alerta de integração:"
             },
             "providers": {
                 "open_dental": {
@@ -5482,7 +5553,12 @@
                 "unsubscribed": "Atualizações automáticas de casos de laboratório desativadas.",
                 "subscribe_failed": "Não foi possível ativar as atualizações automáticas de casos de laboratório.",
                 "key_generated": "Chave de conexão gerada. Copie-a e adicione-a no Open Dental (Etapa 2).",
-                "generate_failed": "Não foi possível gerar uma chave de conexão. Tente novamente ou contate o suporte do DentaTrak."
+                "generate_failed": "Não foi possível gerar uma chave de conexão. Tente novamente ou contate o suporte do DentaTrak.",
+                "repaired": "Atualizações automáticas de casos de laboratório restauradas e verificadas.",
+                "repair_failed": "Não foi possível restaurar as atualizações automáticas. Consulte o cartão de integração para detalhes.",
+                "retried": "{count} evento(s) com falha recolocado(s) para processamento.",
+                "reconciled": "Revisão registrada.",
+                "reconcile_failed": "Não foi possível registrar a decisão de revisão."
             },
             "subscription": {
                 "enable": "Ativar atualizações automáticas",
@@ -5624,6 +5700,20 @@
                 "reconnect_hint": "A conexão com o Medit Link expirou; reconecte-a para retomar a importação de digitalizações.",
                 "not_configured": "O servidor não está configurado para o Medit Link.",
                 "oauth_error": "Não foi possível concluir a conexão Medit Link. Tente novamente."
+            },
+            "repair": "Reparar atualizações automáticas",
+            "repair_confirm": "Reativar a assinatura do Open Dental que parou de entregar atualizações? O DentaTrak verificará se está ativa antes de relatar sucesso.",
+            "retry_failed": "Repetir eventos com falha",
+            "reconcile": {
+                "title": "Requer revisão - possível caso correspondente:",
+                "item": "O caso {external} do Open Dental pode corresponder a um caso de {type} criado manualmente em {created}",
+                "unknown_type": "laboratório",
+                "link": "Vincular ao existente",
+                "import": "Importar como novo",
+                "dismiss": "Não corresponde",
+                "confirm_link": "Vincular o registro do Open Dental ao caso existente? Os dados gerenciados pelo Open Dental serão sincronizados; seus dados de fluxo de trabalho são preservados.",
+                "confirm_import": "Importar o registro do Open Dental como um novo caso? Ambos os registros são mantidos.",
+                "confirm_dismiss": "Marcar este caso como não correspondente? O registro do Open Dental poderá então ser importado normalmente."
             }
         }
     },
@@ -6312,7 +6402,8 @@
             "ai_config": "Erro de configuração do serviço de recomendações. Contate o suporte.",
             "ai_unavailable": "O serviço de recomendações está indisponível no momento. Tente novamente mais tarde.",
             "ai_billing": "O assistente de IA do DentaTrak está temporariamente indisponível. Tente novamente mais tarde; se o problema persistir, contate o suporte.",
-            "unable_later": "Não foi possível gerar recomendações neste momento. Tente novamente mais tarde."
+            "unable_later": "Não foi possível gerar recomendações neste momento. Tente novamente mais tarde.",
+            "ai_refresh_limited": "Você atingiu o limite de atualizações manuais. Tente novamente em cerca de uma hora."
         },
         "upgrade": {
             "throughput_title": "Tendências de produtividade",
@@ -7335,6 +7426,68 @@
         "marketing": "Divulgação de marketing",
         "announcements": "Anúncios",
         "announcements_subtitle": "Avisos agendados direcionados a públicos específicos, exibidos aos usuários abaixo do cabeçalho do aplicativo."
+    },
+    "survey": {
+        "unavailable": "Esta pesquisa não está disponível no momento.",
+        "optout_done": "Você cancelou o recebimento de pesquisas do DentaTrak.",
+        "optout_invalid": "Este link de cancelamento é inválido.",
+        "link_invalid": "Este link de pesquisa é inválido.",
+        "link_invalid_revoked": "Este link de pesquisa é inválido ou foi revogado.",
+        "link_expired": "Este link de pesquisa expirou.",
+        "link_closed": "Esta pesquisa não está mais disponível.",
+        "not_found": "Pesquisa não encontrada.",
+        "preview_requires_admin": "A visualização requer acesso de administrador.",
+        "confirmation": "Obrigado por compartilhar seu feedback. Agradecemos seu tempo e sua ajuda para melhorar o DentaTrak.",
+        "validation_required": "Responda às perguntas obrigatórias.",
+        "submit_error": "Ocorreu um erro ao enviar sua resposta. Tente novamente.",
+        "preview_banner": "Visualização de administrador — as respostas não são registradas.",
+        "phi_notice": "Não inclua nomes de pacientes, informações de pacientes ou outras informações de saúde protegidas em suas respostas.",
+        "required_aria": "obrigatório",
+        "optional": "(opcional)",
+        "disclosure": "Sua resposta está associada a você e ao seu consultório para que possamos acompanhar adequadamente.",
+        "preview_submit": "Enviar visualização (não registrada)",
+        "submit": "Enviar feedback",
+        "email": {
+            "greeting": "Olá {name},",
+            "greeting_fallback": "Olá",
+            "closing": "Seu feedback nos ajuda a continuar melhorando o DentaTrak e a apoiar melhor clínicas odontológicas como a sua.",
+            "signoff": "Obrigado,",
+            "team": "Equipe DentaTrak",
+            "footer": "Você está recebendo esta pesquisa porque usa o DentaTrak.",
+            "optout_link": "Cancelar futuras pesquisas",
+            "cta": "Compartilhe sua opinião",
+            "approve_cta": "Revisar e aprovar",
+            "invite_subject": "Como o DentaTrak está funcionando para sua clínica?",
+            "invite_body1": "Esperamos que o DentaTrak esteja ajudando sua clínica a se manter organizada e a simplificar a gestão de casos odontológicos.",
+            "invite_body2": "Adoraríamos saber o que está funcionando bem e onde podemos melhorar.",
+            "invite_body3": "Preparamos uma pesquisa rápida que leva cerca de um minuto.",
+            "reminder_subject": "Ainda adoraríamos ouvir sua opinião",
+            "reminder_body": "Recentemente convidamos você a compartilhar sua experiência com o DentaTrak. Se ainda não teve a chance, agradeceríamos um minuto do seu tempo.",
+            "testimonial_subject": "Por favor, aprove seu depoimento sobre o DentaTrak",
+            "testimonial_body": "Você gentilmente nos permitiu compartilhar sua opinião sobre o DentaTrak. Antes de publicar qualquer coisa, gostaríamos de sua aprovação explícita do texto abaixo.",
+            "testimonial_review": "Por favor, revise e aprove ou recuse:",
+            "attribution_label": "Atribuição:"
+        },
+        "testimonial": {
+            "page_title": "Revisão do depoimento",
+            "heading": "Por favor, revise seu depoimento",
+            "intro": "Você nos deu permissão para compartilhar sua opinião. Este é o texto que gostaríamos de usar:",
+            "attribution": "Como devemos atribuí-lo?",
+            "attr_name_practice": "Seu nome e o da sua clínica",
+            "attr_practice_only": "Apenas o nome da sua clínica",
+            "attr_anonymous": "Anônimo",
+            "approve": "Aprovar este depoimento",
+            "decline": "Recusar",
+            "approved_msg": "Obrigado — seu depoimento foi aprovado para uso.",
+            "declined_msg": "Entendido — não usaremos este depoimento.",
+            "not_pending": "Este depoimento não está mais aguardando sua aprovação.",
+            "link_invalid": "Este link de aprovação é inválido.",
+            "link_expired": "Este link de aprovação expirou."
+        },
+        "preview_not_recorded": "Modo de visualização — suas respostas não foram registradas.",
+        "banner_text": "adoraríamos sua opinião de 1 minuto.",
+        "banner_cta": "Compartilhe sua opinião",
+        "banner_dismiss": "Dispensar"
     },
     "announcements": {
         "region_label": "Anúncios",

@@ -1716,6 +1716,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Initialize the Settings left-nav (drives which section panel is shown)
     initSettingsNav();
 
+    // Reopening starts from a clean validation slate - no error or success
+    // message from a previous (cancelled or saved) session may linger.
+    resetSettingsValidationState();
+
     // Load integration connection state when the Integrations panel exists
     // (no-op when SHOW_PMS_INTEGRATIONS is off and nothing was rendered).
     if (window.initIntegrationsPanel) {
@@ -1771,6 +1775,27 @@ document.addEventListener('DOMContentLoaded', function () {
           var practiceDefaultLanguageSelect = document.getElementById('practiceDefaultLanguage');
           if (practiceDefaultLanguageSelect && data.practiceDefaultLanguage) {
             practiceDefaultLanguageSelect.value = data.practiceDefaultLanguage;
+          }
+
+          // Session timeout controls save through their own endpoints but
+          // share this modal's revert flow - restore the member preference
+          // baseline and reload the practice policy (Cancel discards edits).
+          // Both reverts are dirty-guarded: a late-arriving loadSettings
+          // response must not clobber selections the user just made in an
+          // already-open session. The discard path reverts synchronously.
+          if (typeof window.userSessionTimeoutRevert === 'function' &&
+              !(typeof window.userSessionTimeoutDirty === 'function' && window.userSessionTimeoutDirty())) {
+            window.userSessionTimeoutRevert();
+          }
+          if (typeof window.practiceSessionPolicyRevert === 'function' &&
+              !(typeof window.practiceSessionPolicyDirty === 'function' && window.practiceSessionPolicyDirty())) {
+            window.practiceSessionPolicyRevert();
+          }
+          if (typeof window.practiceSessionPolicyLoad === 'function') {
+            window.practiceSessionPolicyLoad();
+          }
+          if (typeof window.userSessionTimeoutRefresh === 'function') {
+            window.userSessionTimeoutRefresh();
           }
 
           // Deep link support - must run after applyUserSettings() because
@@ -2577,6 +2602,12 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!!currentLabUsers[key] !== !!origLabUsers[key]) return true;
     }
 
+    // Session timeout controls participate in the same unsaved-change flow:
+    // member preference (dirty vs its own baseline) and the admin practice
+    // policy triple (only counts once policy status has loaded).
+    if (typeof window.userSessionTimeoutDirty === 'function' && window.userSessionTimeoutDirty()) return true;
+    if (typeof window.practiceSessionPolicyDirty === 'function' && window.practiceSessionPolicyDirty()) return true;
+
     return false;
   }
 
@@ -2625,6 +2656,16 @@ document.addEventListener('DOMContentLoaded', function () {
             window.closeIntegrationConfigModal();
           }
           resetLogoUploadState();
+          resetSettingsValidationState();
+          // Discard pending session-policy edits synchronously - the
+          // loadSettings-triggered refreshes below are dirty-guarded and
+          // must see a clean form to re-apply server truth.
+          if (typeof window.practiceSessionPolicyRevert === 'function') {
+            window.practiceSessionPolicyRevert();
+          }
+          if (typeof window.userSessionTimeoutRevert === 'function') {
+            window.userSessionTimeoutRevert();
+          }
           loadSettings();
         });
         return; // Don't close the modal yet - wait for user decision
@@ -2643,6 +2684,9 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!forceClose) {
         resetLogoUploadState();
       }
+      // Clear inline validation state on every close path (cancel, X,
+      // backdrop, Escape, forced save-close) so nothing stale carries over.
+      resetSettingsValidationState();
     }
   }
 
@@ -2655,6 +2699,36 @@ document.addEventListener('DOMContentLoaded', function () {
         closeSettingsBillingModal(true);
       }
     });
+  }
+
+  /**
+   * Clear Settings-scoped validation state - inline section errors/successes,
+   * workflow-column invalid markers, and the session-policy confirm state.
+   * Called when the modal opens and whenever it is closed so a stale
+   * validation message can never survive into a later editing session.
+   */
+  function resetSettingsValidationState() {
+    [
+      'changePasswordError', 'changePasswordSuccess',
+      'twoFactorSetupError', 'twoFactorDisableError',
+      'practice2faError', 'practice2faSuccess',
+      'sessionTimeoutError', 'sessionTimeoutSuccess',
+      'practiceSessionPolicyError', 'practiceSessionPolicySuccess',
+      'signOutSessionsError', 'workflowColumnsError'
+    ].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) {
+        el.textContent = '';
+        el.style.display = 'none';
+        el.hidden = false;
+      }
+    });
+    document.querySelectorAll('.workflow-column-name-invalid').forEach(function(input) {
+      input.classList.remove('workflow-column-name-invalid');
+    });
+    if (typeof window.resetSessionPolicyValidation === 'function') {
+      window.resetSessionPolicyValidation();
+    }
   }
 
   /**
@@ -2772,6 +2846,26 @@ document.addEventListener('DOMContentLoaded', function () {
     settingsCancelBtn.addEventListener('click', function() {
       // Close Settings triggers the centralized unsaved-changes modal if needed.
       closeSettingsBillingModal(false);
+    });
+  }
+
+  // Workflow-column validation: editing a flagged input clears its invalid
+  // marker immediately; once none remain, the section error itself clears -
+  // the underlying condition has been corrected.
+  var workflowColumnsManagerEl = document.getElementById('workflowColumnsManager');
+  if (workflowColumnsManagerEl) {
+    workflowColumnsManagerEl.addEventListener('input', function(e) {
+      var target = e.target;
+      if (!target || !target.classList || !target.classList.contains('workflow-column-label-input')) return;
+      target.classList.remove('workflow-column-name-invalid');
+      if (!workflowColumnsManagerEl.querySelector('.workflow-column-name-invalid')) {
+        var workflowError = document.getElementById('workflowColumnsError');
+        if (workflowError) {
+          workflowError.textContent = '';
+          workflowError.style.display = 'none';
+          workflowError.hidden = true;
+        }
+      }
     });
   }
 
@@ -4622,10 +4716,14 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
 
-      // Prepare to save settings
-
-      // Send data to server
-      saveSettingsToServer(formData);
+      // Session timeout settings save through their own endpoints first (only
+      // when dirty), then the main settings payload - a session-policy failure
+      // aborts before the general save so nothing half-persists silently.
+      if (typeof window.saveSessionTimeoutChangesThen === 'function') {
+        window.saveSessionTimeoutChangesThen(formData);
+      } else {
+        saveSettingsToServer(formData);
+      }
   }
 
   if (saveSettingsBtn) {
@@ -6252,6 +6350,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  /** Upstream-deleted notice: the linked Open Dental record was verified
+      deleted (watch event or reconcile sweep). The DentaTrak case and its
+      history are retained; only the upstream record is gone. Called from
+      both the view path (populateCreateCaseForm) and editCaseHandler. */
+  function updateSourceDeletedNotice(caseData) {
+    var notice = document.getElementById('caseSourceDeletedNotice');
+    if (!notice) return;
+    var srcDeleted = !!(caseData && caseData.pmsSync && caseData.pmsSync.source_deleted_at);
+    notice.style.display = srcDeleted ? '' : 'none';
+  }
+
   function populateCreateCaseForm(caseData) {
     var form = document.getElementById('createCaseForm');
     if (!form) return;
@@ -6261,6 +6370,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (caseData.driveFolderId) {
       form.dataset.driveFolderId = caseData.driveFolderId;
     }
+
+    updateSourceDeletedNotice(caseData);
 
     // Populate basic fields - handle both camelCase and snake_case
     var patientFirstName = document.getElementById('patientFirstName');
@@ -10349,7 +10460,10 @@ document.addEventListener('DOMContentLoaded', function () {
         reviewedAt: caseData.reviewedAt || null,
         reviewedByUserId: caseData.reviewedByUserId || null,
         reviewedByName: caseData.reviewedByName || 'Unknown',
-        reviewStatus: caseData.reviewStatus || 'needs_review'
+        reviewStatus: caseData.reviewStatus || 'needs_review',
+        // PMS link state from list-cases (external id + source-deleted
+        // marker) - drives the card badge.
+        pmsSync: caseData.pmsSync || null
       };
 
       // Assignment info stored in completeData.assignedTo
@@ -10388,7 +10502,10 @@ document.addEventListener('DOMContentLoaded', function () {
         reviewedAt: completeData.reviewedAt || null,
         reviewedByUserId: completeData.reviewedByUserId || null,
         reviewedByName: completeData.reviewedByName || 'Unknown',
-        reviewStatus: completeData.reviewStatus || 'needs_review'
+        reviewStatus: completeData.reviewStatus || 'needs_review',
+        // PMS link state (external id + source-deleted marker) when the
+        // integration surface reports it for this case.
+        pmsSync: completeData.pmsSync || null
       };
       caseCard.dataset.caseJson = JSON.stringify(displayData);
       caseCard.dataset.caseId = displayData.id;
@@ -10467,11 +10584,34 @@ document.addEventListener('DOMContentLoaded', function () {
       var reviewTitleAttr = ' title="' + escapeHtml(reviewTooltip).replace(/"/g, '&quot;') + '"';
       var reviewBadgeHtml = '<button type="button" class="kanban-card-review ' + reviewClass + '" data-case-id="' + escapeHtml(displayData.id) + '" aria-label="' + escapeHtml(reviewAriaLabel) + '"' + reviewTitleAttr + '>' + reviewText + '</button>';
 
+      // Source-deleted icon (unlink glyph) beside the patient name: shown
+      // when the upstream record was verified deleted (watch event or
+      // reconcile sweep). Supersedes every other sync state - the DentaTrak
+      // case is retained and simply no longer synced. Reuses the shared
+      // .dt-tooltip trigger/layer so hover, focus and mobile tap all work.
+      var sourceDeletedHtml = '';
+      var pmsSync = displayData.pmsSync || null;
+      if (pmsSync && pmsSync.source_deleted_at) {
+        var srcDelTipId = 'srcDelTip' + (++dtTooltipIdCounter);
+        sourceDeletedHtml =
+          '<span class="dt-tooltip pms-src-deleted">' +
+          '<button type="button" class="dt-tooltip-trigger pms-src-deleted-trigger" aria-expanded="false" ' +
+          'aria-label="' + escapeHtml(t('od_send.badge_deleted')).replace(/"/g, '&quot;') + '" ' +
+          'aria-describedby="' + srcDelTipId + '">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+          '<path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>' +
+          '<path d="M5.17 11.75l-1.72 1.71a5 5 0 0 0 7.07 7.07l1.72-1.71"></path>' +
+          '<line x1="8" y1="2" x2="8" y2="5"></line><line x1="2" y1="8" x2="5" y2="8"></line>' +
+          '<line x1="16" y1="19" x2="16" y2="22"></line><line x1="19" y1="16" x2="22" y2="16"></line>' +
+          '</svg></button>' +
+          '<span class="dt-tooltip-bubble" role="tooltip" id="' + srcDelTipId + '">' + escapeHtml(t('od_send.badge_deleted_tooltip')) + '</span>' +
+          '</span>';
+      }
+
       // PMS sync chip (Phase 3): shown when list-cases reports an
       // Open Dental link or a queued/failed outbound event for the case.
       var pmsSyncHtml = '';
-      var pmsSync = displayData.pmsSync || null;
-      if (pmsSync) {
+      if (pmsSync && !pmsSync.source_deleted_at) {
         var pmsClass = null;
         var pmsText = null;
         if (pmsSync.state === 'queued' || pmsSync.state === 'processing') {
@@ -10492,6 +10632,7 @@ document.addEventListener('DOMContentLoaded', function () {
       caseCard.innerHTML =
         '<div class="kanban-card-header">' +
         '    <h3 class="kanban-card-title">' + escapeHtml(((displayData.patientFirstName || '') + ' ' + (displayData.patientLastName || '')).trim()) + '</h3>' +
+        sourceDeletedHtml +
         reviewBadgeHtml +
         pmsSyncHtml +
         '  <button type="button" class="case-actions-toggle" data-case-id="' + displayData.id + '" title="' + t('cases.actions_menu') + '" aria-label="' + t('cases.actions_menu') + '" aria-haspopup="menu" aria-expanded="false">⋮</button>' +
@@ -10588,6 +10729,19 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         reviewBadge.addEventListener('dragstart', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      }
+
+      // The source-deleted icon must not initiate a card drag; its tooltip
+      // show/hide is handled by the shared .dt-tooltip document handlers.
+      var srcDelTrigger = caseCard.querySelector('.pms-src-deleted-trigger');
+      if (srcDelTrigger) {
+        srcDelTrigger.addEventListener('mousedown', function(e) {
+          e.stopPropagation();
+        });
+        srcDelTrigger.addEventListener('dragstart', function(e) {
           e.preventDefault();
           e.stopPropagation();
         });
@@ -10748,6 +10902,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Remember the current case data for later heavy/secondary updates.
     currentEditCaseId = caseData.id || caseData.case_id || null;
     currentEditCaseData = caseData;
+    updateSourceDeletedNotice(caseData);
 
     // Check if any case is currently being printed
     if (window.isPrintingCase) {
@@ -14945,12 +15100,15 @@ document.addEventListener('DOMContentLoaded', function () {
     var cancelDisableTwoFactor = document.getElementById('cancelDisableTwoFactor');
     var twoFactorDisableError = document.getElementById('twoFactorDisableError');
 
+    var twoFactorPracticeRequired = false;
+
     // Load 2FA status when settings modal opens
     function load2FAStatus() {
       fetch('api/2fa-setup.php?action=status', { credentials: 'same-origin' })
         .then(function(response) { return response.json(); })
         .then(function(data) {
           if (data.success) {
+            twoFactorPracticeRequired = !!data.practice_required;
             update2FAStatusUI(data.enabled);
           }
         })
@@ -14961,6 +15119,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function update2FAStatusUI(enabled) {
       var statusBadge = twoFactorStatus ? twoFactorStatus.querySelector('.status-badge') : null;
+      var requiredNote = document.getElementById('twoFactorPracticeRequiredNote');
 
       if (statusBadge) {
         if (enabled) {
@@ -14972,8 +15131,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
 
+      if (requiredNote) requiredNote.style.display = twoFactorPracticeRequired ? '' : 'none';
       if (enableTwoFactorBtn) enableTwoFactorBtn.style.display = enabled ? 'none' : 'inline-flex';
-      if (disableTwoFactorBtn) disableTwoFactorBtn.style.display = enabled ? 'inline-flex' : 'none';
+      if (disableTwoFactorBtn) disableTwoFactorBtn.style.display = (enabled && !twoFactorPracticeRequired) ? 'inline-flex' : 'none';
       if (twoFactorSetup) twoFactorSetup.style.display = 'none';
       if (twoFactorDisable) twoFactorDisable.style.display = 'none';
       if (twoFactorActions) twoFactorActions.style.display = 'flex';
@@ -15352,6 +15512,603 @@ document.addEventListener('DOMContentLoaded', function () {
         if (practiceRequire2fa) practiceRequire2fa.disabled = false;
       });
     }
+
+    // ---- Session inactivity timeout (member preference + practice policy) ----
+    var userSessionTimeout = document.getElementById('userSessionTimeout');
+    var practiceSessionDefault = document.getElementById('practiceSessionDefault');
+    var practiceSessionCustomize = document.getElementById('practiceSessionCustomize');
+    var practiceSessionMax = document.getElementById('practiceSessionMax');
+    var practiceSessionMaxField = document.getElementById('practiceSessionMaxField');
+    var practiceSessionExtendedWarning = document.getElementById('practiceSessionExtendedWarning');
+    var practiceSessionExtendedConfirm = document.getElementById('practiceSessionExtendedConfirm');
+    var sessionPolicyBusy = false;
+
+    // Baselines captured from the last successful load/save - drive
+    // unsaved-change detection and keep unrelated saves from re-submitting
+    // (and re-auditing) an unchanged session policy.
+    var practiceSessionPolicyBaseline = null;
+    var userSessionTimeoutBaseline = userSessionTimeout ? userSessionTimeout.value : null;
+
+    // Full option set captured once - both selects are re-filtered from it so
+    // the offered values always satisfy default <= max when customization is on.
+    var practiceSessionOptionList = [];
+    if (practiceSessionDefault) {
+      for (var oi = 0; oi < practiceSessionDefault.options.length; oi++) {
+        var opt = practiceSessionDefault.options[oi];
+        practiceSessionOptionList.push({ value: opt.value, label: opt.text });
+      }
+    }
+    function rebuildSessionSelectOptions(sel, allowed) {
+      if (!sel) return;
+      var cur = sel.value;
+      sel.innerHTML = '';
+      var stillOffered = false;
+      allowed.forEach(function(o) {
+        var el = document.createElement('option');
+        el.value = o.value;
+        el.textContent = o.label;
+        if (o.value === cur) stillOffered = true;
+        sel.appendChild(el);
+      });
+      if (stillOffered) {
+        sel.value = cur;
+      } else {
+        // Persisted state is always valid, so an offered-value miss means a
+        // control the user hasn't touched held a value that another control's
+        // new selection just invalidated. Re-append it selected rather than
+        // silently rewriting what was chosen.
+        var keep = document.createElement('option');
+        keep.value = cur;
+        keep.textContent = cur;
+        keep.selected = true;
+        sel.appendChild(keep);
+        sel.value = cur;
+      }
+    }
+    function practiceSessionSyncOptions() {
+      if (!practiceSessionDefault || !practiceSessionMax) return;
+      var customizeOn = practiceSessionCustomize && practiceSessionCustomize.checked;
+      var def = parseInt(practiceSessionDefault.value, 10);
+      var max = parseInt(practiceSessionMax.value, 10);
+      // Max only offers values >= the selected default.
+      rebuildSessionSelectOptions(practiceSessionMax, practiceSessionOptionList.filter(function(o) {
+        return parseInt(o.value, 10) >= def;
+      }));
+      // Default only offers values <= max while customization is enabled;
+      // with customization off every supported value is allowed.
+      rebuildSessionSelectOptions(practiceSessionDefault, practiceSessionOptionList.filter(function(o) {
+        return !customizeOn || parseInt(o.value, 10) <= parseInt(practiceSessionMax.value, 10);
+      }));
+    }
+
+    function practiceSessionIsExtended() {
+      var def = parseInt(practiceSessionDefault.value, 10);
+      var max = practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : 0;
+      return def >= 28800 || max >= 28800;
+    }
+    function practiceSessionSyncExtendedWarning() {
+      if (!practiceSessionExtendedWarning) return;
+      var extended = practiceSessionIsExtended();
+      practiceSessionExtendedWarning.style.display = extended ? '' : 'none';
+      if (!extended && practiceSessionExtendedConfirm) {
+        practiceSessionExtendedConfirm.checked = false;
+      }
+    }
+
+    // Tracks whether the currently displayed policy error is the
+    // extended-timeout confirmation requirement - that message must clear
+    // the moment the underlying condition changes (inputs edited so the
+    // policy is no longer extended, or the confirmation checkbox ticked).
+    var policyErrorIsExtendedConfirm = false;
+    function practicePolicyShowError(msg, isExtendedConfirm) {
+      stShow(practicePolicyError(), msg);
+      policyErrorIsExtendedConfirm = !!(msg && isExtendedConfirm);
+      if (practiceSessionExtendedWarning) {
+        practiceSessionExtendedWarning.classList.toggle('confirm-required', policyErrorIsExtendedConfirm);
+      }
+    }
+    function practiceSessionClearConfirmError() {
+      if (policyErrorIsExtendedConfirm) practicePolicyShowError('');
+    }
+
+    // Re-evaluated on every change to default / max / customize: the
+    // confirmation requirement always reflects the CURRENT form state, so a
+    // policy that no longer needs confirmation can never leave a stale
+    // "please confirm" error behind, and editing an extended policy resets
+    // the acknowledgment (the new configuration was never confirmed).
+    function practiceSessionOnPolicyInput() {
+      practiceSessionSyncOptions();
+      // The member controls mirror the PENDING policy immediately - the
+      // practice-default label, offered maximum, visibility and proposed
+      // effective value all track edits before they are saved.
+      syncUserTimeoutForPendingPolicy();
+      var extended = practiceSessionIsExtended();
+      if (!extended) {
+        practiceSessionSyncExtendedWarning(); // hides warning + unchecks
+        practiceSessionClearConfirmError();
+        return;
+      }
+      practiceSessionSyncExtendedWarning();
+      if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+      practiceSessionClearConfirmError();
+    }
+
+    function practiceSessionPolicyDirty() {
+      if (!practiceSessionDefault || !practiceSessionCustomize || !practiceSessionPolicyBaseline) return false;
+      if (practiceSessionDefault.value !== practiceSessionPolicyBaseline.default) return true;
+      if (practiceSessionCustomize.checked !== practiceSessionPolicyBaseline.customize) return true;
+      if (practiceSessionCustomize.checked && practiceSessionMax &&
+          practiceSessionMax.value !== practiceSessionPolicyBaseline.max) return true;
+      return false;
+    }
+    // The personal select only participates in a save while it is actually
+    // offered - a hidden control (pending or saved customization off, or a
+    // locked member view) must never submit a preference the server would
+    // reject or silently clamp.
+    function userSessionTimeoutEligible() {
+      var field = document.getElementById('userSessionTimeoutField');
+      return !!(userSessionTimeout && field &&
+                getComputedStyle(field).display !== 'none');
+    }
+    function userSessionTimeoutDirty() {
+      return !!(userSessionTimeoutEligible() && userSessionTimeoutBaseline !== null &&
+                userSessionTimeout.value !== userSessionTimeoutBaseline);
+    }
+
+    function stShow(el, msg) {
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.display = msg ? '' : 'none';
+      // The shared reset marks message elements `hidden` - without clearing
+      // it here the UA display:none survives every later show() call.
+      el.hidden = !msg;
+    }
+    function sessionTimeoutError() { return document.getElementById('sessionTimeoutError'); }
+    function sessionTimeoutSuccess() { return document.getElementById('sessionTimeoutSuccess'); }
+    function practicePolicyError() { return document.getElementById('practiceSessionPolicyError'); }
+    function practicePolicySuccess() { return document.getElementById('practiceSessionPolicySuccess'); }
+
+    // Saves the member's own timeout preference through the dedicated endpoint
+    // (own CSRF + audit). Returns a promise resolving true / rejecting on failure
+    // with the inline error already displayed.
+    function saveUserSessionTimeoutNow(value) {
+      var timeout = value !== undefined ? value : userSessionTimeout.value;
+      stShow(sessionTimeoutError(), '');
+      stShow(sessionTimeoutSuccess(), '');
+      return fetch('api/user-session-timeout.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        credentials: 'same-origin',
+        body: JSON.stringify({ preference: timeout })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          userSessionTimeout.value = String(timeout);
+          userSessionTimeoutBaseline = userSessionTimeout.value;
+          var eff = document.getElementById('sessionTimeoutEffective');
+          if (eff && data.effective) {
+            var label = null;
+            for (var i = 0; i < userSessionTimeout.options.length; i++) {
+              if (parseInt(userSessionTimeout.options[i].value, 10) === data.effective) {
+                label = userSessionTimeout.options[i].text;
+                break;
+              }
+            }
+            if (label) {
+              eff.textContent = eff.textContent.replace(/:.*$/, ': ' + label);
+            }
+          }
+          return true;
+        }
+        stShow(sessionTimeoutError(), data.message || t('settings.security.session_timeout.error'));
+        return Promise.reject(new Error('user-session-timeout'));
+      })
+      .catch(function(e) {
+        if (!e || e.message !== 'user-session-timeout') {
+          stShow(sessionTimeoutError(), t('settings.security.session_timeout.error'));
+        }
+        throw e;
+      });
+    }
+
+    // Several callers can overlap a status fetch (init, modal-open revert,
+    // post-save resync). A response that resolves after a newer load, or
+    // after the admin started editing, must never clobber pending controls -
+    // stale loads were silently reverting selections, which also reset the
+    // dirty baseline so a later save submitted nothing and showed no error.
+    var practiceSessionPolicyLoadSeq = 0;
+    function practiceSessionPolicyLoad(force) {
+      if (!practiceSessionDefault) return;
+      var seq = ++practiceSessionPolicyLoadSeq;
+      fetch('api/practice-session-policy.php?action=status', { credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.success) { practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error')); return; }
+          if (seq !== practiceSessionPolicyLoadSeq) return;
+          // A passive refresh must never apply over pending edits - only an
+          // explicit reload (post-save rebaseline, failure revert, discard)
+          // may overwrite a dirty form.
+          if (!force && practiceSessionPolicyDirty()) return;
+          practiceSessionDefault.value = String(data.default);
+          practiceSessionCustomize.checked = !!data.customize;
+          if (data.max) practiceSessionMax.value = String(data.max);
+          practiceSessionMaxField.style.display = data.customize ? '' : 'none';
+          practiceSessionDefault.disabled = false;
+          practiceSessionCustomize.disabled = false;
+          if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+          practiceSessionSyncOptions();
+          practiceSessionSyncExtendedWarning();
+          practiceSessionPolicyBaseline = {
+            default: practiceSessionDefault.value,
+            customize: practiceSessionCustomize.checked,
+            max: practiceSessionMax ? practiceSessionMax.value : ''
+          };
+          syncUserTimeoutForPendingPolicy();
+        })
+        .then(function() { userSessionTimeoutRefresh(); })
+        .catch(function() { practicePolicyShowError(t('settings.security.practice_session_policy.error')); });
+    }
+
+    function stOptionLabel(secs) {
+      return t('settings.security.session_timeout.option.' + secs);
+    }
+
+    // Last applied server state for the personal preference - lets the
+    // pending-policy sync distinguish the saved effective timeout from the
+    // one the current form edits would produce.
+    var userSessionTimeoutServerState = null;
+
+    // Refreshes the personal preference controls from server truth - the
+    // member endpoint resolves policy state for every role, so an admin's
+    // just-saved policy change (or a practice switch) updates the offered
+    // options, the locked-vs-select presentation, and the effective label
+    // without a page reload. A response that resolves after a newer refresh
+    // - or after the member started editing the select - keeps the pending
+    // selection instead of silently reverting it.
+    var userSessionTimeoutRefreshSeq = 0;
+    function userSessionTimeoutRefresh() {
+      var field = document.getElementById('userSessionTimeoutField');
+      var locked = document.getElementById('sessionTimeoutLocked');
+      if (!field && !locked && !userSessionTimeout) return;
+      var seq = ++userSessionTimeoutRefreshSeq;
+      fetch('api/user-session-timeout.php', { credentials: 'same-origin' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          if (!data.success) return;
+          if (seq !== userSessionTimeoutRefreshSeq) return;
+          // Always record the latest server truth (drives the proposed-
+          // effective preview), but never apply it over pending edits.
+          userSessionTimeoutServerState = {
+            customizationAllowed: !!data.customization_allowed,
+            practiceDefault: data.practice_default,
+            max: data.practice_max,
+            options: data.options || [],
+            preference: data.preference,
+            effective: data.effective
+          };
+          var eff = document.getElementById('sessionTimeoutEffective');
+          if (eff && data.effective) {
+            eff.textContent = t('settings.security.session_timeout.effective', { value: stOptionLabel(data.effective) });
+          }
+          if (!data.customization_allowed) {
+            if (field) field.style.display = 'none';
+            if (locked) locked.style.display = '';
+            userSessionTimeoutBaseline = null;
+            syncUserTimeoutForPendingPolicy();
+            return;
+          }
+          if (locked) locked.style.display = 'none';
+          if (field) field.style.display = '';
+          if (!userSessionTimeout) return;
+          // A pending selection always wins over server state - the member
+          // started (or continued) editing after this request was issued.
+          if (userSessionTimeoutDirty()) {
+            syncUserTimeoutForPendingPolicy();
+            return;
+          }
+          var allowed = [{
+            value: 'practice_default',
+            label: t('settings.security.session_timeout.option.default', { value: stOptionLabel(data.practice_default) })
+          }];
+          (data.options || []).forEach(function(s) {
+            allowed.push({ value: String(s), label: stOptionLabel(s) });
+          });
+          var pref = (data.preference === null || data.preference === undefined)
+            ? 'practice_default' : String(data.preference);
+          // A stored preference that exceeds a newly-lowered practice maximum
+          // is not among the allowed options; keep it visible and selected
+          // (with its real label) rather than silently showing another value.
+          if (pref !== 'practice_default' &&
+              !allowed.some(function(o) { return o.value === pref; })) {
+            allowed.push({ value: pref, label: stOptionLabel(parseInt(pref, 10)) || pref });
+          }
+          rebuildSessionSelectOptions(userSessionTimeout, allowed);
+          userSessionTimeout.value = pref;
+          userSessionTimeoutBaseline = userSessionTimeout.value;
+          syncUserTimeoutForPendingPolicy();
+        })
+        .catch(function() { /* keep server-rendered state */ });
+    }
+
+    // Pending practice-policy values as the admin is editing them, or null
+    // when the practice controls are absent (member view).
+    function pendingPracticePolicy() {
+      if (!practiceSessionDefault) return null;
+      var customize = !!(practiceSessionCustomize && practiceSessionCustomize.checked);
+      return {
+        default: parseInt(practiceSessionDefault.value, 10),
+        customize: customize,
+        max: customize && practiceSessionMax ? parseInt(practiceSessionMax.value, 10) : null
+      };
+    }
+
+    // The effective timeout the CURRENT form state would produce - compared
+    // against the saved effective value so the member can see what their
+    // pending edits will do before saving.
+    function pendingEffectiveTimeout(pending) {
+      // Member view has no policy controls - fall back to the saved policy
+      // so a personal-preference change still previews its effective value.
+      var pol = pending || (userSessionTimeoutServerState ? {
+        default: userSessionTimeoutServerState.practiceDefault,
+        customize: userSessionTimeoutServerState.customizationAllowed,
+        max: userSessionTimeoutServerState.max
+      } : null);
+      if (!pol) return null;
+      if (!pol.customize) return pol.default;
+      var sel = userSessionTimeout ? userSessionTimeout.value : 'practice_default';
+      if (sel === 'practice_default' || sel === null) return pol.default;
+      return Math.min(parseInt(sel, 10), pol.max);
+    }
+
+    // Shows the "proposed after saving" line only when pending edits change
+    // the effective timeout; the saved value stays on its own line so both
+    // are visible at once.
+    function updateProposedEffective() {
+      var proposedEl = document.getElementById('sessionTimeoutProposed');
+      if (!proposedEl) return;
+      var st = userSessionTimeoutServerState;
+      var proposed = pendingEffectiveTimeout(pendingPracticePolicy());
+      if (!st || proposed === null || proposed === st.effective) {
+        proposedEl.style.display = 'none';
+        proposedEl.textContent = '';
+        return;
+      }
+      proposedEl.textContent = t('settings.security.session_timeout.proposed_effective', { value: stOptionLabel(proposed) });
+      proposedEl.style.display = '';
+    }
+
+    // Rebuilds the member preference controls against the PENDING practice
+    // policy (before it is saved): visibility follows the pending customize
+    // flag, the practice-default option label tracks the pending default,
+    // and offered values never exceed the pending maximum. A preference or
+    // selection above the pending maximum stays visible but is flagged and
+    // explained rather than silently swapped out.
+    function syncUserTimeoutForPendingPolicy() {
+      var pending = pendingPracticePolicy();
+      var field = document.getElementById('userSessionTimeoutField');
+      var locked = document.getElementById('sessionTimeoutLocked');
+      var limitedEl = document.getElementById('sessionTimeoutLimitedNote');
+      if (!pending) { updateProposedEffective(); return; }
+      if (field) field.style.display = pending.customize ? '' : 'none';
+      if (locked) locked.style.display = pending.customize ? 'none' : '';
+      var overPending = false;
+      if (pending.customize && userSessionTimeout) {
+        var pendingMax = pending.max || pending.default;
+        var cur = userSessionTimeout.value;
+        var allowed = [{
+          value: 'practice_default',
+          label: t('settings.security.session_timeout.option.default', { value: stOptionLabel(pending.default) })
+        }];
+        practiceSessionOptionList.forEach(function(o) {
+          if (parseInt(o.value, 10) <= pendingMax) {
+            allowed.push({ value: o.value, label: stOptionLabel(parseInt(o.value, 10)) });
+          }
+        });
+        overPending = cur !== 'practice_default' && parseInt(cur, 10) > pendingMax;
+        if (overPending && !allowed.some(function(o) { return o.value === cur; })) {
+          allowed.push({
+            value: cur,
+            label: stOptionLabel(parseInt(cur, 10)) + ' ' + t('settings.security.session_timeout.over_pending_limit')
+          });
+        }
+        rebuildSessionSelectOptions(userSessionTimeout, allowed);
+      }
+      if (limitedEl) limitedEl.style.display = overPending ? '' : 'none';
+      updateProposedEffective();
+    }
+
+    if (practiceSessionCustomize) {
+      practiceSessionCustomize.addEventListener('change', function() {
+        practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
+        practiceSessionOnPolicyInput();
+      });
+      practiceSessionDefault.addEventListener('change', function() {
+        practiceSessionOnPolicyInput();
+      });
+      practiceSessionMax.addEventListener('change', function() {
+        practiceSessionOnPolicyInput();
+      });
+      if (practiceSessionExtendedConfirm) {
+        // Checking (or unchecking) the acknowledgment clears the displayed
+        // confirmation-required error - validation re-runs on the next save.
+        practiceSessionExtendedConfirm.addEventListener('change', function() {
+          practiceSessionClearConfirmError();
+        });
+      }
+      practiceSessionSyncOptions();
+      practiceSessionPolicyLoad();
+    } else if (userSessionTimeout || document.getElementById('sessionTimeoutLocked')) {
+      // Members have no policy controls to load; refresh their preference UI
+      // from server truth so a practice switch never shows stale options.
+      userSessionTimeoutRefresh();
+    }
+    if (userSessionTimeout) {
+      userSessionTimeout.addEventListener('change', function() {
+        syncUserTimeoutForPendingPolicy();
+      });
+    }
+
+    // Saves the practice policy through the dedicated endpoint (own CSRF,
+    // admin auth, audit). Only invoked when the policy is actually dirty, so
+    // saving unrelated settings never re-writes or re-audits it. Returns a
+    // promise; on failure the inline error is shown and the UI reverts to
+    // server truth.
+    function savePracticeSessionPolicyNow() {
+      practicePolicyShowError('');
+      stShow(practicePolicySuccess(), '');
+      return fetch('api/practice-session-policy.php?action=update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          default: parseInt(practiceSessionDefault.value, 10),
+          customize: practiceSessionCustomize.checked,
+          max: practiceSessionCustomize.checked ? parseInt(practiceSessionMax.value, 10) : null,
+          confirmed_extended: practiceSessionExtendedConfirm ? practiceSessionExtendedConfirm.checked : false
+        })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.success) {
+          practiceSessionPolicyLoad(true);
+          return true;
+        }
+        practicePolicyShowError(data.message || t('settings.security.practice_session_policy.error'));
+        practiceSessionPolicyLoad(true); // revert UI to server truth
+        return Promise.reject(new Error('practice-session-policy'));
+      })
+      .catch(function(e) {
+        if (!e || e.message !== 'practice-session-policy') {
+          practicePolicyShowError(t('settings.security.practice_session_policy.error'));
+        }
+        throw e;
+      });
+    }
+
+    // Runs the dirty session-timeout saves (practice policy first, then the
+    // member preference), then the main settings save. A failure at any step
+    // aborts the chain, shows the error in its section, and leaves the modal
+    // open; already-saved parts update their baselines so a retry only
+    // resubmits what is still dirty.
+    function saveSessionTimeoutChangesThen(formData) {
+      if (sessionPolicyBusy) return;
+      // Every client-checkable rule is validated BEFORE any request fires -
+      // the session-timeout endpoints commit independently of the main save,
+      // so a failure caught here must not leave half-saved changes behind.
+      if (practiceSessionPolicyDirty() && practiceSessionIsExtended() &&
+          practiceSessionExtendedConfirm && !practiceSessionExtendedConfirm.checked) {
+        practicePolicyShowError(t('settings.security.practice_session_policy.extended_confirm_required'), true);
+        if (practiceSessionExtendedWarning.scrollIntoView) {
+          practiceSessionExtendedWarning.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        practiceSessionExtendedConfirm.focus();
+        return;
+      }
+      // Blank workflow-column names - the same rule the server rejects with
+      // 'name required', checked here so a doomed save aborts before the
+      // session-timeout writes commit.
+      if (window.isPracticeAdmin) {
+        var blankColumnInput = null;
+        document.querySelectorAll('.workflow-column-label-input[data-internal-id]').forEach(function(inp) {
+          if (!blankColumnInput && (inp.value || '').trim() === '') blankColumnInput = inp;
+        });
+        if (blankColumnInput) {
+          blankColumnInput.classList.add('workflow-column-name-invalid');
+          var wcError = document.getElementById('workflowColumnsError');
+          if (wcError) {
+            wcError.textContent = t('settings.workflow_columns.name_required');
+            wcError.style.display = 'block';
+            wcError.hidden = false;
+            if (wcError.scrollIntoView) {
+              wcError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          } else {
+            showToast(t('settings.workflow_columns.name_required'), 'error');
+          }
+          blankColumnInput.focus();
+          return;
+        }
+      }
+      sessionPolicyBusy = true;
+      var btn = document.getElementById('saveSettings');
+      if (btn) btn.disabled = true;
+      // Capture the pending preference now - a successful policy save
+      // refreshes the member select from server truth, which must not
+      // clobber the value this save is about to submit.
+      var pendingUserPref = userSessionTimeoutDirty() ? userSessionTimeout.value : null;
+      var savedSteps = [];
+      var chain = Promise.resolve();
+      if (practiceSessionPolicyDirty()) {
+        chain = chain.then(function() {
+          return savePracticeSessionPolicyNow().then(function() { savedSteps.push('policy'); });
+        });
+      }
+      if (pendingUserPref !== null) {
+        chain = chain.then(function() {
+          return saveUserSessionTimeoutNow(pendingUserPref).then(function() { savedSteps.push('preference'); });
+        });
+      }
+      chain
+        .then(function() { saveSettingsToServer(formData); })
+        .catch(function() {
+          // Section-level error already displayed. When an earlier write
+          // DID commit, say so plainly - the user must know which parts of
+          // the save persisted and which remain pending.
+          if (savedSteps.length) {
+            var key = savedSteps.length === 2 ? 'partial_save_both'
+              : (savedSteps[0] === 'policy' ? 'partial_save_policy' : 'partial_save_preference');
+            showToast(t('settings.messages.' + key), 'error');
+          }
+          if (btn) btn.disabled = false;
+        })
+        .finally(function() { sessionPolicyBusy = false; });
+    }
+
+    // These live inside initSecuritySettings()'s IIFE - expose them so the
+    // outer Settings modal flow (save/cancel/dirty detection) can reach them.
+    window.saveSessionTimeoutChangesThen = saveSessionTimeoutChangesThen;
+    window.practiceSessionPolicyDirty = practiceSessionPolicyDirty;
+    window.userSessionTimeoutDirty = userSessionTimeoutDirty;
+    window.practiceSessionPolicyLoad = practiceSessionPolicyLoad;
+    window.userSessionTimeoutRefresh = userSessionTimeoutRefresh;
+    window.userSessionTimeoutRevert = function() {
+      if (userSessionTimeout && userSessionTimeoutBaseline !== null) {
+        userSessionTimeout.value = userSessionTimeoutBaseline;
+      }
+      // Rebuild options/labels against the (already reverted) policy so the
+      // restored preference is offered - or correctly flagged over-limit.
+      syncUserTimeoutForPendingPolicy();
+    };
+    // Synchronous revert of the practice policy controls to the last-known
+    // baseline - the discard path cannot wait for a fetch, and a passive
+    // load correctly refuses to overwrite a dirty form.
+    window.practiceSessionPolicyRevert = function() {
+      if (!practiceSessionDefault || !practiceSessionPolicyBaseline) return;
+      practiceSessionDefault.value = practiceSessionPolicyBaseline.default;
+      practiceSessionCustomize.checked = practiceSessionPolicyBaseline.customize;
+      if (practiceSessionMax) practiceSessionMax.value = practiceSessionPolicyBaseline.max;
+      practiceSessionMaxField.style.display = practiceSessionCustomize.checked ? '' : 'none';
+      practiceSessionSyncOptions();
+      practiceSessionSyncExtendedWarning();
+      syncUserTimeoutForPendingPolicy();
+    };
+    // Clears every inline session-policy message + the confirm-checkbox and
+    // error-kind flag - invoked when Settings is cancelled or reopened so a
+    // stale validation state can never survive into the next session.
+    window.resetSessionPolicyValidation = function() {
+      policyErrorIsExtendedConfirm = false;
+      stShow(practicePolicyError(), '');
+      stShow(practicePolicySuccess(), '');
+      stShow(sessionTimeoutError(), '');
+      stShow(sessionTimeoutSuccess(), '');
+      if (practiceSessionExtendedConfirm) practiceSessionExtendedConfirm.checked = false;
+      if (practiceSessionExtendedWarning) practiceSessionExtendedWarning.classList.remove('confirm-required');
+      var proposedEl = document.getElementById('sessionTimeoutProposed');
+      if (proposedEl) { proposedEl.style.display = 'none'; proposedEl.textContent = ''; }
+      var limitedEl = document.getElementById('sessionTimeoutLimitedNote');
+      if (limitedEl) limitedEl.style.display = 'none';
+    };
 
     if (practiceRequire2fa) {
       practiceRequire2fa.disabled = true; // until status loads
@@ -16033,12 +16790,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (conn.status === 'active' || conn.status === 'error') {
             // 2. Automatic lab case updates - driven by the real event
-            //    subscription state, not the connection.
+            //    subscription state, not the connection. The local enabled
+            //    flag alone does NOT prove sync works (Dec 2026 incident):
+            //    health_status reflects the polled remote subscription.
             var sub = conn.subscription || null;
             var subActive = !!(sub && sub.status === 'active');
-            html += row('settings.integrations.meta.auto_updates', esc(
-                subActive ? t('settings.integrations.meta.auto_updates_on')
-                          : t('settings.integrations.meta.auto_updates_off')));
+            var healthStatus = (sub && sub.health_status) || 'unknown';
+            var autoLabel;
+            if (!subActive) autoLabel = t('settings.integrations.meta.auto_updates_off');
+            else if (healthStatus === 'stopped') autoLabel = t('settings.integrations.meta.auto_updates_stopped');
+            else if (healthStatus === 'degraded') autoLabel = t('settings.integrations.meta.auto_updates_degraded');
+            else if (healthStatus === 'unavailable') autoLabel = t('settings.integrations.meta.auto_updates_unavailable');
+            else autoLabel = t('settings.integrations.meta.auto_updates_on');
+            html += row('settings.integrations.meta.auto_updates', esc(autoLabel));
+
+            // 2b. Truthful remote sync status - never inferred from
+            //     test_connection or delivery recency.
+            html += row('settings.integrations.meta.sync_status', esc(
+                t('settings.integrations.meta.sync_' + healthStatus)));
 
             // 3/4. Activity: when a lab case notification last arrived, and
             //      when it last created or updated a DentaTrak case.
@@ -16050,10 +16819,54 @@ document.addEventListener('DOMContentLoaded', function () {
             if (sub && sub.cases_imported !== undefined && sub.cases_imported !== null) {
                 html += row('settings.integrations.meta.cases_imported', esc(String(sub.cases_imported)));
             }
-            if (sub && sub.last_failure_reason) {
+            // Current delivery failure from the polled remote watch state.
+            // The legacy last_failure_reason is only shown when no remote
+            // health data exists - it is historical text, not proof of a
+            // current problem.
+            var health = (sub && sub.health) || null;
+            var watchFailure = null;
+            if (health && health.watches) {
+                health.watches.forEach(function (w) {
+                    if (!watchFailure && w.current_failure) watchFailure = w.current_failure;
+                });
+            }
+            if (watchFailure) {
+                html += '<div class="integration-meta-row"><span class="integration-meta-label">'
+                    + esc(t('settings.integrations.meta.delivery_issue')) + '</span><span class="integration-meta-error">'
+                    + esc(watchFailure) + '</span></div>';
+            } else if (sub && sub.last_failure_reason && healthStatus === 'unknown') {
                 html += '<div class="integration-meta-row"><span class="integration-meta-label">'
                     + esc(t('settings.integrations.meta.delivery_issue')) + '</span><span class="integration-meta-error">'
                     + esc(sub.last_failure_reason) + '</span></div>';
+            }
+
+            // Operational alerts raised by the health monitor (deduped
+            // server-side; shown newest-first, capped for layout).
+            var openAlerts = (health && health.open_alerts) || [];
+            openAlerts.slice(0, 3).forEach(function (a) {
+                html += '<div class="integration-meta-row"><span class="integration-meta-label">'
+                    + esc(a.title || t('settings.integrations.meta.alert')) + '</span><span class="integration-meta-error">'
+                    + esc(a.message || '') + '</span></div>';
+            });
+
+            // Held imports: possible matches between incoming lab cases and
+            // manually-created cases awaiting an admin decision.
+            var pending = (health && health.pending_reconciliations) || [];
+            if (pending.length) {
+                html += '<div class="integration-meta-row"><span class="integration-meta-label">'
+                    + esc(t('settings.integrations.reconcile.title')) + '</span></div>';
+                pending.forEach(function (c) {
+                    html += '<div class="integration-meta-row integration-reconcile-item"><span>'
+                        + esc(t('settings.integrations.reconcile.item', {
+                            external: c.external_id,
+                            created: c.case_created_at || '',
+                            type: c.case_type || t('settings.integrations.reconcile.unknown_type')
+                        })) + '</span><span class="integration-reconcile-actions">'
+                        + '<button type="button" class="btn-secondary integration-reconcile-btn" data-recon="' + c.id + '" data-resolution="link">' + esc(t('settings.integrations.reconcile.link')) + '</button>'
+                        + '<button type="button" class="btn-secondary integration-reconcile-btn" data-recon="' + c.id + '" data-resolution="import">' + esc(t('settings.integrations.reconcile.import')) + '</button>'
+                        + '<button type="button" class="btn-secondary integration-reconcile-btn" data-recon="' + c.id + '" data-resolution="dismiss">' + esc(t('settings.integrations.reconcile.dismiss')) + '</button>'
+                        + '</span></div>';
+                });
             }
 
             // Deletion watch state - only surfaced when relevant (not a
@@ -16090,12 +16903,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 + esc(conn.last_error) + '</span></div>';
         }
 
+        var sub2 = conn.subscription || {};
+        var healthProblem = sub2.health_status === 'stopped'
+            || sub2.health_status === 'degraded'
+            || sub2.health_status === 'unavailable';
+        var hasPendingRecon = !!(sub2.health && (sub2.health.pending_reconciliations || []).length);
+        var hasOpenAlerts = !!(sub2.health && (sub2.health.open_alerts || []).length);
+
         meta.innerHTML = html;
         // A sync/delivery error rendered inside the subsection must not stay
         // hidden behind a collapsed header.
-        if (metaHasError || (conn.subscription && conn.subscription.last_failure_reason)) {
+        if (metaHasError || healthProblem || hasPendingRecon || hasOpenAlerts
+            || (conn.subscription && conn.subscription.last_failure_reason)) {
             expandIntegrationSubsection(provider);
         }
+        meta.querySelectorAll('.integration-reconcile-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                resolveReconciliation(provider, parseInt(btn.dataset.recon, 10), btn.dataset.resolution);
+            });
+        });
     }
 
     function renderActions(provider, conn) {
@@ -16119,6 +16945,16 @@ document.addEventListener('DOMContentLoaded', function () {
         var delWatchMissing = subActive && delWatch !== 'active' && delWatch !== 'unsupported';
         show('subscribe',   status === 'active' && (!subActive || delWatchMissing));
         show('unsubscribe', subActive);
+
+        // Authorized repair of a remotely-stopped subscription - offered
+        // only when the health monitor reports the remote watch inactive.
+        var hs = (conn && conn.subscription && conn.subscription.health_status) || 'unknown';
+        var repairable = !!(conn && conn.subscription && conn.subscription.health
+            && conn.subscription.health.repairable);
+        show('repair', status === 'active' && repairable
+            && (hs === 'stopped' || hs === 'degraded' || hs === 'unavailable'));
+        show('retryfailed', status === 'active' && conn && conn.subscription
+            && (conn.subscription.failed_events || 0) > 0);
 
         // Historical import controls appear only on a verified connection;
         // the controls lock while an import run is in flight.
@@ -16946,6 +17782,76 @@ document.addEventListener('DOMContentLoaded', function () {
             .catch(function () { showToast(t('settings.integrations.messages.save_failed'), 'error'); });
     }
 
+    // --------------------- Health repair / reconciliation --------------
+
+    function repairSubscription(provider) {
+        var conn = integrationsState.connectionsByProvider[provider];
+        if (!conn) return;
+        showConfirmModal(
+            t('settings.integrations.repair'),
+            t('settings.integrations.repair_confirm'),
+            function () {
+                integrationsPost({ action: 'repair_subscription', connection_id: conn.id })
+                    .then(function (data) {
+                        if (data.success) {
+                            if (data.connection) {
+                                integrationsState.connectionsByProvider[provider] = data.connection;
+                                renderProvider(provider);
+                            }
+                            showToast(data.message || t('settings.integrations.messages.repaired'), 'success');
+                        } else {
+                            showToast(data.message || t('settings.integrations.messages.repair_failed'), 'error');
+                        }
+                    })
+                    .catch(function () { showToast(t('settings.integrations.messages.repair_failed'), 'error'); });
+            }
+        );
+    }
+
+    function retryFailedIntegrationEvents(provider) {
+        var conn = integrationsState.connectionsByProvider[provider];
+        if (!conn) return;
+        integrationsPost({ action: 'retry_failed_events', connection_id: conn.id })
+            .then(function (data) {
+                if (data.success) {
+                    if (data.connection) {
+                        integrationsState.connectionsByProvider[provider] = data.connection;
+                        renderProvider(provider);
+                    }
+                    showToast(t('settings.integrations.messages.retried', { count: data.requeued || 0 }), 'success');
+                } else {
+                    showToast(data.message || t('settings.integrations.messages.save_failed'), 'error');
+                }
+            })
+            .catch(function () { showToast(t('settings.integrations.messages.save_failed'), 'error'); });
+    }
+
+    function resolveReconciliation(provider, candidateId, resolution) {
+        var conn = integrationsState.connectionsByProvider[provider];
+        if (!conn) return;
+        var confirmKey = 'settings.integrations.reconcile.confirm_' + resolution;
+        showConfirmModal(
+            t('settings.integrations.reconcile.title'),
+            t(confirmKey),
+            function () {
+                integrationsPost({ action: 'resolve_reconciliation', connection_id: conn.id,
+                        candidate_id: candidateId, resolution: resolution })
+                    .then(function (data) {
+                        if (data.success) {
+                            if (data.connection) {
+                                integrationsState.connectionsByProvider[provider] = data.connection;
+                                renderProvider(provider);
+                            }
+                            showToast(data.message || t('settings.integrations.messages.reconciled'), 'success');
+                        } else {
+                            showToast(data.message || t('settings.integrations.messages.reconcile_failed'), 'error');
+                        }
+                    })
+                    .catch(function () { showToast(t('settings.integrations.messages.reconcile_failed'), 'error'); });
+            }
+        );
+    }
+
     // --------------------- Historical import ---------------------------
 
     function importExistingLabCases(provider) {
@@ -17069,6 +17975,20 @@ document.addEventListener('DOMContentLoaded', function () {
             btn.dataset.integrationInit = '1';
             btn.addEventListener('click', function () {
                 importExistingLabCases(btn.getAttribute('data-provider'));
+            });
+        });
+        document.querySelectorAll('.integration-action-repair').forEach(function (btn) {
+            if (btn.dataset.integrationInit) return;
+            btn.dataset.integrationInit = '1';
+            btn.addEventListener('click', function () {
+                repairSubscription(btn.getAttribute('data-provider'));
+            });
+        });
+        document.querySelectorAll('.integration-action-retryfailed').forEach(function (btn) {
+            if (btn.dataset.integrationInit) return;
+            btn.dataset.integrationInit = '1';
+            btn.addEventListener('click', function () {
+                retryFailedIntegrationEvents(btn.getAttribute('data-provider'));
             });
         });
         // Two-way sync controls (present only on the Open Dental card, and

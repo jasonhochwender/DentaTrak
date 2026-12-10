@@ -93,6 +93,13 @@ class DsCoreAuthService {
     /** Refresh this far ahead of access-token expiry (clock skew + drift). */
     public const REFRESH_MARGIN_SECONDS = 300;
 
+    /**
+     * Rotate this far ahead of any recorded refresh-token expiry (not in
+     * the documented contract today - captured defensively; mirrors the
+     * Medit margin so both providers behave identically if it appears).
+     */
+    public const REFRESH_TOKEN_MARGIN_SECONDS = 172800;
+
     /** Bounded refresh retries for transient failures (exponential backoff). */
     private const REFRESH_MAX_ATTEMPTS = 3;
     private const REFRESH_BACKOFF_BASE_MS = 500;
@@ -375,6 +382,11 @@ class DsCoreAuthService {
             'token_type'    => (string)($body['tokenType'] ?? 'Bearer'),
             'scope'         => (string)($body['scope'] ?? ''),
             'expires_at'    => gmdate('Y-m-d H:i:s', time() + $expiresIn),
+            // Not part of the documented contract today - captured
+            // defensively so refresh-token expiry monitoring activates
+            // automatically if the provider starts reporting it.
+            'refresh_token_exp' => isset($body['refreshTokenExp']) && is_numeric($body['refreshTokenExp'])
+                ? (int)$body['refreshTokenExp'] : null,
         ];
     }
 
@@ -422,6 +434,7 @@ class DsCoreAuthService {
             'token_expires_at'  => $tokens['expires_at'],
             'token_scope'       => $tokens['scope'],
             'token_type'        => $tokens['token_type'],
+            'refresh_token_exp' => $tokens['refresh_token_exp'] ?? null,
             'environment'       => DsCoreConfig::environment(),
             'authorized_at'     => gmdate('Y-m-d H:i:s'),
             'authorized_by'     => $userId,
@@ -478,8 +491,18 @@ class DsCoreAuthService {
                 $skipped++;
                 continue;
             }
+            // Due when the access token is inside the safety margin OR a
+            // recorded refresh-token expiry is inside its own margin
+            // (the field is not in the documented contract today, but if
+            // the provider ever reports one, an access-token-only trigger
+            // could let the refresh credential die first).
             $expiresAt = $this->tokenExpiresAt($row);
-            if ($expiresAt === null || $expiresAt > $cutoff) {
+            $config = json_decode((string)($row['config_json'] ?? ''), true);
+            $refreshExp = is_array($config) && isset($config['refresh_token_exp']) && is_numeric($config['refresh_token_exp'])
+                ? (int)$config['refresh_token_exp'] : null;
+            $due = ($expiresAt !== null && $expiresAt <= $cutoff)
+                || ($refreshExp !== null && $refreshExp <= time() + self::REFRESH_TOKEN_MARGIN_SECONDS);
+            if (!$due) {
                 $skipped++;
                 continue;
             }
@@ -546,8 +569,9 @@ class DsCoreAuthService {
                     IntegrationCredentials::store($pdo, $connectionId, 'access_token', $tokens['access_token']);
                     IntegrationCredentials::store($pdo, $connectionId, 'refresh_token', $tokens['refresh_token']);
                     $this->updateConfigJson($pdo, $connectionId, [
-                        'token_expires_at' => $tokens['expires_at'],
-                        'token_scope'      => $tokens['scope'],
+                        'token_expires_at'  => $tokens['expires_at'],
+                        'token_scope'       => $tokens['scope'],
+                        'refresh_token_exp' => $tokens['refresh_token_exp'],
                     ]);
                     $pdo->prepare("
                         UPDATE integration_connections
@@ -743,17 +767,7 @@ class DsCoreAuthService {
     }
 
     private function updateConfigJson(PDO $pdo, int $connectionId, array $patch): void {
-        $stmt = $pdo->prepare("SELECT config_json FROM integration_connections WHERE id = :id LIMIT 1");
-        $stmt->execute([':id' => $connectionId]);
-        $config = json_decode((string)$stmt->fetchColumn(), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        foreach ($patch as $k => $v) {
-            $config[$k] = $v;
-        }
-        $pdo->prepare("UPDATE integration_connections SET config_json = :cfg WHERE id = :id")
-            ->execute([':cfg' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, '', $patch);
     }
 
     // ------------------------------------------------------------------

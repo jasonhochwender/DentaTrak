@@ -1029,6 +1029,9 @@ function setupUserSession($user, $authMethod = 'email') {
     // Start the inactivity clock at the moment of login.
     $_SESSION['last_activity'] = time();
     $_SESSION['last_user_action_at'] = time();
+    // Absolute session ceiling (SESSION_ABSOLUTE_LIFETIME) counts from
+    // authentication, independent of later activity.
+    $_SESSION['session_created_at'] = time();
 
     // Stamp the account session generation at the moment of authentication.
     // Account-wide revocation increments users.session_version; request-time

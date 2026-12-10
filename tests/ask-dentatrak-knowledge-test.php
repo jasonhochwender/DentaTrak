@@ -47,9 +47,40 @@ foreach ([
     'password/sign-in'                        => '/Password and sign-in:/',
     'support contacts'                        => '/support@dentatrak\.com/',
     'pricing/plans'                           => '/Pricing and plans/',
+    'session timeouts'                        => '/Session timeouts, sign-out and staying signed in/',
+    'org consolidated view'                   => '/All practices/',
 ] as $name => $re) {
     ok("covers: $name", (bool)preg_match($re, $txt));
 }
+
+/* ---------- Session-management knowledge ---------- */
+foreach ([
+    'inactivity vs absolute lifetime'   => '/fixed absolute lifetime of 24 hours/i',
+    'options 30m-12h'                   => '/30 minutes.*12 hours/s',
+    'practice policy precedence'        => '/never allowed above the maximum/i',
+    'customization-off lockout'         => '/does NOT allow customization/i',
+    'extended 8h/12h acknowledgment'    => '/8 hours or 12 hours.*acknowledgment/is',
+    'sleep is not inactivity'           => '/workstation sleep is NOT the same as inactivity/i',
+    'stay logged in warning'            => '/Stay Logged In|stay_logged_in/i',
+    'sign out other sessions'           => '/every OTHER device|other.*sessions/i',
+    'remember-me scope'                 => '/Remember my email.*never extends/is',
+] as $name => $re) {
+    ok("session covers: $name", (bool)preg_match($re, $txt));
+}
+
+/* ---------- Settings role model ---------- */
+ok('settings menu exists for every user', preg_match('/for EVERY user/i', $txt));
+ok('members get personal sections only', preg_match('/standard member.*personal sections|MEMBERS see only/i', $txt));
+ok('admins see practice-wide sections', preg_match('/ADMINISTRATORS see all sections/i', $txt));
+ok('account vs practice scope labels explained', preg_match('/Account|account-scoped/i', $txt) && preg_match('/practice-scoped/i', $txt));
+ok('single save/discard documented', preg_match('/discards all pending edits/i', $txt));
+
+/* ---------- Asker role context ---------- */
+$rfHelp = new ReflectionFunction('buildAskDentatrakHelpText');
+$helpSrc = file($rfHelp->getFileName());
+$helpBody = implode('', array_slice($helpSrc, $rfHelp->getStartLine() - 1, $rfHelp->getEndLine() - $rfHelp->getStartLine() + 1));
+ok('corpus computes asker role context', strpos($helpBody, 'getUserPracticePermissions') !== false
+    && strpos($helpBody, 'THE PERSON ASKING') !== false);
 
 /* ---------- Export knowledge is flag-aware ---------- */
 $v2Allowed = function_exists('dataExportV2PracticeAllowed') && dataExportV2PracticeAllowed($PID);
@@ -119,6 +150,16 @@ if ($avail['any']) {
 ok('scanner section present in corpus regardless of PMS flag',
     strpos($txt, 'Scanner integrations') !== false);
 
+/* ---------- OD deletion + reconnect knowledge ---------- */
+ok('OD deletion preserves the DentaTrak case', preg_match('/deleted in Open Dental is NEVER deleted|are preserved/i', $txt));
+ok('OD deletion describes the deployed card icon + modal notice', preg_match('/unlink icon beside the patient name/i', $txt)
+    && preg_match('/retained but no longer synced|no longer synced/i', $txt)
+    && preg_match('/mapping is retained but flagged/i', $txt));
+if ($avail['any']) {
+    ok('scanner help covers reconnect flow', preg_match('/Reconnect required|reconnect/i', $scanTxt)
+        && preg_match('/administrator/i', $scanTxt));
+}
+
 /* ---------- Eligible-practice branch (dev DB fixtures only) ---------- */
 // Discover a practice whose owner has an active Control/Scale plan, then
 // allowlist it for both scanner providers and verify the full guidance
@@ -126,15 +167,26 @@ ok('scanner section present in corpus regardless of PMS flag',
 $eligiblePid = null; $eligibleEmail = null;
 try {
     global $pdo;
-    $row = $pdo->query(
+    $candidates = $pdo->query(
         "SELECT pu.practice_id, u.email FROM practice_users pu
          JOIN users u ON u.id = pu.user_id
          JOIN subscriptions s ON s.owner_user_id = u.id
          WHERE pu.is_owner = 1 AND s.status IN ('active','trialing')
            AND s.plan IN ('control','scale')
-         ORDER BY pu.practice_id LIMIT 1"
-    )->fetch(PDO::FETCH_ASSOC);
-    if ($row) { $eligiblePid = (int)$row['practice_id']; $eligibleEmail = $row['email']; }
+         ORDER BY pu.practice_id LIMIT 10"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    // A row's raw status can hide an expired trial - the entitlement gate
+    // (hasControlAccess) is the real check; take the first candidate that
+    // actually passes it.
+    if (function_exists('hasControlAccess')) {
+        foreach ($candidates as $c) {
+            if (hasControlAccess($pdo, (int)$c['practice_id'], (string)$c['email'])) {
+                $eligiblePid = (int)$c['practice_id'];
+                $eligibleEmail = $c['email'];
+                break;
+            }
+        }
+    }
 } catch (Throwable $e) { /* no dev DB */ }
 
 if ($eligiblePid && $eligibleEmail && function_exists('hasControlAccess')) {
@@ -158,10 +210,31 @@ if ($eligiblePid && $eligibleEmail && function_exists('hasControlAccess')) {
     echo "SKIP: no eligible Control/Scale fixture practice in dev DB\n";
 }
 
+/* ---------- Customer surveys (flag-gated) ---------- */
+putenv("CUSTOMER_FEEDBACK=true");
+$txtSvy = buildAskDentatrakHelpText($PID);
+putenv("CUSTOMER_FEEDBACK=false");
+$txtSvyOff = buildAskDentatrakHelpText($PID);
+putenv("CUSTOMER_FEEDBACK");
+ok('survey section emitted when CUSTOMER_FEEDBACK on',
+    strpos($txtSvy, 'Customer surveys') !== false);
+ok('survey section absent when flag off',
+    strpos($txtSvyOff, 'Customer surveys') === false);
+ok('survey invites described as optional + targeted',
+    preg_match('/occasionally emails targeted survey invitations/i', $txtSvy)
+    && preg_match('/always optional/i', $txtSvy));
+ok('survey opt-out documented', preg_match('/opt-out link.*stops all future survey invitations/is', $txtSvy));
+ok('survey link expiry + one response documented',
+    preg_match('/links expire.*one response/is', $txtSvy));
+ok('survey PHI caution documented', preg_match('/do not include patient health information/i', $txtSvy));
+ok('testimonial consent gate documented',
+    preg_match('/explicit consent.*nothing is published without consent.*approval/is', $txtSvy));
+
 /* ---------- Telemetry allowlist covers new domains ---------- */
 $topics = askTelemetryTopics();
 foreach (['data_privacy', 'retention_deletion', 'backups_recovery',
-          'hipaa_compliance', 'ai_privacy', 'scanner_integration'] as $t) {
+          'hipaa_compliance', 'ai_privacy', 'scanner_integration',
+          'session_timeout', 'lab_ack', 'org_view', 'feedback_survey'] as $t) {
     ok("telemetry topic: $t", in_array($t, $topics, true));
 }
 

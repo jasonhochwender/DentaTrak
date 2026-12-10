@@ -406,20 +406,7 @@ class CampaignGenerator
     /** Persist the resolved Gmail thread for one follow-up recipient. */
     private function resolveThread(array $recipient, string $notes, string $campaignId): void
     {
-        $resolver = new OutreachThreadResolver($this->pdo, [$this->threadMailer(), 'gmailGet']);
-        $t = $resolver->resolve((string)$recipient['prospect_email'],
-            OutreachEligibility::gmailIdsFromNotes($notes), mo_ref($campaignId));
-        $ok = $t['status'] === 'resolved';
-        $sql = 'UPDATE marketing_campaign_recipients SET thread_status=?, thread_reason=?, thread_source=?,
-            thread_subject=?, thread_date=?, thread_rfc_message_id=?, thread_references=?, gmail_thread_id=?';
-        $args = [$t['status'], $t['reason'] !== '' ? substr($t['reason'], 0, 80) : null,
-            $ok ? $t['source'] : null, $ok ? substr($t['subject'], 0, 500) : null,
-            $ok ? substr((string)($t['date'] ?? ''), 0, 40) : null,
-            $ok ? $t['rfc_message_id'] : null, $ok ? $t['references'] : null,
-            $ok ? $t['thread_id'] : null];
-        if ($ok) { $sql .= ', subject=?'; $args[] = substr($t['subject'], 0, 500); }
-        $args[] = $recipient['id'];
-        $this->pdo->prepare($sql . ' WHERE id=?')->execute($args);
+        mo_resolve_thread_row($this->pdo, $this->threadMailer(), $recipient, $notes, $campaignId);
     }
 
     // ------------------------------------------------------------------

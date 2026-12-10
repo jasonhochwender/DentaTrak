@@ -25,8 +25,8 @@ $results[] = 'Default timeout 3600: ' . (
 $results[] = 'Default warning 300: ' . (
     runPhp("<?php require '{$base}/api/session.php'; echo SESSION_WARNING_TIME;") === '300' ? 'PASS' : 'FAIL'
 );
-$results[] = 'GC lifetime 5400: ' . (
-    runPhp("<?php require '{$base}/api/session.php'; echo SESSION_GC_LIFETIME;") === '5400' ? 'PASS' : 'FAIL'
+$results[] = 'GC lifetime 46800 (covers 12h option): ' . (
+    runPhp("<?php require '{$base}/api/session.php'; echo SESSION_GC_LIFETIME;") === '46800' ? 'PASS' : 'FAIL'
 );
 $results[] = 'Valid env override 1800: ' . (
     runPhp("<?php putenv('SESSION_TIMEOUT=1800'); \$_ENV['SESSION_TIMEOUT']='1800'; require '{$base}/api/session.php'; echo SESSION_TIMEOUT;") === '1800' ? 'PASS' : 'FAIL'

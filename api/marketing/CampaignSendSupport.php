@@ -9,9 +9,41 @@
 require_once __DIR__ . '/SuppressionService.php';
 require_once __DIR__ . '/McpSheetSync.php';
 require_once __DIR__ . '/MarketingMailer.php';
+require_once __DIR__ . '/OutreachThreadResolver.php';
+require_once __DIR__ . '/OutreachEligibility.php';
 
 /** Stable campaign reference used in ledgers, sheet notes, suppressions. */
 function mo_ref(string $campaignId): string { return 'mo:' . $campaignId; }
+
+/**
+ * Resolve and persist the original Gmail conversation for one follow-up
+ * recipient. When resolved, the subject is locked to the reply subject
+ * Gmail needs to keep the message in that conversation. Returns the
+ * resolver result (status resolved|unresolved|ambiguous|unverifiable).
+ * This is the single write path used by the generator, the admin
+ * resolve_threads/save_message actions, and the MCP save tools.
+ */
+function mo_resolve_thread_row(PDO $pdo, MarketingMailer $mailer, array $recipient, string $sheetNotes, string $campaignId): array {
+    $resolver = new OutreachThreadResolver($pdo, [$mailer, 'gmailGet']);
+    $t = $resolver->resolve((string)$recipient['prospect_email'],
+        OutreachEligibility::gmailIdsFromNotes($sheetNotes), mo_ref($campaignId));
+    mo_persist_thread($pdo, $recipient, $t);
+    return $t;
+}
+
+/** Persist one thread-resolution result on a campaign recipient row. */
+function mo_persist_thread(PDO $pdo, array $recipient, array $t): void {
+    $ok = $t['status'] === 'resolved';
+    $sql = 'UPDATE marketing_campaign_recipients SET thread_status=?, thread_reason=?, thread_source=?,
+        thread_subject=?, thread_date=?, thread_rfc_message_id=?, thread_references=?, gmail_thread_id=?';
+    $args = [$t['status'], $t['reason'] !== '' ? substr($t['reason'], 0, 80) : null, $ok ? $t['source'] : null,
+        $ok ? substr($t['subject'], 0, 500) : null, $ok ? substr((string)($t['date'] ?? ''), 0, 40) : null,
+        $ok ? $t['rfc_message_id'] : null,
+        $ok ? $t['references'] : null, $ok ? $t['thread_id'] : null];
+    if ($ok) { $sql .= ', subject=?'; $args[] = substr($t['subject'], 0, 500); }
+    $args[] = $recipient['id'];
+    $pdo->prepare($sql . ' WHERE id=?')->execute($args);
+}
 
 // Send-batch bounds shared by the admin endpoint and the worker.
 const MO_SEND_BATCH_DEFAULT = 15;

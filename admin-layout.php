@@ -26,10 +26,14 @@ if (!function_exists('paAdminSections')) {
             'usage' => ['practice-usage-report.php', 'admin_nav.usage'],
             'ai' => ['dev-ask-usage.php', 'admin_nav.ai_analytics'],
             'announcements' => ['admin-announcements.php', 'admin_nav.announcements'],
+            
             'test' => ['test-diagnostics.php', 'admin_nav.test_diag'],
             'themes' => ['admin-themes.php', 'admin_nav.themes'],
         ];
         // Marketing Outreach stays hidden until the feature flag is enabled.
+        if (!function_exists('isFeatureEnabled') || isFeatureEnabled('CUSTOMER_FEEDBACK')) {
+            $sections['feedback'] = ['admin-feedback.php', 'admin_nav.feedback'];
+        }
         if (function_exists('isFeatureEnabled') && isFeatureEnabled('MARKETING_OUTREACH')) {
             $sections['marketing'] = ['marketing-outreach.php', 'admin_nav.marketing'];
         }
