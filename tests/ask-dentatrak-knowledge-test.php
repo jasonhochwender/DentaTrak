@@ -210,11 +210,31 @@ if ($eligiblePid && $eligibleEmail && function_exists('hasControlAccess')) {
     echo "SKIP: no eligible Control/Scale fixture practice in dev DB\n";
 }
 
+/* ---------- Customer surveys (flag-gated) ---------- */
+putenv("CUSTOMER_FEEDBACK=true");
+$txtSvy = buildAskDentatrakHelpText($PID);
+putenv("CUSTOMER_FEEDBACK=false");
+$txtSvyOff = buildAskDentatrakHelpText($PID);
+putenv("CUSTOMER_FEEDBACK");
+ok('survey section emitted when CUSTOMER_FEEDBACK on',
+    strpos($txtSvy, 'Customer surveys') !== false);
+ok('survey section absent when flag off',
+    strpos($txtSvyOff, 'Customer surveys') === false);
+ok('survey invites described as optional + targeted',
+    preg_match('/occasionally emails targeted survey invitations/i', $txtSvy)
+    && preg_match('/always optional/i', $txtSvy));
+ok('survey opt-out documented', preg_match('/opt-out link.*stops all future survey invitations/is', $txtSvy));
+ok('survey link expiry + one response documented',
+    preg_match('/links expire.*one response/is', $txtSvy));
+ok('survey PHI caution documented', preg_match('/do not include patient health information/i', $txtSvy));
+ok('testimonial consent gate documented',
+    preg_match('/explicit consent.*nothing is published without consent.*approval/is', $txtSvy));
+
 /* ---------- Telemetry allowlist covers new domains ---------- */
 $topics = askTelemetryTopics();
 foreach (['data_privacy', 'retention_deletion', 'backups_recovery',
           'hipaa_compliance', 'ai_privacy', 'scanner_integration',
-          'session_timeout', 'lab_ack', 'org_view'] as $t) {
+          'session_timeout', 'lab_ack', 'org_view', 'feedback_survey'] as $t) {
     ok("telemetry topic: $t", in_array($t, $topics, true));
 }
 
