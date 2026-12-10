@@ -28,6 +28,7 @@
 require_once __DIR__ . '/McpSheetSync.php';
 require_once __DIR__ . '/SuppressionService.php';
 require_once __DIR__ . '/OutreachEligibility.php';
+require_once __DIR__ . '/FollowupCadence.php';
 require_once __DIR__ . '/SheetSyncException.php';
 
 final class ProspectDirectory
@@ -37,6 +38,7 @@ final class ProspectDirectory
     private array $problems = [];
     private PDO $pdo;
     private ?array $ledgerSent = null;
+    private ?array $ledgerDetail = null;
 
     public function __construct(PDO $pdo, ?McpSheetSync $sheet = null, ?SuppressionService $suppression = null)
     {
@@ -105,21 +107,39 @@ final class ProspectDirectory
     {
         if ($this->ledgerSent !== null) return $this->ledgerSent;
         $this->ledgerSent = [];
+        foreach ($this->ledgerDetail() as $e => $d) $this->ledgerSent[$e] = true;
+        return $this->ledgerSent;
+    }
+
+    /**
+     * Per-email verified send stats from the ledger:
+     * email_normalized(lower) => ['count'=>int, 'last'=>?int unix ts].
+     */
+    public function ledgerDetail(): array
+    {
+        if ($this->ledgerDetail !== null) return $this->ledgerDetail;
+        $this->ledgerDetail = [];
         try {
-            $rows = $this->pdo->query("SELECT DISTINCT email_normalized FROM marketing_sends WHERE status='sent'")
-                ->fetchAll(PDO::FETCH_COLUMN);
-            foreach ($rows as $e) $this->ledgerSent[strtolower((string)$e)] = true;
+            $rows = $this->pdo->query("SELECT email_normalized, COUNT(*) c, MAX(sent_at) m
+                FROM marketing_sends WHERE status='sent' GROUP BY email_normalized")
+                ->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $this->ledgerDetail[strtolower((string)$r['email_normalized'])] = [
+                    'count' => (int)$r['c'],
+                    'last'  => $r['m'] !== null ? strtotime((string)$r['m'] . ' UTC') : null,
+                ];
+            }
         } catch (Throwable $e) {
             $this->problems[] = 'send_ledger_unavailable';
         }
-        return $this->ledgerSent;
+        return $this->ledgerDetail;
     }
 
     /** Add computed flags + display helpers to raw prospect records. */
     private function annotate(array $records): array
     {
         return self::annotateRecords($records, $this->sheet->eligibilityIndex(),
-            $this->suppression, $this->ledgerSentEmails());
+            $this->suppression, $this->ledgerSentEmails(), $this->ledgerDetail());
     }
 
     /**
@@ -130,8 +150,11 @@ final class ProspectDirectory
      * @param array $records    prospect records ['row','fields','raw']
      * @param array $eligIndex  OutreachEligibility::index() output
      * @param array $ledgerSent map email_normalized(lower) => true
+     * @param array $ledgerDetail map email_normalized(lower) =>
+     *                            ['count'=>int,'last'=>?int] verified send
+     *                            stats (FollowupCadence evidence)
      */
-    public static function annotateRecords(array $records, array $eligIndex, SuppressionService $suppression, array $ledgerSent): array
+    public static function annotateRecords(array $records, array $eligIndex, SuppressionService $suppression, array $ledgerSent, array $ledgerDetail = []): array
     {
         // Index for duplicate-org detection: real org identifiers ->
         // contacted. Shared mailbox providers (gmail.com, yahoo.com, ...) are
@@ -160,6 +183,7 @@ final class ProspectDirectory
 
         $index = $eligIndex;
         $ledger = $ledgerSent;
+        $now = time();
         foreach ($records as &$r) {
             $f = &$r['fields'];
             $email = strtolower(trim($f['email']));
@@ -229,6 +253,30 @@ final class ProspectDirectory
             $r['followup_ts'] = $fu;
             $r['prior_outreach'] = $priorOutreach;
             $r['bucket'] = self::bucketFor($f, $fu, $priorOutreach);
+            // Follow-up cadence summary: verified ledger sends plus imported
+            // contact evidence (contacted status + recorded contact dates).
+            // Imported-only history is a floor flagged `history_inferred` -
+            // counts/dates are never fabricated beyond the evidence.
+            $ld = $ledgerDetail[$email] ?? null;
+            $resp = strtolower(trim($f['response']));
+            $r['outreach'] = FollowupCadence::summarize([
+                'verified_sends'   => (int)($ld['count'] ?? 0),
+                'last_send_ts'     => $ld['last'] ?? null,
+                'cycle_sends'      => $f['cycle_sends'] ?? null,
+                'contacted'        => $contacted,
+                'first_contact_ts' => self::parseSheetDate($f['first_contact']),
+                'last_contact_ts'  => self::parseSheetDate($f['last_contact']),
+                'responded'        => $resp !== '' && $resp !== 'none' && $resp !== 'no response',
+                'reactivated_ts'   => isset($f['reactivated_ts']) ? (int)$f['reactivated_ts'] : null,
+                'now'              => $now,
+            ]);
+            // Three successful touches without a response exhausts the
+            // cadence: the prospect leaves every actionable bucket until an
+            // administrator restarts it.
+            if ($r['outreach']['exhausted']
+                && in_array($r['bucket'], ['due_today', 'overdue', 'upcoming', 'awaiting_response'], true)) {
+                $r['bucket'] = 'exhausted';
+            }
             $r['flags'] = $flags;
             $r['dnc_scope'] = $r['dnc_scope'] ?? '';
             $r['contact_name'] = $f['contact_name'] !== '' ? $f['contact_name']
@@ -241,6 +289,13 @@ final class ProspectDirectory
                 'held' => $email !== '' && $suppression->isHeld($email),
                 'ledger_sent' => isset($ledger[$email]),
                 'registered' => !empty($f['registered']),
+                // Cadence context: keeps exhausted prospects out of
+                // follow-up campaigns and recently contacted addresses out
+                // of ANY new outreach wave.
+                'last_outreach_ts'   => $r['outreach']['last_contact_ts'],
+                'next_followup_ts'   => $r['outreach']['recommended_ts'],
+                'outreach_exhausted' => $r['outreach']['exhausted'],
+                'now'                => $now,
             ];
             $r['eligibility'] = [
                 'initial' => OutreachEligibility::evaluate($index, $email, OutreachEligibility::KIND_INITIAL, $ctx),

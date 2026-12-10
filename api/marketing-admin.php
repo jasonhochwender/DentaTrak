@@ -15,7 +15,7 @@
  *   save_message | approve | send |
  *   approve_batch_send | deny_batch_send |
  *   resolve_threads | reconcile | resolve_uncertain | retry_sheet_sync |
- *   template_save | template_delete
+ *   template_save | template_delete | prospect_reactivate
  *
  * Safety properties:
  *  - Feature-flagged: MARKETING_OUTREACH (Marketing Administration) must be
@@ -209,6 +209,44 @@ function mo_prospect_item(array $p): array {
         'eligible_followup' => !empty($p['eligibility']['followup']['ok']),
         'followup_flags' => $p['eligibility']['followup']['flags'] ?? [],
     ];
+}
+
+/**
+ * Follow-up list row shape (shared by the CRM and sheet paths). The
+ * outreach block carries cadence data derived from verified ledger sends
+ * plus evidenced imported history - `emails_min`/`history_inferred` mark
+ * inferred floors; nothing is fabricated beyond evidence.
+ */
+function mo_followup_item(array $p): array {
+    $o = $p['outreach'] ?? [];
+    return [
+        'row' => $p['row'], 'id' => $p['id'] ?? null,
+        'email' => $p['fields']['email'], 'org' => $p['fields']['org'],
+        'contact_name' => $p['contact_name'], 'status' => $p['fields']['status'],
+        'response' => $p['fields']['response'], 'followup_ts' => $p['followup_ts'],
+        'last_contact' => $p['fields']['last_contact'], 'notes' => $p['fields']['notes'],
+        'bucket' => $p['bucket'], 'flags' => $p['flags'],
+        // Follow-up list: eligibility is the follow-up rule.
+        'eligible' => !empty($p['eligibility']['followup']['ok']),
+        'followup_flags' => $p['eligibility']['followup']['flags'] ?? [],
+        'emails_sent' => (int)($o['emails_sent'] ?? 0),
+        'emails_min' => (int)($o['emails_min'] ?? 0),
+        'history_inferred' => !empty($o['history_inferred']),
+        'last_contact_ts' => $o['last_contact_ts'] ?? null,
+        'stage' => (string)($o['stage'] ?? 'initial'),
+        'recommended_ts' => $o['recommended_ts'] ?? null,
+        'reactivated' => !empty($o['reactivated']),
+    ];
+}
+
+/** Sort key for the follow-up list (null sorts last either direction). */
+function mo_followup_sort_key(array $p, string $sort) {
+    $o = $p['outreach'] ?? [];
+    switch ($sort) {
+        case 'emails':       return (int)($o['emails_min'] ?? 0);
+        case 'last_contact': return $o['last_contact_ts'] ?? null;
+        default:             return $o['recommended_ts'] ?? $p['followup_ts'] ?? null;
+    }
 }
 
 /**
@@ -645,44 +683,45 @@ if ($method === 'GET') {
             ], 'history' => $hist->fetchAll(PDO::FETCH_ASSOC)]);
         }
         case 'followups': {
-            $bucket = (string)($_GET['bucket'] ?? '');
+            // 'due' (default) = cadence-recommended follow-up date reached
+            // (or recorded follow-up due/overdue when no cadence date
+            // exists). 'actionable' restores the pre-cadence default set
+            // (adds upcoming + awaiting_response); other values are exact
+            // bucket names ('exhausted' shows the completed cadences).
+            $bucket = (string)($_GET['bucket'] ?? 'due');
+            $sort = (string)($_GET['sort'] ?? 'next_followup');
+            $dir = (string)($_GET['dir'] ?? 'asc');
+            $minEmails = max(0, (int)($_GET['min_emails'] ?? 0));
             $crm = mo_crm($pdo);
             if ($crm !== null) {
-                $all = $crm->followups($bucket);
-                mo_out(['success' => true, 'followups' => array_map(function ($p) {
-                    return [
-                        'row' => $p['row'], 'id' => $p['id'] ?? null,
-                        'email' => $p['fields']['email'], 'org' => $p['fields']['org'],
-                        'contact_name' => $p['contact_name'], 'status' => $p['fields']['status'],
-                        'response' => $p['fields']['response'], 'followup_ts' => $p['followup_ts'],
-                        'last_contact' => $p['fields']['last_contact'], 'notes' => $p['fields']['notes'],
-                        'bucket' => $p['bucket'], 'flags' => $p['flags'],
-                        'eligible' => !empty($p['eligibility']['followup']['ok']),
-                        'followup_flags' => $p['eligibility']['followup']['flags'] ?? [],
-                    ];
-                }, $all), 'sheet_error' => null, 'source' => 'crm']);
+                $all = $crm->followups($bucket, ['sort' => $sort, 'dir' => $dir, 'min_emails' => $minEmails]);
+                mo_out(['success' => true, 'followups' => array_map('mo_followup_item', $all),
+                    'sheet_error' => null, 'source' => 'crm']);
             }
             [$all, $sheetErr] = mo_load_prospects($pdo);
-            $all = array_values(array_filter($all, function ($p) use ($bucket) {
-                return $bucket === '' ? in_array($p['bucket'], ['due_today','overdue','upcoming','awaiting_response'], true)
-                                      : $p['bucket'] === $bucket;
+            $endOfToday = strtotime('today') + 86399;
+            $all = array_values(array_filter($all, function ($p) use ($bucket, $endOfToday, $minEmails) {
+                if ($minEmails > 0 && (int)($p['outreach']['emails_min'] ?? 0) < $minEmails) return false;
+                if ($bucket === 'due' || $bucket === '') {
+                    $rec = $p['outreach']['recommended_ts'] ?? null;
+                    if ($rec !== null) return $rec <= $endOfToday;
+                    return in_array($p['bucket'], ['due_today', 'overdue'], true);
+                }
+                if ($bucket === 'actionable') {
+                    return in_array($p['bucket'], ['due_today', 'overdue', 'upcoming', 'awaiting_response'], true);
+                }
+                return $p['bucket'] === $bucket;
             }));
-            usort($all, function ($a, $b) {
-                return ($a['followup_ts'] ?? PHP_INT_MAX) <=> ($b['followup_ts'] ?? PHP_INT_MAX);
+            $dirN = strtolower($dir) === 'desc' ? -1 : 1;
+            usort($all, function ($a, $b) use ($sort, $dirN) {
+                $ka = mo_followup_sort_key($a, $sort); $kb = mo_followup_sort_key($b, $sort);
+                if ($ka === $kb) return 0;
+                if ($ka === null) return 1;
+                if ($kb === null) return -1;
+                return ($ka <=> $kb) * $dirN;
             });
-            mo_out(['success' => true, 'followups' => array_map(function ($p) {
-                return [
-                    'row' => $p['row'], 'id' => $p['id'] ?? null,
-                    'email' => $p['fields']['email'], 'org' => $p['fields']['org'],
-                    'contact_name' => $p['contact_name'], 'status' => $p['fields']['status'],
-                    'response' => $p['fields']['response'], 'followup_ts' => $p['followup_ts'],
-                    'last_contact' => $p['fields']['last_contact'], 'notes' => $p['fields']['notes'],
-                    'bucket' => $p['bucket'], 'flags' => $p['flags'],
-                    // Follow-up list: eligibility is the follow-up rule.
-                    'eligible' => !empty($p['eligibility']['followup']['ok']),
-                    'followup_flags' => $p['eligibility']['followup']['flags'] ?? [],
-                ];
-            }, $all), 'sheet_error' => $sheetErr]);
+            mo_out(['success' => true, 'followups' => array_map('mo_followup_item', $all),
+                'sheet_error' => $sheetErr]);
         }
         case 'orgs': {
             $crm = mo_crm($pdo);
@@ -1575,6 +1614,23 @@ switch ($action) {
         try { $admin->resolveReview($id); }
         catch (InvalidArgumentException $e) { mo_fail($e->getMessage()); }
         mo_audit($pdo, $userEmail, 'prospect_review_resolve', null, ['contact_id' => $id]);
+        mo_out(['success' => true]);
+    }
+
+    case 'prospect_reactivate': {
+        // Restart the follow-up cadence on an exhausted prospect. Guarded
+        // server-side by reactivateOutreach() (current cycle must hold
+        // >= MAX_TOUCHES confirmed sends and no recorded response; DNC/
+        // unsubscribed/bounced/invalid can never reactivate). No outreach
+        // history is altered and nothing is sent.
+        $admin = mo_crm_admin($pdo, $userEmail);
+        $id = (int)($in['contact_id'] ?? 0);
+        if ($id <= 0) mo_fail('contact_id required');
+        try { $r = $admin->reactivateOutreach($id); }
+        catch (InvalidArgumentException $e) { mo_fail($e->getMessage()); }
+        catch (RuntimeException $e) { mo_fail($e->getMessage(), 503); }
+        mo_audit($pdo, $userEmail, 'prospect_reactivate', null,
+            ['contact_id' => $id, 'cycle_sends' => $r['cycle_sends']]);
         mo_out(['success' => true]);
     }
 

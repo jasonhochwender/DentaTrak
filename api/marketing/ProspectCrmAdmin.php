@@ -23,6 +23,7 @@ require_once __DIR__ . '/ProspectCrm.php';
 require_once __DIR__ . '/ProspectDirectory.php';
 require_once __DIR__ . '/SuppressionService.php';
 require_once __DIR__ . '/OutreachEligibility.php';
+require_once __DIR__ . '/FollowupCadence.php';
 require_once __DIR__ . '/../countries.php';
 
 final class CrmConflict extends RuntimeException {}
@@ -599,6 +600,64 @@ final class ProspectCrmAdmin
             ->execute([$id]);
         $this->event($id, $cur['org_id'] !== null ? (int)$cur['org_id'] : null, 'review_resolved',
             ['was' => (string)$cur['review_reason']]);
+    }
+
+    /**
+     * Restart the follow-up cadence on an exhausted prospect (authorized
+     * administrators only - the API caller enforces that).
+     *
+     * Guarded: the CURRENT cadence cycle must be exhausted - at least
+     * FollowupCadence::MAX_TOUCHES confirmed sends since the previous
+     * reactivation (or ever, when never reactivated) and no recorded
+     * response. Permanently excluded contacts (DNC/unsubscribed/bounced/
+     * invalid) can never be reactivated. Writes only the reactivation
+     * timestamp + actor; no outreach history is altered and nothing is
+     * sent. Sends after the timestamp form a new cadence cycle.
+     */
+    public function reactivateOutreach(int $id): array
+    {
+        try {
+            $this->pdo->query('SELECT outreach_reactivated_at FROM marketing_contacts LIMIT 0');
+        } catch (Throwable $e) {
+            throw new RuntimeException('schema_not_migrated: run migrations/2026_12_11_outreach_cadence.php');
+        }
+        $cur = $this->contactRow($id);
+        if (!$cur) throw new InvalidArgumentException('contact not found');
+        $status = strtolower(trim((string)($cur['status'] ?? '')));
+        if ((int)($cur['dnc'] ?? 0) === 1 || strpos($status, 'do not contact') !== false
+            || in_array($status, ['unsubscribed', 'bounced', 'invalid'], true)) {
+            throw new InvalidArgumentException('contact is excluded from outreach');
+        }
+        $resp = strtolower(trim((string)($cur['response'] ?? '')));
+        if ($resp !== '' && $resp !== 'none' && $resp !== 'no response') {
+            throw new InvalidArgumentException('contact has a recorded response');
+        }
+        $email = $this->normEmail((string)($cur['email_normalized'] ?: $cur['email']));
+        if ($email === '') throw new InvalidArgumentException('contact has no usable email');
+        $baseline = !empty($cur['outreach_reactivated_at'])
+            ? strtotime((string)$cur['outreach_reactivated_at'] . ' UTC') : null;
+        try {
+            $sql = "SELECT COUNT(*) FROM marketing_sends WHERE status='sent' AND email_normalized=?";
+            $args = [$email];
+            if ($baseline !== null) { $sql .= ' AND sent_at > ?'; $args[] = gmdate('Y-m-d H:i:s', $baseline); }
+            $st = $this->pdo->prepare($sql);
+            $st->execute($args);
+            $cycleSends = (int)$st->fetchColumn();
+        } catch (Throwable $e) {
+            throw new RuntimeException('send_ledger_unavailable');
+        }
+        if ($cycleSends < FollowupCadence::MAX_TOUCHES) {
+            throw new InvalidArgumentException('outreach cadence is not exhausted');
+        }
+        $this->pdo->prepare(
+            'UPDATE marketing_contacts
+                SET outreach_reactivated_at=UTC_TIMESTAMP(), outreach_reactivated_by=?,
+                    version=version+1, updated_at=UTC_TIMESTAMP()
+              WHERE id=?'
+        )->execute([$this->actor, $id]);
+        $this->event($id, $cur['org_id'] !== null ? (int)$cur['org_id'] : null, 'outreach_reactivated',
+            ['cycle_sends' => $cycleSends]);
+        return ['id' => $id, 'cycle_sends' => $cycleSends];
     }
 
     /**
