@@ -40,6 +40,7 @@ require_once __DIR__ . '/SuppressionService.php';
 require_once __DIR__ . '/MarketingFooter.php';
 require_once __DIR__ . '/MarketingSignature.php';
 require_once __DIR__ . '/MarketingSendingPolicy.php';
+require_once __DIR__ . '/MarketingUnsubscribe.php';
 
 final class MarketingMailer
 {
@@ -162,7 +163,23 @@ final class MarketingMailer
         } catch (Throwable $e) {
             return $this->fail($cmp, $to, 'unsubscribe token unavailable', 500);
         }
-        $u = $this->baseUrl . '/unsubscribe.php?t=' . $tok;
+        try {
+            // Fail closed before OAuth/provider transmission if the canonical
+            // absolute HTTPS unsubscribe destination cannot be constructed or
+            // if footer/header assembly is inconsistent. Tokens are never
+            // written to errors or logs.
+            $u = MarketingUnsubscribe::urlForToken($this->baseUrl, $tok);
+            MarketingUnsubscribe::validateTransmissionMaterials(
+                $u,
+                $tok,
+                MarketingFooter::html($u),
+                MarketingFooter::text($u),
+                MarketingFooter::headers($u)
+            );
+        } catch (Throwable $e) {
+            $this->auditUnsubscribeValidationFailure($cmp, $to, $e->getMessage());
+            return $this->fail($cmp, $to, 'unsubscribe validation failed', 500);
+        }
 
         // Gmail OAuth. Any failure here is definitive: nothing was sent.
         if (!$this->hasGmailCredentials()) {
@@ -400,6 +417,21 @@ final class MarketingMailer
         $st = $this->pdo->prepare($sql);
         $st->execute($args);
         return $st->rowCount() === 1;
+    }
+
+    /** PHI-light administrative audit for a blocked noncompliant marketing send. */
+    private function auditUnsubscribeValidationFailure(string $cmp, string $email, string $reason): void
+    {
+        try {
+            $this->pdo->prepare(
+                'INSERT INTO marketing_audit_log (actor_email,action,campaign_id,detail) VALUES (?,?,?,?)'
+            )->execute(['system','unsubscribe_validation_failed',substr($cmp,0,160),json_encode([
+                'email' => $email,
+                'reason' => preg_replace('/[^a-z0-9_]/i', '', $reason),
+            ])]);
+        } catch (Throwable $e) {
+            error_log('[marketing] unsubscribe validation audit unavailable');
+        }
     }
 
     private function fail(string $cmp, string $to, string $msg, int $http = 500): array

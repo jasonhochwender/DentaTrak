@@ -29,6 +29,7 @@ require_once __DIR__ . '/../api/marketing/MarketingSendingPolicy.php';
 require_once __DIR__ . '/../api/marketing/CampaignContentHash.php';
 require_once __DIR__ . '/../api/marketing/CampaignSendSupport.php';
 require_once __DIR__ . '/../api/marketing/CampaignSendRunner.php';
+require_once __DIR__ . '/../api/marketing/MarketingUnsubscribe.php';
 global $pdo, $appConfig;
 
 $ACTOR = 'cli:campaign-send';
@@ -45,6 +46,13 @@ $st->execute([$cid]);
 $camp = $st->fetch(PDO::FETCH_ASSOC);
 if (!$camp) { echo "campaign not found\n"; exit(1); }
 
+try {
+    $baseUrl = MarketingUnsubscribe::baseUrlFromConfig($appConfig);
+} catch (Throwable $e) {
+    echo "marketing base url invalid\n";
+    exit(1);
+}
+
 if ($mode === '--inspect') {
     echo "campaign: {$camp['name']} ({$camp['id']})\n";
     echo "  kind={$camp['kind']} status={$camp['status']} recipients={$camp['recipient_count']}\n";
@@ -57,7 +65,7 @@ if ($mode === '--inspect') {
     $stored = (string)($camp['content_hash'] ?? '');
     $computed = CampaignContentHash::compute($pdo, $cid);
     echo '  content_hash: ' . (hash_equals($stored, $computed) ? 'MATCH' : 'MISMATCH') . "\n";
-    $mailer = new MarketingMailer($pdo, (string)($appConfig['baseUrl'] ?? ''));
+    $mailer = new MarketingMailer($pdo, $baseUrl);
     echo '  sending policy: ' . json_encode($mailer->policy()->summary()) . "\n";
     $rs = $pdo->prepare("SELECT id, contact_id, prospect_email, status, skip_reason, error,
             gmail_message_id, gmail_thread_id, sent_at, thread_status
@@ -76,7 +84,7 @@ if ($mode === '--inspect') {
 
 /* ---------------- send ---------------- */
 
-$mailer = new MarketingMailer($pdo, (string)($appConfig['baseUrl'] ?? ''));
+$mailer = new MarketingMailer($pdo, $baseUrl);
 if (!$mailer->policy()->enabled()) { echo "sending_disabled\n"; exit(1); }
 if (!in_array($camp['status'], ['approved', 'partial', 'sending'], true)) {
     echo "campaign not approved (status={$camp['status']})\n"; exit(1);
@@ -103,7 +111,7 @@ if (isset($argv[3]) && trim((string)$argv[3]) !== '') {
 $batchSize = mo_send_batch_size();
 if (count($recipIds) > $batchSize) { echo "too many recipients (max $batchSize)\n"; exit(1); }
 
-$runner = new CampaignSendRunner($pdo, (string)($appConfig['baseUrl'] ?? ''), $mailer);
+$runner = new CampaignSendRunner($pdo, $baseUrl, $mailer);
 $recips = $runner->nextBatch($cid, $batchSize, $recipIds ?: null, true);
 echo "batch: " . count($recips) . " recipient(s)\n";
 $r = $runner->runBatch($camp, $recips);
