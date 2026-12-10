@@ -252,6 +252,7 @@ final class McpCampaignTools
 
         $results = [];
         $saved = 0;
+        $savedIds = [];
         foreach ($msgs as $i => $m) {
             $m = is_array($m) ? $m : [];
             $rid = (int)($m['recipient_id'] ?? 0);
@@ -299,9 +300,16 @@ final class McpCampaignTools
                 "UPDATE marketing_campaign_recipients SET subject=?, body_html=?, is_edited=1, status='ready' WHERE id=?"
             )->execute([substr($subject, 0, 500), $body, (int)$row['id']]);
             $saved++;
+            $savedIds[] = (int)$row['id'];
             $results[] = $base + ['ok' => true, 'recipient_id' => (int)$row['id'],
                 'email' => $row['prospect_email'], 'subject_locked' => $subject === trim((string)($m['subject'] ?? '')) ? false : true];
         }
+
+        // Follow-ups drafted through the MCP tools get the same original-
+        // conversation resolution the generator applies; otherwise every
+        // recipient sits at thread_unresolved until a manual Recheck.
+        // Bounded by MAX_MESSAGES_PER_CALL; failures never fail the save.
+        $this->resolveSavedThreads($camp, $savedIds);
 
         // All recipients now have content -> campaign becomes reviewable.
         if ($camp['status'] === 'draft') {
@@ -315,6 +323,46 @@ final class McpCampaignTools
             ['saved' => $saved, 'requested' => count($msgs)]);
         return ['campaign_id' => $cid, 'saved' => $saved, 'results' => $results,
             'note' => 'Drafts saved for admin review. Signature/footer/unsubscribe are composed at send time. Nothing was approved or sent.'];
+    }
+
+    /**
+     * Resolve original Gmail conversations for the follow-up recipients
+     * just saved (bounded by the per-call message cap). Skips rows that
+     * already have a thread decision; non-resolved outcomes stay
+     * retryable through the admin "Recheck threads" pass. Never throws:
+     * a Gmail outage must not fail the message save itself.
+     */
+    private function resolveSavedThreads(array $camp, array $recipientIds): void
+    {
+        if (($camp['kind'] ?? '') !== 'followup' || !$recipientIds) return;
+        try {
+            if (!getEnvVar('GMAIL_REFRESH_TOKEN')) return;
+            require_once __DIR__ . '/CampaignSendSupport.php';
+            $in = implode(',', array_fill(0, count($recipientIds), '?'));
+            $st = $this->pdo->prepare("SELECT * FROM marketing_campaign_recipients
+                WHERE campaign_id=? AND id IN ($in) AND status IN ('draft','ready') AND thread_status IS NULL");
+            $st->execute(array_merge([(string)$camp['id']], array_map('intval', $recipientIds)));
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+            if (!$rows) return;
+            $crm = new ProspectCrm($this->pdo);
+            $notesByEmail = [];
+            if ($crm->available()) {
+                foreach ($crm->findByEmails(array_map(static fn($r) => (string)$r['prospect_email'], $rows)) as $e => $pp) {
+                    $notesByEmail[$e] = (string)($pp['fields']['notes'] ?? '');
+                }
+            }
+            $mailer = new MarketingMailer($this->pdo, $this->baseUrl);
+            foreach ($rows as $r) {
+                $notes = $notesByEmail[SuppressionService::normalizeEmail((string)$r['prospect_email'])] ?? '';
+                try {
+                    mo_resolve_thread_row($this->pdo, $mailer, $r, $notes, (string)$camp['id']);
+                } catch (Throwable $e) {
+                    error_log('[mcp-campaign-tools] thread resolve: ' . $e->getMessage());
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[mcp-campaign-tools] thread resolution pass: ' . $e->getMessage());
+        }
     }
 
     /**

@@ -61,6 +61,7 @@ require_once __DIR__ . '/../../feature-flags.php';
 require_once __DIR__ . '/../MeditConfig.php';
 require_once __DIR__ . '/../IntegrationCredentials.php';
 require_once __DIR__ . '/../IntegrationManager.php';
+require_once __DIR__ . '/../IntegrationAlerts.php';
 
 class MeditAuthException extends Exception {
     /** @var string safe machine-readable category (never secrets). */
@@ -79,11 +80,43 @@ class MeditAuthService {
 
     public const PROVIDER = 'medit';
 
+    /**
+     * Admin-alert types emitted via IntegrationAlerts (ops visibility).
+     * Shared generic names so one Cloud Logging policy covers every
+     * token-based provider and (connection_id, alert_type) dedup holds
+     * regardless of which code path raised it.
+     */
+    public const ALERT_AUTH_EXPIRING      = 'auth_expiring';
+    public const ALERT_RECONNECT_REQUIRED = 'auth_reconnect_required';
+
     /** Attempts live 15 minutes - plenty for the interactive login. */
     public const ATTEMPT_TTL_SECONDS = 900;
 
     /** Refresh this far ahead of access-token expiry (clock skew + drift). */
     public const REFRESH_MARGIN_SECONDS = 300;
+
+    /**
+     * Rotate this far ahead of REFRESH-token expiry. Observed Medit TTLs:
+     * access ~8d, refresh ~7d - keying rotation on the access token alone
+     * lets the refresh token die before any refresh is ever attempted
+     * (conn-8 incident, 2026-11-14). 48h leaves ~5d of margin per rotation
+     * and thousands of sweep attempts before expiry if upstream is sick.
+     */
+    public const REFRESH_TOKEN_MARGIN_SECONDS = 172800;
+
+    /**
+     * Alert once the stored refresh token is this close to expiry and
+     * rotation is still failing - the last actionable window before
+     * authorization becomes unrecoverable without re-auth.
+     */
+    public const AUTH_EXPIRY_ALERT_SECONDS = 86400;
+
+    /**
+     * After a failed rotation, the sweep stands down this long before the
+     * next attempt - the per-minute schedule must not hammer a sick token
+     * endpoint, and upstream rate limits need room to clear.
+     */
+    private const REFRESH_FAILURE_BACKOFF_SECONDS = 300;
 
     /** Bounded refresh retries for transient failures (exponential backoff). */
     private const REFRESH_MAX_ATTEMPTS = 3;
@@ -494,7 +527,8 @@ class MeditAuthService {
         $refreshed = 0;
         $skipped = 0;
         $failed = 0;
-        $cutoff = time() + self::REFRESH_MARGIN_SECONDS;
+        $accessCutoff = time() + self::REFRESH_MARGIN_SECONDS;
+        $refreshCutoff = time() + self::REFRESH_TOKEN_MARGIN_SECONDS;
 
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             // A practice removed from the allowlist stops receiving token
@@ -510,8 +544,24 @@ class MeditAuthService {
                 $skipped++;
                 continue;
             }
+            // Failed-rotation backoff: the sweep skips until the recorded
+            // retry time so a sick upstream is not hit every minute.
+            if ($this->refreshStanddownUntil($row) > time()) {
+                $skipped++;
+                continue;
+            }
+            // Due when EITHER credential nears expiry. The access-token
+            // margin alone cannot save a lazy connection: Medit's refresh
+            // token can die earlier than the access token it mints, so
+            // refresh_token_exp must drive rotation too. A missing
+            // refresh_token_exp (connection authorized before the field
+            // was captured) counts as due - rotation establishes it.
             $expiresAt = $this->tokenExpiresAt($row);
-            if ($expiresAt === null || $expiresAt > $cutoff) {
+            $refreshExp = $this->refreshTokenExpiresAt($row);
+            $due = ($expiresAt !== null && $expiresAt <= $accessCutoff)
+                || $refreshExp === null
+                || ($refreshExp !== null && $refreshExp <= $refreshCutoff);
+            if (!$due) {
                 $skipped++;
                 continue;
             }
@@ -521,6 +571,8 @@ class MeditAuthService {
             } catch (MeditAuthException $e) {
                 $failed++;
                 error_log('[medit] refresh failed for connection ' . (int)$row['id'] . ': ' . $e->category);
+                $this->recordRefreshFailure($pdo, (int)$row['id']);
+                $this->alertOnRefreshFailure($pdo, $row, $e);
             }
         }
         return ['refreshed' => $refreshed, 'skipped' => $skipped, 'failed' => $failed];
@@ -561,8 +613,19 @@ class MeditAuthService {
                 return; // intentionally terminal states - nothing to refresh
             }
             $expiresAt = $this->tokenExpiresAt($connection);
-            if (!$force && $expiresAt !== null && $expiresAt > time() + self::REFRESH_MARGIN_SECONDS) {
-                return; // already fresh - likely a racing instance refreshed
+            $refreshExp = $this->refreshTokenExpiresAt($connection);
+            // "Already fresh" requires BOTH credentials inside their
+            // margins - an access token with plenty of life can still
+            // ride on a refresh token about to die.
+            $accessFresh = $expiresAt !== null && $expiresAt > time() + self::REFRESH_MARGIN_SECONDS;
+            $refreshFresh = $refreshExp !== null && $refreshExp > time() + self::REFRESH_TOKEN_MARGIN_SECONDS;
+            if (!$force && $accessFresh && $refreshFresh) {
+                return; // a racing instance already rotated
+            }
+            // Stand-down double-check under the same lock a racing
+            // instance sets on failure - avoids pile-up retries.
+            if (!$force && $this->refreshStanddownUntil($connection) > time()) {
+                return;
             }
 
             $refreshToken = IntegrationCredentials::get($pdo, $connectionId, 'refresh_token');
@@ -571,24 +634,16 @@ class MeditAuthService {
                 throw new MeditAuthException('invalid_credentials', 'No refresh token stored.');
             }
 
+            // Phase 1: remote rotation, retried only while NO response was
+            // received. A successful response consumes the old refresh
+            // token upstream, so $tokens must never be re-fetched after a
+            // successful call - a re-request on the same token is a false
+            // invalid_grant and would wrongly mark reconnect_required.
+            $tokens = null;
             $lastError = null;
-            for ($attempt = 1; $attempt <= self::REFRESH_MAX_ATTEMPTS; $attempt++) {
+            for ($attempt = 1; $attempt <= self::REFRESH_MAX_ATTEMPTS && $tokens === null; $attempt++) {
                 try {
                     $tokens = $this->refreshTokens($refreshToken);
-                    IntegrationCredentials::store($pdo, $connectionId, 'access_token', $tokens['access_token']);
-                    IntegrationCredentials::store($pdo, $connectionId, 'refresh_token', $tokens['refresh_token']);
-                    $this->updateConfigJson($pdo, $connectionId, [
-                        'token_expires_at'  => $tokens['expires_at'],
-                        'token_scope'       => $tokens['scope'],
-                        'refresh_token_exp' => $tokens['refresh_token_exp'],
-                    ]);
-                    $pdo->prepare("
-                        UPDATE integration_connections
-                        SET last_error = NULL,
-                            status = CASE WHEN status = 'error' THEN 'active' ELSE status END
-                        WHERE id = :id
-                    ")->execute([':id' => $connectionId]);
-                    return;
                 } catch (MeditAuthException $e) {
                     $lastError = $e;
                     if ($e->category === 'invalid_credentials') {
@@ -598,11 +653,57 @@ class MeditAuthService {
                     if (!$e->retryable || $attempt === self::REFRESH_MAX_ATTEMPTS) {
                         throw $e;
                     }
-                    // Bounded backoff for transient failures.
                     usleep(self::REFRESH_BACKOFF_BASE_MS * 1000 * (1 << ($attempt - 1)));
                 }
             }
-            throw $lastError ?? new MeditAuthException('refresh_failed', 'Refresh failed.', true);
+            if ($tokens === null) {
+                throw $lastError ?? new MeditAuthException('refresh_failed', 'Refresh failed.', true);
+            }
+
+            // Phase 2: persist the rotation atomically - a crash between
+            // the credential writes and the config patch must never leave
+            // a new refresh token paired with stale expiry metadata (the
+            // next rotation would then be mistimed). Retried locally
+            // without re-calling upstream; the in-memory $tokens survive.
+            $persisted = false;
+            for ($attempt = 1; $attempt <= self::REFRESH_MAX_ATTEMPTS && !$persisted; $attempt++) {
+                try {
+                    $pdo->beginTransaction();
+                    try {
+                        IntegrationCredentials::store($pdo, $connectionId, 'access_token', $tokens['access_token']);
+                        IntegrationCredentials::store($pdo, $connectionId, 'refresh_token', $tokens['refresh_token']);
+                        $this->updateConfigJson($pdo, $connectionId, [
+                            'token_expires_at'          => $tokens['expires_at'],
+                            'token_scope'               => $tokens['scope'],
+                            'refresh_token_exp'         => $tokens['refresh_token_exp'],
+                            'next_refresh_attempt_at'   => null,
+                            'refresh_failure_count'     => 0,
+                            'last_refresh_failure'      => null,
+                        ]);
+                        $pdo->prepare("
+                            UPDATE integration_connections
+                            SET last_error = NULL,
+                                status = CASE WHEN status = 'error' THEN 'active' ELSE status END
+                            WHERE id = :id
+                        ")->execute([':id' => $connectionId]);
+                        $pdo->commit();
+                        $persisted = true;
+                    } catch (Throwable $persistErr) {
+                        $pdo->rollBack();
+                        throw $persistErr;
+                    }
+                } catch (Throwable $persistErr) {
+                    if ($attempt < self::REFRESH_MAX_ATTEMPTS) {
+                        usleep(self::REFRESH_BACKOFF_BASE_MS * 1000 * (1 << ($attempt - 1)));
+                    }
+                }
+            }
+            if (!$persisted) {
+                throw new MeditAuthException('persist_failed',
+                    'Rotated tokens could not be persisted; the sweep will retry.', true);
+            }
+            $this->resolveAuthAlerts($pdo, $connectionId);
+            return;
         } finally {
             $release = $pdo->prepare("SELECT RELEASE_LOCK(:name)");
             $release->execute([':name' => $lockName]);
@@ -744,6 +845,103 @@ class MeditAuthService {
                 last_error = 'Medit Link connection expired - reconnect required.'
             WHERE id = :id AND status <> 'disabled'
         ")->execute([':id' => $connectionId]);
+        // The status flip was previously silent outside the integration
+        // card - raise an actionable ops alert so an expired connection
+        // can never sit unnoticed until someone happens to open settings.
+        try {
+            $conn = IntegrationManager::findConnection($pdo, $connectionId);
+            IntegrationAlerts::raise($pdo, $connectionId, (int)($conn['practice_id'] ?? 0),
+                self::ALERT_RECONNECT_REQUIRED, IntegrationAlerts::SEVERITY_CRITICAL,
+                'Medit Link connection requires re-authorization',
+                'The stored refresh credentials were rejected; the connection cannot recover on its own.',
+                'A practice admin must reconnect Medit Link from Settings > Integrations.');
+        } catch (Throwable $e) {
+            // Alerting must never break the state transition itself.
+        }
+    }
+
+    /**
+     * Stored refresh-token expiry (epoch seconds), or null when unknown.
+     * config_json carries only this non-secret expiry - never the token.
+     */
+    private function refreshTokenExpiresAt(array $connection): ?int {
+        $config = json_decode((string)($connection['config_json'] ?? ''), true);
+        if (!is_array($config)) {
+            return null;
+        }
+        $exp = $config['refresh_token_exp'] ?? null;
+        return is_numeric($exp) ? (int)$exp : null;
+    }
+
+    /** Sweep stand-down after a failed rotation (per-connection). */
+    private function refreshStanddownUntil(array $connection): int {
+        $config = json_decode((string)($connection['config_json'] ?? ''), true);
+        if (!is_array($config)) {
+            return 0;
+        }
+        $raw = $config['next_refresh_attempt_at'] ?? null;
+        if (is_string($raw) && $raw !== '') {
+            $ts = strtotime($raw);
+            return $ts === false ? 0 : $ts;
+        }
+        return is_numeric($raw) ? (int)$raw : 0;
+    }
+
+    /**
+     * Record a failed rotation and set the backoff window. Keeps the
+     * per-minute sweep from re-attempting constantly against a sick
+     * upstream while still converging well inside the alert window.
+     */
+    private function recordRefreshFailure(PDO $pdo, int $connectionId): void {
+        try {
+            $stmt = $pdo->prepare("SELECT config_json FROM integration_connections WHERE id = :id LIMIT 1");
+            $stmt->execute([':id' => $connectionId]);
+            $config = json_decode((string)$stmt->fetchColumn(), true);
+            $count = is_array($config) ? (int)($config['refresh_failure_count'] ?? 0) : 0;
+            $this->updateConfigJson($pdo, $connectionId, [
+                'next_refresh_attempt_at' => gmdate('Y-m-d H:i:s', time() + self::REFRESH_FAILURE_BACKOFF_SECONDS),
+                'refresh_failure_count'   => $count + 1,
+                'last_refresh_failure'    => gmdate('Y-m-d H:i:s'),
+            ]);
+        } catch (Throwable $e) {
+            // Bookkeeping failure must not mask the real refresh error.
+        }
+    }
+
+    /**
+     * Raise/severity-escalate the expiring-authorization alert when the
+     * refresh token is inside the actionable window. Always log-quiet for
+     * ordinary transient failures far from the deadline.
+     */
+    private function alertOnRefreshFailure(PDO $pdo, array $connection, MeditAuthException $e): void {
+        if ($e->category === 'invalid_credentials' || $e->category === 'lock_timeout') {
+            return; // invalid_credentials already raised via markReconnectRequired
+        }
+        try {
+            $refreshExp = $this->refreshTokenExpiresAt($connection);
+            if ($refreshExp === null || $refreshExp > time() + self::REFRESH_TOKEN_MARGIN_SECONDS) {
+                return; // plenty of runway - next sweep retries quietly
+            }
+            $critical = $refreshExp <= time() + self::AUTH_EXPIRY_ALERT_SECONDS;
+            IntegrationAlerts::raise($pdo, (int)$connection['id'], (int)$connection['practice_id'],
+                self::ALERT_AUTH_EXPIRING, $critical ? IntegrationAlerts::SEVERITY_CRITICAL : IntegrationAlerts::SEVERITY_WARNING,
+                'Medit Link token refresh failing',
+                'Token rotation is failing and the refresh credential expires ' . gmdate('Y-m-d H:i:s', $refreshExp) . ' UTC;'
+                . ' if it lapses the connection requires manual re-authorization.',
+                'Check outbound connectivity to the Medit auth host; reconnect the integration if rotation does not recover.');
+        } catch (Throwable $t) {
+            // Alerting must never break the refresh sweep.
+        }
+    }
+
+    /** Clear both auth alerts after a successful rotation. */
+    private function resolveAuthAlerts(PDO $pdo, int $connectionId): void {
+        try {
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_AUTH_EXPIRING, 'auto_recovered');
+            IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_RECONNECT_REQUIRED, 'auto_recovered');
+        } catch (Throwable $e) {
+            // Alert resolution failure is cosmetic only.
+        }
     }
 
     private function tokenExpiresAt(array $connection): ?int {
@@ -760,17 +958,7 @@ class MeditAuthService {
     }
 
     private function updateConfigJson(PDO $pdo, int $connectionId, array $patch): void {
-        $stmt = $pdo->prepare("SELECT config_json FROM integration_connections WHERE id = :id LIMIT 1");
-        $stmt->execute([':id' => $connectionId]);
-        $config = json_decode((string)$stmt->fetchColumn(), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        foreach ($patch as $k => $v) {
-            $config[$k] = $v;
-        }
-        $pdo->prepare("UPDATE integration_connections SET config_json = :cfg WHERE id = :id")
-            ->execute([':cfg' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, '', $patch);
     }
 
     // ------------------------------------------------------------------

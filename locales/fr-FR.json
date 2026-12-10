@@ -984,7 +984,10 @@
             "save_success_title": "Paramètres mis à jour",
             "save_success_message": "Vos paramètres ont été enregistrés avec succès.",
             "save_error": "Échec de l'enregistrement des paramètres. Veuillez réessayer.",
-            "admin_only_note": "Ces paramètres ne peuvent être modifiés que par les administrateurs du cabinet."
+            "admin_only_note": "Ces paramètres ne peuvent être modifiés que par les administrateurs du cabinet.",
+            "partial_save_policy": "La politique de session du cabinet a été enregistrée, mais pas les autres modifications. Consultez l’erreur et réessayez.",
+            "partial_save_preference": "La préférence de délai de session a été enregistrée, mais pas les autres modifications. Consultez l’erreur et réessayez.",
+            "partial_save_both": "La politique et la préférence de délai de session ont été enregistrées, mais pas les autres modifications. Consultez l’erreur et réessayez."
         },
         "practice": {
             "title": "Cabinet",
@@ -1219,6 +1222,7 @@
                 "status_disabled": "Désactivée",
                 "status_enabled": "Activée",
                 "description": "Ajoutez un niveau de sécurité supplémentaire à votre compte en exigeant un code de vérification de votre application d'authentification.",
+                "practice_required_note": "Ce cabinet exige l'authentification à deux facteurs pour tous les membres.",
                 "enable": "Activer la 2FA",
                 "disable": {
                     "confirm_message": "Êtes-vous sûr de vouloir désactiver l'authentification à deux facteurs ? Cela rendra votre compte moins sécurisé.",
@@ -1293,6 +1297,50 @@
                 "revoke_success_title": "Déconnecté",
                 "revoke_success": "Votre compte a été déconnecté sur tous les autres navigateurs et appareils.",
                 "revoke_error": "Impossible de déconnecter les autres sessions. Veuillez réessayer."
+            },
+            "session_timeout": {
+                "title": "Expiration de session",
+                "description": "Choisissez combien de temps vous pouvez rester connecté sans activité avant d'être déconnecté automatiquement. Il s'agit d'une période d'inactivité, et non d'une limite de la durée totale de connexion.",
+                "label": "Me déconnecter après",
+                "option": {
+                    "1800": "30 minutes",
+                    "3600": "1 heure",
+                    "7200": "2 heures",
+                    "14400": "4 heures",
+                    "28800": "8 heures",
+                    "43200": "12 heures",
+                    "default": "Défaut du cabinet (recommandé) - {value}"
+                },
+                "effective": "Votre délai actuel : {value}",
+                "practice_locked": "Votre cabinet exige que tous les membres utilisent le délai du cabinet; la sélection individuelle n'est pas disponible.",
+                "customization_disabled": "Votre cabinet n'autorise pas les préférences individuelles de délai de session.",
+                "save": "Enregistrer la préférence",
+                "saved": "Préférence de délai de session enregistrée.",
+                "error": "Impossible d'enregistrer votre délai de session. Veuillez réessayer.",
+                "proposed_effective": "Proposé après enregistrement : {value}",
+                "over_pending_limit": "(dépasse le maximum proposé)",
+                "limited_note": "Votre préférence enregistrée dépasse le maximum proposé du cabinet et sera limitée lors de l’enregistrement de la politique.",
+                "schema_unavailable": "Les préférences de délai de session ne sont pas encore disponibles.",
+                "schema_error": "Erreur lors de la vérification du schéma de politique de session",
+                "unsupported_option": "Option de délai non prise en charge"
+            },
+            "practice_session_policy": {
+                "title": "Délai de session du cabinet",
+                "description": "Définissez la période d'inactivité avant déconnexion pour tous les membres du cabinet, et s'ils peuvent choisir la leur.",
+                "default_label": "Délai d'inactivité par défaut",
+                "customize_label": "Permettre aux membres de personnaliser leur délai de session",
+                "customize_description": "Lorsque activé, les membres peuvent choisir un délai jusqu'au maximum ci-dessous. Lorsque désactivé, tous utilisent le défaut du cabinet.",
+                "max_label": "Délai maximal permis",
+                "save": "Enregistrer la politique",
+                "saved": "Politique de délai de session enregistrée.",
+                "error": "Impossible d'enregistrer la politique de délai de session. Veuillez réessayer.",
+                "default_exceeds_max": "Le défaut du cabinet ne peut pas dépasser le maximum permis.",
+                "extended_warning": "Des délais d'inactivité plus longs peuvent augmenter le risque d'accès non autorisé sur des postes de travail sans surveillance ou partagés. N'activez les délais prolongés que lorsque des contrôles de sécurité appropriés sont en place.",
+                "extended_confirm_label": "Je comprends le risque et je confirme cette politique de délai prolongé.",
+                "extended_confirm_required": "Veuillez confirmer l'avertissement de délai prolongé avant d'enregistrer.",
+                "schema_unavailable": "La politique de délai de session n'est pas encore disponible. Veuillez exécuter les migrations en attente.",
+                "schema_error": "Erreur lors de la vérification du schéma de politique de session",
+                "unsupported_default": "Option de délai par défaut non prise en charge"
             }
         },
         "data_privacy": {
@@ -1466,7 +1514,19 @@
                 "deletion_watch_unsupported": "Non disponible sur cette version d'Open Dental",
                 "deletion_watch_error": "Configuration impossible - essayez de réactiver les mises à jour automatiques",
                 "deletion_watch_not_configured": "Désactivées",
-                "never": "Jamais"
+                "never": "Jamais",
+                "auto_updates_stopped": "Arrêté par Open Dental",
+                "auto_updates_degraded": "Dégradé",
+                "auto_updates_unavailable": "Statut indisponible",
+                "sync_status": "État de la synchronisation :",
+                "sync_healthy": "Sain",
+                "sync_degraded": "Dégradé - échecs de livraison intermittents",
+                "sync_stopped": "Arrêté - les mises à jour ne s'exécutent pas",
+                "sync_unavailable": "Temporairement indisponible - impossible de vérifier",
+                "sync_disconnected": "Déconnecté",
+                "sync_disabled": "Désactivé",
+                "sync_unknown": "Vérification...",
+                "alert": "Alerte d'intégration :"
             },
             "providers": {
                 "open_dental": {
@@ -1497,7 +1557,12 @@
                 "unsubscribed": "Mises à jour automatiques des cas de laboratoire désactivées.",
                 "subscribe_failed": "Impossible d'activer les mises à jour automatiques des cas de laboratoire.",
                 "key_generated": "Clé de connexion générée. Copiez-la et ajoutez-la dans Open Dental (étape 2).",
-                "generate_failed": "Impossible de générer une clé de connexion. Veuillez réessayer ou contacter l'assistance DentaTrak."
+                "generate_failed": "Impossible de générer une clé de connexion. Veuillez réessayer ou contacter l'assistance DentaTrak.",
+                "repaired": "Mises à jour automatiques des cas de laboratoire restaurées et vérifiées.",
+                "repair_failed": "Impossible de restaurer les mises à jour automatiques. Voir la carte d'intégration pour plus de détails.",
+                "retried": "{count} événement(s) en échec remis en file pour traitement.",
+                "reconciled": "Révision enregistrée.",
+                "reconcile_failed": "Impossible d'enregistrer la décision de révision."
             },
             "subscription": {
                 "enable": "Activer les mises à jour automatiques",
@@ -1639,6 +1704,20 @@
                 "reconnect_hint": "La connexion Medit Link a expiré ; reconnectez-la pour reprendre l’importation des scans.",
                 "not_configured": "Le serveur n’est pas configuré pour Medit Link.",
                 "oauth_error": "La connexion Medit Link n’a pas abouti. Veuillez réessayer."
+            },
+            "repair": "Réparer les mises à jour automatiques",
+            "repair_confirm": "Réactiver l'abonnement Open Dental qui a cessé de livrer des mises à jour ? DentaTrak vérifiera qu'il est actif avant de signaler le succès.",
+            "retry_failed": "Réessayer les événements en échec",
+            "reconcile": {
+                "title": "Révision requise - cas possiblement correspondant :",
+                "item": "Le cas Open Dental {external} pourrait correspondre à un cas de {type} créé manuellement le {created}",
+                "unknown_type": "laboratoire",
+                "link": "Lier à l'existant",
+                "import": "Importer comme nouveau",
+                "dismiss": "Ne correspond pas",
+                "confirm_link": "Lier l'enregistrement Open Dental au cas existant ? Les données gérées par Open Dental seront synchronisées ; vos données de flux de travail sont conservées.",
+                "confirm_import": "Importer l'enregistrement Open Dental comme nouveau cas ? Les deux enregistrements sont conservés.",
+                "confirm_dismiss": "Marquer ce cas comme non correspondant ? L'enregistrement Open Dental pourra alors être importé normalement."
             }
         }
     },
@@ -2327,7 +2406,8 @@
             "ai_config": "Erreur de configuration du service de recommandations. Veuillez contacter l'assistance.",
             "ai_unavailable": "Le service de recommandations est actuellement indisponible. Veuillez réessayer plus tard.",
             "ai_billing": "L'assistant IA de DentaTrak est temporairement indisponible. Veuillez réessayer plus tard ; si le problème persiste, contactez le support.",
-            "unable_later": "Impossible de générer les recommandations pour le moment. Veuillez réessayer plus tard."
+            "unable_later": "Impossible de générer les recommandations pour le moment. Veuillez réessayer plus tard.",
+            "ai_refresh_limited": "Vous avez atteint la limite d'actualisations manuelles. Veuillez réessayer dans environ une heure."
         },
         "upgrade": {
             "throughput_title": "Tendances de débit",
@@ -3702,7 +3782,10 @@
         "neutral": "Neutre",
         "negative": "Négatif",
         "unable_to_send": "Impossible d'envoyer les commentaires.",
-        "send_error": "Erreur lors de l'envoi des commentaires. Veuillez réessayer plus tard."
+        "send_error": "Erreur lors de l'envoi des commentaires. Veuillez réessayer plus tard.",
+        "errors": {
+            "missing_fields": "Champs obligatoires manquants"
+        }
     },
     "demo_data": {
         "generate_failed": "Échec de la génération des cas.",
@@ -3852,7 +3935,8 @@
             "unavailable": "Demander à {appName} n'est pas disponible pour votre cabinet.",
             "empty_query": "Veuillez saisir une question.",
             "no_answer": "Je n'ai pas trouvé de réponse à cette question. Essayez de demander comment utiliser une fonctionnalité, ou posez une question sur les cas auxquels vous avez accès.",
-            "generic": "Désolé, une erreur s'est produite. Veuillez réessayer."
+            "generic": "Désolé, une erreur s'est produite. Veuillez réessayer.",
+            "rate_limited": "Vous avez atteint la limite horaire de questions. Veuillez réessayer dans un moment."
         },
         "feedback": {
             "helpful": "Utile",
@@ -3899,7 +3983,8 @@
         "expiring_subtext": "Cliquez ci-dessous pour continuer à travailler, sinon vous serez déconnecté automatiquement.",
         "logout_now": "Se déconnecter maintenant",
         "stay_logged_in": "Rester connecté",
-        "extended": "Session prolongée. Vous pouvez continuer à travailler."
+        "extended": "Session prolongée. Vous pouvez continuer à travailler.",
+        "time_remaining_announce": "Déconnexion automatique dans {count} minute(s)"
     },
     "comments": {
         "mentions_loading": "Chargement des utilisateurs...",
@@ -3977,7 +4062,10 @@
         "invalid_json": "Requête invalide.",
         "badge_linked": "Open Dental",
         "badge_pending": "Envoi…",
-        "badge_attention": "La synchronisation nécessite une attention"
+        "badge_attention": "La synchronisation nécessite une attention",
+        "badge_deleted": "Supprimé dans Open Dental",
+        "badge_deleted_tooltip": "Supprimé dans Open Dental. Le dossier DentaTrak a été conservé.",
+        "case_deleted_notice": "Le cas Open Dental lié a été supprimé. Ce dossier DentaTrak a été conservé et n’est plus synchronisé."
     },
     "api": {
         "method_not_allowed": "Méthode non autorisée.",

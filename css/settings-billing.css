@@ -2269,17 +2269,58 @@ input#practiceName {
   gap: 12px;
 }
 
-/* Practice-Wide 2FA Enforcement (Settings > Security) */
+/* Practice-Wide 2FA Enforcement (Settings > Security) - sits in the same
+   visual group as the personal 2FA section: no bespoke border, the pair is
+   separated from neighbouring groups by the shared .settings-divider. */
 .practice-2fa-section {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-light);
+  margin-top: 0;
 }
 
 .practice-2fa-summary {
   font-size: 13px;
   color: var(--text-light);
   margin: 10px 0 6px;
+}
+
+.practice-session-extended-warning {
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+
+.practice-session-extended-warning .section-description {
+  color: #92400e;
+  margin-bottom: 8px;
+}
+
+/* The amber warning must stay readable in dark mode too: outrank the
+   [data-theme="dark"] .modal-body p and .option-row label overrides. */
+.modal-body .practice-session-extended-warning .section-description,
+.modal-body .practice-session-extended-warning .option-row label {
+  color: #78350f;
+}
+
+/* Missing-acknowledgment state: the confirmation row is the control that
+   must be checked, so it gets the same red invalid treatment as other
+   flagged inputs (light + dark variants below). */
+.practice-session-extended-warning.confirm-required .option-row {
+  border: 1px solid #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+[data-theme="dark"] .practice-session-extended-warning.confirm-required .option-row {
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* Pending-vs-saved session timeout: the proposed effective value reads as
+   a secondary annotation under the saved "current timeout" line. */
+.session-timeout-proposed {
+  font-style: italic;
 }
 
 .practice-2fa-members-toggle {
@@ -2505,11 +2546,11 @@ input#practiceName {
   z-index: 200;
 }
 
+/* Section boundary is provided by the shared .settings-divider element in
+   main.php (same as the other Data & Privacy sections) - no bespoke
+   border/padding here so spacing stays standardized. */
 .phi-audit-section {
   padding: 0;
-  margin-top: 20px;
-  border-top: 1px solid var(--border-color, #e5e7eb);
-  padding-top: 16px;
 }
 
 .phi-audit-resource-id {
@@ -3664,6 +3705,23 @@ input#practiceName {
   color: #991b1b;
   font-size: 12px;
   word-break: break-word;
+}
+
+/* Reconciliation review rows (held imports matching manual cases) */
+.integration-reconcile-item {
+  align-items: flex-start;
+}
+
+.integration-reconcile-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.integration-reconcile-actions .btn-secondary {
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .integration-card-actions {

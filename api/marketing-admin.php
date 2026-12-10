@@ -128,20 +128,7 @@ try {
  * needs to keep the message in that conversation.
  */
 function mo_resolve_thread(PDO $pdo, MarketingMailer $mailer, array $recipient, string $sheetNotes, string $campaignId): array {
-    $resolver = new OutreachThreadResolver($pdo, [$mailer, 'gmailGet']);
-    $t = $resolver->resolve((string)$recipient['prospect_email'],
-        OutreachEligibility::gmailIdsFromNotes($sheetNotes), mo_ref($campaignId));
-    $ok = $t['status'] === 'resolved';
-    $sql = 'UPDATE marketing_campaign_recipients SET thread_status=?, thread_reason=?, thread_source=?,
-        thread_subject=?, thread_date=?, thread_rfc_message_id=?, thread_references=?, gmail_thread_id=?';
-    $args = [$t['status'], $t['reason'] !== '' ? substr($t['reason'], 0, 80) : null, $ok ? $t['source'] : null,
-        $ok ? substr($t['subject'], 0, 500) : null, $ok ? substr((string)($t['date'] ?? ''), 0, 40) : null,
-        $ok ? $t['rfc_message_id'] : null,
-        $ok ? $t['references'] : null, $ok ? $t['thread_id'] : null];
-    if ($ok) { $sql .= ', subject=?'; $args[] = substr($t['subject'], 0, 500); }
-    $args[] = $recipient['id'];
-    $pdo->prepare($sql . ' WHERE id=?')->execute($args);
-    return $t;
+    return mo_resolve_thread_row($pdo, $mailer, $recipient, $sheetNotes, $campaignId);
 }
 
 function mo_uuid(): string {
@@ -972,7 +959,7 @@ switch ($action) {
         $subject = trim((string)($in['subject'] ?? ''));
         $body = mo_sanitize_html((string)($in['body_html'] ?? ''));
         if ($subject === '' || $body === '') mo_fail('subject and body required');
-        $r = $pdo->prepare("SELECT r.*, c.status cstatus FROM marketing_campaign_recipients r JOIN marketing_campaigns c ON c.id=r.campaign_id WHERE r.id=? AND r.campaign_id=?");
+        $r = $pdo->prepare("SELECT r.*, c.status cstatus, c.kind ckind FROM marketing_campaign_recipients r JOIN marketing_campaigns c ON c.id=r.campaign_id WHERE r.id=? AND r.campaign_id=?");
         $r->execute([$rid, $cid]);
         $row = $r->fetch(PDO::FETCH_ASSOC);
         if (!$row) mo_fail('not found', 404);
@@ -984,6 +971,21 @@ switch ($action) {
         }
         $pdo->prepare("UPDATE marketing_campaign_recipients SET subject=?, body_html=?, is_edited=1, status='ready' WHERE id=?")
             ->execute([substr($subject, 0, 500), $body, $rid]);
+        // Follow-ups drafted by hand (outside the generator) resolve the
+        // original conversation on save so the thread decision is never
+        // left pending for a manual Recheck. Non-fatal: stays retryable.
+        if (($row['ckind'] ?? '') === 'followup' && ($row['thread_status'] ?? null) === null) {
+            try {
+                $notes = '';
+                $crm = new ProspectCrm($pdo);
+                if ($crm->available()) {
+                    $pp = $crm->findByEmails([(string)$row['prospect_email']]);
+                    $pe = SuppressionService::normalizeEmail((string)$row['prospect_email']);
+                    $notes = (string)($pp[$pe]['fields']['notes'] ?? '');
+                }
+                mo_resolve_thread($pdo, new MarketingMailer($pdo, $baseUrl), $row, $notes, $cid);
+            } catch (Throwable $e) { error_log('[marketing-admin] save_message thread resolve: ' . $e->getMessage()); }
+        }
         // Editing after approval invalidates it
         $pdo->prepare("UPDATE marketing_campaigns SET status='ready', approved_by=NULL, approved_at=NULL, content_hash=NULL WHERE id=? AND status='approved'")
             ->execute([$cid]);

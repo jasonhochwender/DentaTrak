@@ -33,6 +33,8 @@
 
 require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/SyncEngine.php';
+require_once __DIR__ . '/IntegrationHealth.php';
+require_once __DIR__ . '/IntegrationDeleteReconcile.php';
 require_once __DIR__ . '/../CaseService.php';
 require_once __DIR__ . '/../billing-bypass.php';
 require_once __DIR__ . '/../subscription-owner.php';
@@ -60,6 +62,7 @@ class IntegrationEvents {
     const STATUS_PROCESSED   = 'processed';
     const STATUS_ENTITY_GONE = 'entity_gone';
     const STATUS_FAILED      = 'failed';
+    const STATUS_HELD        = 'held';
 
     /** Default retry delay when Open Dental supplies no Retry-After. */
     const DEFAULT_RETRY_SECONDS = 60;
@@ -119,7 +122,7 @@ class IntegrationEvents {
         if (!$event) {
             return ['outcome' => 'failed', 'message' => 'Event not found.'];
         }
-        if (in_array($event['status'], [self::STATUS_PROCESSED, self::STATUS_ENTITY_GONE, self::STATUS_FAILED], true)) {
+        if (in_array($event['status'], [self::STATUS_PROCESSED, self::STATUS_ENTITY_GONE, self::STATUS_FAILED, self::STATUS_HELD], true)) {
             return ['outcome' => 'duplicate', 'message' => 'Event already finalized.'];
         }
 
@@ -242,6 +245,24 @@ class IntegrationEvents {
         if (empty($canonical->externalCaseId)) {
             return self::finalize($pdo, $eventId, self::STATUS_FAILED,
                 'External record normalized without an identifier.');
+        }
+
+        // Manual-case reconciliation: when the practice has an unmapped,
+        // user-created case plausibly matching this record (created during
+        // an outage), hold the import instead of producing a duplicate
+        // card. An authorized admin resolves it (link / import / dismiss);
+        // a resolution enqueues a fresh event so the flow continues here.
+        if (!SyncEngine::findMapping($pdo, (int)$connection['id'], SyncEngine::ENTITY_CASE,
+                (string)$canonical->externalCaseId)) {
+            try {
+                $holds = IntegrationHealth::findPendingHolds($pdo, $connection, $canonical, $eventId);
+            } catch (Throwable $e) {
+                $holds = []; // reconciliation must never block imports on error
+            }
+            if (!empty($holds)) {
+                return self::finalize($pdo, $eventId, self::STATUS_HELD,
+                    'Held for reconciliation: ' . count($holds) . ' possible existing case match(es).');
+            }
         }
 
         return self::importCanonicalCase($pdo, $eventId, $event, $connection, $canonical);
@@ -382,7 +403,11 @@ class IntegrationEvents {
      *
      * Updatable fields and their null policy:
      *   due_date                  <- DateTimeDue        null clears the field
-     *   patient_appointment_date  <- AptDateTime        null clears the field
+     *   patient_appointment_date  <- AptDateTime        null keeps the stored
+     *                                                     value unless the
+     *                                                     removal is provable
+     *                                                     (dangling link or
+     *                                                     N->0 transition)
      *   notes                     <- Instructions       empty/null clears
      *   dentist_name              <- provider identity  null/empty KEEPS the
      *                                                     stored value (never
@@ -416,18 +441,11 @@ class IntegrationEvents {
                 'Mapped DentaTrak case no longer exists; update skipped.');
         }
 
-        // The source record demonstrably exists (we just fetched it), so a
-        // stale source_deleted_at marker from an earlier delete event/404
-        // is cleared - the marker must reflect current upstream reality.
-        try {
-            $pdo->prepare("
-                UPDATE integration_entity_mappings
-                SET source_deleted_at = NULL
-                WHERE id = :id AND source_deleted_at IS NOT NULL
-            ")->execute([':id' => (int)$mapping['id']]);
-        } catch (Throwable $e) {
-            // Pre-migration schema (column absent) - marker unsupported.
-        }
+        // The source record demonstrably exists (we just fetched it), so
+        // all stale deletion evidence is cleared - the marker AND any
+        // reconcile missing-observation counters must reflect current
+        // upstream reality and never stack across a proven retrieval.
+        self::clearDeletionEvidence($pdo, (int)$mapping['id']);
 
         // Self-heal the patient back-link on legacy mappings: cases imported
         // before external_parent_id was stamped pick it up on their next
@@ -449,15 +467,42 @@ class IntegrationEvents {
             }
         }
 
+        // Appointment-date keep-on-absent policy (Dec 2026 incident review):
+        // Open Dental cannot send an explicit "appointment unlinked" flag -
+        // AptNum/PlannedAptNum simply go to 0. An absent upstream value
+        // therefore only clears a stored date when there is positive
+        // evidence of removal:
+        //   a) a live appointment link whose record no longer resolves
+        //      (transient fetch failures retry the event instead, so this
+        //      means the referenced appointment is gone upstream), or
+        //   b) an N -> 0 transition vs the appointment ids last recorded
+        //      in the mapping provenance (link explicitly removed).
+        // Never-linked upstream records keep any stored date - offices
+        // routinely enter appointment dates in DentaTrak before the case
+        // is scheduled in OD, and clearing them caused real data loss.
+        $appointmentClear = false;
+        if ($canonical->appointmentDate === null) {
+            if ($canonical->externalAppointmentId !== null && $canonical->externalAppointmentId !== '') {
+                $appointmentClear = true; // linked id, record gone upstream
+            } else {
+                $priorMeta = json_decode((string)($mapping['metadata_json'] ?? ''), true);
+                if (is_array($priorMeta)
+                    && (!empty($priorMeta['apt_num']) || !empty($priorMeta['planned_apt_num']))) {
+                    $appointmentClear = true; // previously linked, link now removed
+                }
+            }
+        }
+
         // column => [canonical value, is-encrypted, null-means-keep]
         $fieldSpec = [
             'due_date'                 => [$canonical->dueDate, false, false],
-            'patient_appointment_date' => [$canonical->appointmentDate, false, false],
+            'patient_appointment_date' => [$canonical->appointmentDate, false, !$appointmentClear],
             'notes'                    => [$canonical->instructions, true, false],
             'dentist_name'             => [$canonical->providerName, true, true],
         ];
 
         $changes = [];
+        $clearedNonempty = [];
         foreach ($fieldSpec as $column => [$newRaw, $encrypted, $nullKeeps]) {
             $newVal = is_string($newRaw) ? trim($newRaw) : $newRaw;
             if ($newVal === '') {
@@ -484,6 +529,14 @@ class IntegrationEvents {
 
             if ($currentVal !== $newVal) {
                 $changes[$column] = [$newVal, $encrypted];
+                // Visibility for the field-ownership policy: clearing a
+                // previously non-empty value with an absent upstream value
+                // is the most destructive sync outcome (upstream cannot
+                // distinguish "cleared" from "no data"), so it is called
+                // out distinctly in the audit detail.
+                if ($newVal === null && $currentVal !== null) {
+                    $clearedNonempty[] = $column;
+                }
             }
         }
 
@@ -573,6 +626,7 @@ class IntegrationEvents {
             logCaseActivity($caseId, 'case_updated', null, $row['status'] ?? null, [
                 'changed_fields'    => $changedFields,
                 'fields_count'      => count($changedFields),
+                'cleared_nonempty'  => $clearedNonempty,
                 'source'            => $source,
                 'integration'       => $provider,
                 'external_event_id' => $eventId,
@@ -594,6 +648,34 @@ class IntegrationEvents {
     }
 
     /**
+     * Clear every piece of upstream-deletion evidence on a mapping after
+     * the record was demonstrably retrieved (inbound event or reconcile
+     * 'exists'): the source_deleted_at marker and the reconcile
+     * missing-observation counters. Pre-migration schemas simply skip the
+     * columns that do not exist yet.
+     */
+    public static function clearDeletionEvidence(PDO $pdo, int $mappingId): void {
+        try {
+            $pdo->prepare("
+                UPDATE integration_entity_mappings
+                SET source_deleted_at = NULL
+                WHERE id = :id AND source_deleted_at IS NOT NULL
+            ")->execute([':id' => $mappingId]);
+        } catch (Throwable $e) {
+            // Pre-migration schema (column absent) - marker unsupported.
+        }
+        try {
+            $pdo->prepare("
+                UPDATE integration_entity_mappings
+                SET upstream_missing_count = 0, upstream_missing_checked_at = NULL
+                WHERE id = :id AND upstream_missing_count > 0
+            ")->execute([':id' => $mappingId]);
+        } catch (Throwable $e) {
+            // Pre-migration schema - reconcile counters unsupported.
+        }
+    }
+
+    /**
      * Mark a case mapping's upstream source as deleted and record a single
      * case activity entry. The DentaTrak case itself is NEVER touched -
      * after import it is its own operational record.
@@ -602,9 +684,15 @@ class IntegrationEvents {
      * activity entry is written only on that transition (rowCount > 0), so
      * replayed delete events and repeated 404s produce exactly one entry.
      *
+     * Public because the deletion-reconciliation sweep
+     * (IntegrationDeleteReconcile) applies the same mechanism after its
+     * own multi-confirmation verification; $reason distinguishes the
+     * trigger in the case-activity meta ('source_deleted' for watch
+     * events/404s, 'delete_reconcile_verified' for the sweep).
+     *
      * @return bool true when this call performed the first mark
      */
-    private static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId): bool {
+    public static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId, string $reason = 'source_deleted'): bool {
         $mapping = SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId);
         if (!$mapping) {
             return false;
@@ -632,7 +720,7 @@ class IntegrationEvents {
                 'source'            => 'integration:' . ($connection['provider'] ?? 'unknown'),
                 'integration'       => $connection['provider'] ?? 'unknown',
                 'external_event_id' => $eventId,
-                'reason'            => 'source_deleted',
+                'reason'            => $reason,
             ]);
         }
         return true;
@@ -734,18 +822,7 @@ class IntegrationEvents {
 
     /** Merge fields into config_json.backfill (non-secret bookkeeping). */
     public static function updateBackfillConfig(PDO $pdo, int $connectionId, array $fields): void {
-        $connection = IntegrationManager::findConnection($pdo, $connectionId);
-        if (!$connection) {
-            return;
-        }
-        $config = json_decode((string)($connection['config_json'] ?? ''), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $bf = isset($config['backfill']) && is_array($config['backfill']) ? $config['backfill'] : [];
-        $config['backfill'] = array_merge($bf, $fields);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'backfill', $fields);
     }
 
     /**
@@ -867,6 +944,7 @@ class IntegrationEvents {
                 SUM(CASE WHEN status = 'processed' AND (last_error IS NULL OR last_error = '') THEN 1 ELSE 0 END) AS imported,
                 SUM(CASE WHEN status = 'processed' AND last_error IS NOT NULL AND last_error <> '' THEN 1 ELSE 0 END) AS existing,
                 SUM(CASE WHEN status = 'entity_gone' THEN 1 ELSE 0 END) AS skipped,
+                SUM(CASE WHEN status = 'held' THEN 1 ELSE 0 END) AS held,
                 SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
             FROM integration_external_events
             WHERE connection_id = :id AND provider_event_id LIKE :prefix
@@ -1079,7 +1157,7 @@ class IntegrationEvents {
             ':stale'     => self::PROCESSING_STALE_MINUTES,
         ]);
 
-        $summary = ['claimed' => 0, 'processed' => 0, 'entity_gone' => 0, 'retry' => 0, 'failed' => 0, 'duplicate' => 0];
+        $summary = ['claimed' => 0, 'processed' => 0, 'entity_gone' => 0, 'retry' => 0, 'failed' => 0, 'duplicate' => 0, 'held' => 0];
         foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
             $summary['claimed']++;
             $outcome = self::processEvent($pdo, (int)$id)['outcome'] ?? 'failed';
@@ -1135,7 +1213,8 @@ class IntegrationEvents {
             ':id'     => $eventId,
         ]);
         $outcome = $status === self::STATUS_PROCESSED ? 'processed'
-            : ($status === self::STATUS_ENTITY_GONE ? 'entity_gone' : 'failed');
+            : ($status === self::STATUS_ENTITY_GONE ? 'entity_gone'
+            : ($status === self::STATUS_HELD ? 'held' : 'failed'));
         self::logEventOutcome($pdo, $eventId, $outcome, $error ?? '');
         return ['outcome' => $outcome, 'message' => $error ?? ''];
     }
@@ -1238,18 +1317,7 @@ class IntegrationEvents {
      * retained so the admin UI can show "previously configured" state.
      */
     public static function updateSubscriptionConfig(PDO $pdo, int $connectionId, array $fields): void {
-        $connection = IntegrationManager::findConnection($pdo, $connectionId);
-        if (!$connection) {
-            return;
-        }
-        $config = json_decode((string)($connection['config_json'] ?? ''), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $sub = isset($config['subscription']) && is_array($config['subscription']) ? $config['subscription'] : [];
-        $config['subscription'] = array_merge($sub, $fields);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'subscription', $fields);
     }
 
     /**
@@ -1294,8 +1362,35 @@ class IntegrationEvents {
         ");
         $imported->execute([':id' => (int)$connection['id']]);
 
+        // Failed events the admin may want to retry (bounded visibility -
+        // count only, retried via the repair/retry actions).
+        $failedEvents = $pdo->prepare("
+            SELECT COUNT(*) FROM integration_external_events
+            WHERE connection_id = :id AND status = 'failed'
+              AND processed_at >= (NOW() - INTERVAL 30 DAY)
+        ");
+        $failedEvents->execute([':id' => (int)$connection['id']]);
+
+        // Truthful remote health: polled subscription state, aggregate
+        // status, open alerts and pending reconciliations. Null when the
+        // health tables are pre-migration - the legacy fields still apply.
+        $health = null;
+        try {
+            $health = IntegrationHealth::healthProjection($pdo, $connection);
+        } catch (Throwable $e) {
+            $health = null;
+        }
+
         return [
             'status'                => !empty($sub['enabled']) ? 'active' : 'disabled',
+            // Aggregate remote health: healthy | degraded | stopped |
+            // unavailable | disconnected | disabled | unknown. The legacy
+            // 'status' field above stays for backward compatibility - it
+            // only reflects the LOCAL enabled flag and must not be read as
+            // "sync is working".
+            'health_status'         => $health['status'] ?? 'unknown',
+            'health'                => $health,
+            'failed_events'         => (int)$failedEvents->fetchColumn(),
             'watch_table'           => $sub['watch_table'] ?? null,
             'polling_seconds'       => isset($sub['polling_seconds']) ? (int)$sub['polling_seconds'] : null,
             'subscribed_at'         => $sub['subscribed_at'] ?? null,
@@ -1310,6 +1405,11 @@ class IntegrationEvents {
             // old (v26.1.6+ required), 'not_configured' otherwise.
             'deletion_watch'        => !empty($sub['enabled']) && !empty($sub['deleted_subscription_num']) ? 'active'
                 : (($sub['deleted_watch'] ?? null) === 'unsupported' ? 'unsupported' : 'not_configured'),
+            // Daily deletion-reconciliation sweep state (counts/timestamps
+            // only) + the connection's notification channel. Both are
+            // operational metadata - no PHI, no credentials.
+            'delete_reconciliation' => IntegrationDeleteReconcile::statusProjection($connection),
+            'notification_channel'  => IntegrationAlerts::notificationChannel($connection),
         ];
     }
 }

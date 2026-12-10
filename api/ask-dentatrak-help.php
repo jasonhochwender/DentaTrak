@@ -12,6 +12,14 @@
  *
  * This corpus deliberately documents HOW to perform actions; Ask DentaTrak
  * itself stays read-only.
+ *
+ * MAINTENANCE: this file is the single authoritative knowledge source for
+ * product-help answers. When a release adds, renames, moves or gates a
+ * user-facing surface, update the matching section here in the same
+ * release (see "Ask DentaTrak knowledge review" in AGENTS.md). Every UI
+ * reference must resolve through t() against shipped locale keys - never
+ * hardcode a label, and never describe functionality that is not deployed
+ * and enabled for the asking practice.
  */
 
 require_once __DIR__ . '/practice-security.php';
@@ -20,6 +28,7 @@ require_once __DIR__ . '/feature-flags.php';
 require_once __DIR__ . '/keyboard-shortcuts.php';
 require_once __DIR__ . '/export-artifacts.php';
 require_once __DIR__ . '/subscription-access.php';
+require_once __DIR__ . '/lab-acknowledgment.php';
 
 /**
  * Build the help corpus text for the AI planner prompt.
@@ -85,6 +94,25 @@ function buildAskDentatrakHelpText(int $practiceId): string {
 
     $help = [];
     $help[] = "DENTATRAK PRODUCT GUIDE (verified current functionality and approved public product information)";
+
+    /* --- Who is asking: role-scoped surfaces differ (admins configure the
+       practice; members get personal settings only; lab collaborators and
+       assigned-only members are narrower still). The planner must use this
+       to avoid pointing the asker at controls they cannot reach. --- */
+    $perms = function_exists('getUserPracticePermissions') ? getUserPracticePermissions($practiceId) : null;
+    if ($perms) {
+        $roleLine = $perms['is_admin']
+            ? 'a practice administrator - full Settings (all sections), practice-wide configuration, user management'
+            : 'a standard member - Settings shows only their personal sections (Appearance plus personal Security); practice-wide sections do not exist for them';
+        $notes = [];
+        if (!empty($perms['is_owner'])) $notes[] = 'practice owner';
+        if (!empty($perms['is_lab'])) $notes[] = 'a LAB COLLABORATOR (external lab participant; never a practice admin, cannot change practice settings, sees only cases assigned to them or their lab labels)';
+        if (!empty($perms['limited_visibility'])) $notes[] = 'assigned-only visibility (sees only cases assigned to them or to labels they receive)';
+        $notes[] = !empty($perms['can_view_analytics']) ? 'has the Insights tab' : 'does NOT have the Insights tab (the Insights permission is off for them)';
+        $help[] = "THE PERSON ASKING is {$roleLine}."
+            . ($notes ? "\nAdditional membership flags: " . implode('; ', $notes) . '.' : '')
+            . "\nNever send them to controls outside this reach - if a step needs an administrator, say a practice administrator must do it.";
+    }
 
     /* --- Product basics: what DentaTrak is (public marketing copy plus a
        verified feature summary; this was historically a thin answer) --- */
@@ -162,19 +190,26 @@ TXT;
     $shortcutText .= "\nGlobal shortcuts do not fire while the user is typing into a text field, and standard dialog keys (Esc closes the active dialog, Enter submits forms) follow normal conventions.";
     $help[] = $shortcutText;
 
-    /* --- Settings access model (verified): the Settings menu item only
-       exists for practice administrators, and the whole Settings dialog is
-       desktop/tablet-only. Every settings answer must carry both facts. --- */
+    /* --- Settings access model (verified): every signed-in user gets the
+       Settings menu item, but the sections are role-scoped. Members see
+       only personal sections; practice-wide sections never render for
+       them. The whole dialog is desktop/tablet-only. --- */
     $settingsNav = implode('", "', [
         t('settings.navigation.practice'), $display, $users,
         $security, t('settings.navigation.data_privacy'), $integrations,
     ]);
     $saveSettings = t('settings.common.save_settings');
+    $cancelSettings = t('common.cancel');
+    $scopeAccount = t('settings.display.scope.account');
+    $scopePractice = t('settings.display.scope.practice');
     $help[] = <<<TXT
 Settings (who and where):
-- "{$menu}" appears in the profile menu ONLY for practice administrators; non-admin users do not see it and cannot change practice settings.
+- "{$menu}" appears in the profile menu for EVERY user, not only administrators. What each person sees inside depends on their role.
+- Section headers carry a "{$scopeAccount}" or "{$scopePractice}" scope label - account-scoped items are personal to the signed-in user; practice-scoped items are practice-wide and admin-managed.
+- Practice ADMINISTRATORS see all sections: "{$settingsNav}". Standard MEMBERS see only "{$display}" (the personal Appearance group) and "{$security}" (their own password, two-factor, session-timeout preference and active sessions). Lab collaborators and other non-admin members get the same reduced view.
+- Members never see the Practice, Users & Roles, Data & Privacy or Integrations sections at all - do not tell a member to look for them; those steps require a practice administrator.
 - Settings is desktop/tablet only. On a phone the app shows "{$settingsPhoneNote}" equivalent - tell phone users to continue on a larger screen.
-- The Settings dialog has sections: "{$settingsNav}", saved with one "{$saveSettings}" button at the bottom.
+- One "{$saveSettings}" button at the bottom saves every pending change in the dialog (personal and practice-wide together); "{$cancelSettings}" discards all pending edits and reverts controls to their saved values.
 TXT;
 
     $help[] = <<<TXT
@@ -289,10 +324,60 @@ Two-factor authentication (your own account):
 Practice admins can require 2FA for the whole practice in "{$security}" as well.
 TXT;
 
+    /* --- Session timeouts & staying signed in (verified against
+       api/session-policy.php + session-timeout.js). All names come from
+       the Settings > Security labels the user actually sees. --- */
+    $stTitle = t('settings.security.session_timeout.title');
+    $stLabel = t('settings.security.session_timeout.label');
+    $stDesc = t('settings.security.session_timeout.description');
+    $stEffective = t('settings.security.session_timeout.effective', ['value' => '<selected or default>']);
+    $stLocked = t('settings.security.session_timeout.practice_locked');
+    $polTitle = t('settings.security.practice_session_policy.title');
+    $polDefault = t('settings.security.practice_session_policy.default_label');
+    $polCustomize = t('settings.security.practice_session_policy.customize_label');
+    $polMax = t('settings.security.practice_session_policy.max_label');
+    $polExtended = t('settings.security.practice_session_policy.extended_confirm_label');
+    $sessTitle = t('settings.security.sessions.title');
+    $sessBtn = t('settings.security.sessions.button');
+    $warnTitle = t('session.expiring_title');
+    $stayIn = t('session.stay_logged_in');
+    $logoutNow = t('session.logout_now');
+    $optList = implode(', ', array_map(function ($s) { return t('settings.security.session_timeout.option.' . $s); }, [1800, 3600, 7200, 14400, 28800, 43200]));
+    $help[] = <<<TXT
+Session timeouts, sign-out and staying signed in (account vs practice):
+- "{$stTitle}" ("{$menu}" > "{$security}", "{$scopeAccount}" scope): "{$stDesc}" Every member sees the "{$stEffective}" line and, when the practice allows it, a "{$stLabel}" menu. Choices: {$optList}, plus a "Practice default" choice that follows whatever the practice sets.
+- When the practice does NOT allow customization, the menu is hidden and the member sees "{$stLocked}" - an individual timeout simply cannot be chosen; only a practice administrator can change that.
+- "{$polTitle}" ("{$menu}" > "{$security}", "{$scopePractice}" scope, practice administrators only): "{$polDefault}" for everyone, "{$polCustomize}", and "{$polMax}". The practice default applies to every member; a member's own choice is never allowed above the maximum; when customization is off, everyone's stored preference is kept but ignored - re-enabling restores it (still capped at the maximum). Policy changes apply on each member's next request - nobody needs to sign out and back in.
+- Extended policy values (8 hours or 12 hours for the default or the maximum) require the administrator to tick an acknowledgment ("{$polExtended}") before saving - the warning explains the unattended/shared-workstation risk. Members picking their own timeout never need that acknowledgment.
+- Two different clocks bound a session: the configurable INACTIVITY timeout above (no genuine user input - typing, clicks, scrolling, page actions; background notifications and read-only checks do not count), and a fixed absolute lifetime of 24 hours from sign-in that activity and "{$stayIn}" cannot extend. Whichever ends first signs the user out.
+- Workstation sleep is NOT the same as inactivity: closing the laptop or letting it sleep does not pause the clock - the session still ends on its schedule, and the app detects it on the next check after wake. Being asleep is neither required for, nor protective against, expiry.
+- Shortly before the inactivity timeout ends (about five minutes by default), a "{$warnTitle}" dialog offers "{$stayIn}" (extends the inactivity window - it cannot push past the 24-hour absolute cap) and "{$logoutNow}". If the dialog is ignored the user is signed out and returns to the login page.
+- "{$sessTitle}" ("{$menu}" > "{$security}", "{$scopeAccount}"): "{$sessBtn}" signs out every OTHER device/browser where this account is logged in while keeping the current one - the answer for "I lost my laptop" or "I left myself signed in at the office".
+- "Remember my email" on the sign-in page only pre-fills the email field - it never extends a session or keeps anyone signed in.
+TXT;
+
     if (isCaseReviewTrackingEnabled($practiceId)) {
         $help[] = <<<TXT
 "Needs Review" status:
 The practice has Case Review Tracking enabled (set under "{$menu}" > "{$display}"). Cases can be flagged Needs Review and then Mark Reviewed from the case card or case view - it is a review flag, not a workflow stage.
+TXT;
+    }
+
+    /* Lab acknowledgment is an optional practice-level toggle; only
+       describe it when the practice actually has it on. */
+    if (function_exists('isLabAcknowledgmentEnabled')
+        && isLabAcknowledgmentEnabled($practiceId)) {
+        $laLabel = t('settings.display.lab_ack.label');
+        $laAwaiting = t('cases.lab_ack.awaiting');
+        $laNeedsInfo = t('cases.lab_ack.needs_info');
+        $laConfirm = t('cases.lab_ack.confirm_receipt');
+        $laRecord = t('cases.lab_ack.record_confirmation');
+        $laPromised = t('cases.lab_ack.promised_label');
+        $help[] = <<<TXT
+Lab acknowledgment (enabled for this practice):
+- "{$menu}" > "{$display}" > "{$laLabel}" asks labs to confirm receipt and give an expected return date. Assigning a case to a lab member or lab label marks it "{$laAwaiting}".
+- The lab opens the case and clicks "{$laConfirm}" (optionally setting a "{$laPromised}") or "{$laNeedsInfo}" to say what is missing; practice staff can "{$laRecord}" for confirmations received by phone or email. The promised return date is the lab's own commitment - it never overwrites the due date or the patient appointment.
+- Acknowledgment is a receipt flag, not a workflow stage: it never changes the case's column or blocks progress. Reassigning to a different lab starts a fresh request - the old lab's confirmation never transfers.
 TXT;
     }
 
@@ -342,9 +427,24 @@ Remakes:
 "{$recordRemake}" in a case's "{$caseActions}" menu records a remake with a reason and attribution. Moving a case backward in the workflow may also prompt to record one. Remake counts and trends are analyzed in Insights; the assistant can report recorded remake counts and remake rates.
 TXT;
 
+    $attTitle = t('insights.attention.title');
+    $attViewAll = t('insights.attention.view_all');
     $help[] = <<<TXT
 Insights:
 "{$insightsTab}" (visible only to users whose "{$roleInsights}" permission is enabled in "{$users}") contains "{$practiceInsights}" (volume, turnaround, workload, Recommendations) and "{$labInsights}" (lab comparison and performance). Deep analysis questions belong there.
+- The "{$attTitle}" section inside "{$practiceInsights}" lists the active cases needing action now - overdue, appointment risk, due soon, and lab-acknowledgment follow-ups - each with a View Case link; "{$attViewAll}" opens the "{$casesTab}" board filtered to just those cases.
+TXT;
+
+    /* --- Multiple practices & the consolidated Scale view --- */
+    $switchPractice = t('practice_switcher.switch_practice');
+    $allPractices = t('org_view.all_practices');
+    $orgInsightsTitle = t('org_insights.title');
+    $scaleName = t('marketing.pricing.scale', [], 'Scale');
+    $help[] = <<<TXT
+Multiple practices:
+- Users who belong to more than one practice pick the active practice in "{$switchPractice}" (profile menu / top bar). "{$allPractices}" appears there as an additional scope only when the organization is on the {$scaleName} plan and owns at least two authorized practices.
+- "{$allPractices}" is a consolidated LIST of cases across the user's authorized practices (board/compact views stay per-practice). Creating or editing a case still happens inside one real practice; a member only sees the practices they actually belong to.
+- "{$orgInsightsTitle}" ({$scaleName} plan) aggregates workload, completions, on-time rate and lab turnaround across authorized practices in "{$insightsTab}"; practices where the user lacks Insights permission are excluded.
 TXT;
 
     $notifTitle = t('notifications.title');
@@ -437,7 +537,7 @@ TXT;
     $themeDark = t('settings.display.theme.dark');
     $help[] = <<<TXT
 Appearance (theme):
-- "{$menu}" > "{$display}" > "{$themeLabel}": choose "{$themeSys}" (follow the device), "{$themeLight}", or "{$themeDark}". The choice is per-practice setting saved with "{$saveSettings}".
+- "{$menu}" > "{$display}" > "{$themeLabel}": choose "{$themeSys}" (follow the device), "{$themeLight}", or "{$themeDark}". This is a PERSONAL account-scoped preference - every user sets their own; it is saved with "{$saveSettings}" like everything else in the dialog.
 TXT;
 
     $takeTour = t('navigation.take_tour');
@@ -534,7 +634,7 @@ function buildAskDentatrakOpenDentalHelp(string $menu, string $integrations, str
     $out = [];
     $out[] = <<<TXT
 {$provider} integration (all under "{$menu}" > "{$integrations}"):
-What it is: {$i('providers.open_dental.description')} Access {$planNote} - every practice on an active or trialing plan can connect; the card shows a lock notice when the practice is not subscribed.
+What it is: {$i('providers.open_dental.description')} Access {$planNote} - every practice on an active or trialing plan can connect; the card shows a lock notice when the practice is not subscribed. There is NO plan-tier restriction: Operate, Control and Scale all include the {$provider} integration - do not tell an Operate subscriber they must upgrade to use it.
 TXT;
 
     /* --- Connect / setup flow, from the rendered step copy --- */
@@ -552,7 +652,9 @@ TXT;
 Inbound sync ({$provider} -> DentaTrak):
 - Once connected, "{$i('subscription.enable')}" turns on automatic lab case updates: new Open Dental lab cases are imported and Open Dental-managed fields (patient, provider, appointment, due date, instructions) stay in sync. DentaTrak-only details - comments, attachments, custom workflow columns, assignees, carrier/tracking, notes made in DentaTrak - are never touched by inbound sync.
 - "{$i('import.button')}" backfills existing lab cases for a chosen look-back window ({$i('import.scope_30')} / {$i('import.scope_90')} / {$i('import.scope_180')} / {$i('import.scope_365')}). {$i('import.confirm_message')}
-- Where Open Dental supports it, DentaTrak also watches for lab cases deleted in Open Dental. Sync status (last event, last import, imported count, issues) is shown on the integration card.
+- Where Open Dental supports it, DentaTrak also watches for lab cases deleted in Open Dental - via upstream deletion events and via the record going missing during synchronization. A case deleted in Open Dental is NEVER deleted in DentaTrak: the DentaTrak case and its history, comments and attachments are preserved - the sync mapping is retained but flagged as source-deleted, so no further Open Dental changes flow into that case. If the Open Dental record is restored or syncs again, the flag clears and the link resumes automatically.
+- A source-deleted case shows a small unlink icon beside the patient name on its card - hovering, focusing or tapping it explains "Deleted in Open Dental. The DentaTrak case has been retained." - and the case details carry a notice that the record is retained but no longer synced. The case stays fully usable in DentaTrak; only upstream updates stop.
+- Sync status (last event, last import, imported count, issues) is shown on the integration card.
 TXT;
 
     /* --- Toolbar button + patient launch --- */
@@ -638,6 +740,9 @@ function buildAskDentatrakScannerHelp(int $practiceId): string {
         return "Scanner integrations (DS Core / Primescan, Medit Link): DentaTrak supports digital-impression scanner integrations on Control and Scale plans, but they are enabled per-practice through a rollout allowlist and this practice is not currently enabled. If the practice believes it should have access, direct them to {$supportEmail} - do not describe inbox features as available.";
     }
 
+    $statusReconnect = t('settings.integrations.status.reconnect_required');
+    $statusConnected = t('settings.integrations.status.connected');
+    $meditHint = t('settings.integrations.medit.reconnect_hint');
     $providers = [];
     if ($avail['ds_core']) {
         $providers[] = "DS Core (Primescan) is enabled for this practice: connect the practice's own DS Core account from \"{$menu}\" > \"{$integrations}\" (practice administrator only, OAuth).";
@@ -652,9 +757,10 @@ function buildAskDentatrakScannerHelp(int $practiceId): string {
 
     return <<<TXT
 Incoming Scans inbox (scanner integrations - enabled for this practice):
-- Availability: scanner integrations are available on Control and Scale plans - a feature flag, a per-practice rollout allowlist, an effective Control-or-higher plan, and a per-member "Incoming Scans" permission all apply. This practice currently has scanner access.
+- Availability: scanner integrations (Incoming Scans inbox) are available on Control and Scale plans only - this is the ONE integration with a plan-tier gate (unlike the Open Dental/PMS integration, which every plan includes). A feature flag, a per-practice rollout allowlist, an effective Control-or-higher plan, and a per-member "Incoming Scans" permission all apply. This practice currently has scanner access.
 {$providerText}
 - Scan import works once the practice authorizes the connection; nothing imports before that explicit authorization.
+- Connection status is shown on the scanner card in "{$menu}" > "{$integrations}": "{$statusConnected}" means healthy; "{$statusReconnect}" (Medit shows "{$meditHint}") means the authorization expired - a practice administrator clicks the same Connect button and re-approves access at the provider to restore it. Imported scans and cases already in DentaTrak are unaffected by an expired connection; only new imports pause until reconnection. If a member asks about reconnecting, only a practice administrator can do it.
 - The inbox has four views: "Needs attention" (unlinked scans awaiting action, processing, failed imports, plus partially-linked scans that still have unlinked files), "Linked", "Dismissed", and "All". Search covers patient name and scan ID across the whole filtered set (not just the visible page); filters combine view + provider + scan-date range; results paginate 25/page with a match count; an empty filtered result is distinguished from an empty inbox.
 - Per scan: compact row expands for technical scan ID, patient reference, instructions, and the file list. Ready STL/OBJ/PLY files have "View" (in-app 3D preview with rotate/zoom/reset; nothing is sent to an external viewer) and "Download"; preview works before any case exists and respects the same practice + membership access checks.
 - Workflows: "Attach to case" or "Create case" from a scan (fields prefilled but editable, no auto-matching), "Dismiss"/"Restore", and "Retry" for failed imports. Linked scans show a readable case reference that opens the case through the normal permissions path; a deleted/inaccessible case degrades to "unavailable" without exposing details. Partially linked scans (linked but with new/unlinked files) stay in Needs attention.

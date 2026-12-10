@@ -49,8 +49,8 @@ $results[] = '2. Default warning 300: ' . (
     runPhp("require '$baseDir/api/bootstrap.php'; require '$baseDir/api/session.php'; echo SESSION_WARNING_TIME;") === '300' ? 'PASS' : 'FAIL'
 );
 
-$results[] = '3. Default GC lifetime 5400: ' . (
-    runPhp("require '$baseDir/api/bootstrap.php'; require '$baseDir/api/session.php'; echo SESSION_GC_LIFETIME;") === '5400' ? 'PASS' : 'FAIL'
+$results[] = '3. GC lifetime 46800 (12h max option + 1h buffer): ' . (
+    runPhp("require '$baseDir/api/bootstrap.php'; require '$baseDir/api/session.php'; echo SESSION_GC_LIFETIME;") === '46800' ? 'PASS' : 'FAIL'
 );
 
 $results[] = '4. Valid env override 1800: ' . (

@@ -200,18 +200,7 @@ class IntegrationOutbound {
      * keys. Non-secret bookkeeping only - never credentials or payloads.
      */
     public static function updateOutboundConfig(PDO $pdo, int $connectionId, array $fields): void {
-        $connection = IntegrationManager::findConnection($pdo, $connectionId);
-        if (!$connection) {
-            return;
-        }
-        $config = json_decode((string)($connection['config_json'] ?? ''), true);
-        if (!is_array($config)) {
-            $config = [];
-        }
-        $out = isset($config['outbound']) && is_array($config['outbound']) ? $config['outbound'] : [];
-        $config['outbound'] = array_merge($out, $fields);
-        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
-            ->execute([':c' => json_encode($config), ':id' => $connectionId]);
+        IntegrationManager::patchConfigFields($pdo, $connectionId, 'outbound', $fields);
     }
 
     /**

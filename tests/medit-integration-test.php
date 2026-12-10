@@ -124,6 +124,7 @@ $service = new MeditAuthService($transport);
 $connectionIds = [];
 $attemptIds = [];
 $scanIds = [];
+$alertIds = [];
 
 try {
     // ------------------------------------------------------------------
@@ -349,6 +350,124 @@ try {
     $pdo->prepare("DELETE FROM medit_webhook_events WHERE dedup_key = :d")->execute([':d' => $dedup]);
 
     // ------------------------------------------------------------------
+    // 9b. Proactive refresh: refresh-token expiry drives rotation even
+    //     when the access token still has days of life (conn-8 regression).
+    // ------------------------------------------------------------------
+    require_once __DIR__ . '/../api/integrations/IntegrationAlerts.php';
+    require_once __DIR__ . '/../api/integrations/IntegrationHealth.php';
+
+    // Normalize conn1 to fully-fresh credentials so sweep assertions
+    // below isolate conn2's behavior (its refresh_token_exp from the
+    // earlier rotation is inside the 48h proactive margin).
+    $pdo->prepare("UPDATE integration_connections SET config_json = JSON_SET(config_json,'\$.refresh_token_exp',:e,'\$.token_expires_at',:a) WHERE id = :id")
+        ->execute([':e' => time() + 604800, ':a' => gmdate('Y-m-d H:i:s', time() + 600000), ':id' => $connId]);
+
+    // Second connection on the other practice for isolated sweep tests.
+    $connId2 = null;
+    if ($otherPracticeId > 0) {
+        $pdo->prepare("INSERT INTO integration_connections (practice_id, provider, status, sync_enabled, created_by_user_id) VALUES (:p,'medit','active',1,:u)")
+            ->execute([':p' => $otherPracticeId, ':u' => $otherUserId]);
+        $connId2 = (int)$pdo->lastInsertId();
+        $connectionIds[] = $connId2;
+        IntegrationCredentials::store($pdo, $connId2, 'access_token', 'syn-access-c2');
+        IntegrationCredentials::store($pdo, $connId2, 'refresh_token', 'syn-refresh-c2');
+        $pdo->prepare("UPDATE integration_connections SET config_json = :c WHERE id = :id")
+            ->execute([':c' => json_encode([
+                'environment' => 'stage', 'group_uuid' => 'G2',
+                'token_expires_at' => gmdate('Y-m-d H:i:s', time() + 600000), // ~7d fresh
+                'refresh_token_exp' => time() + 86400,                       // inside 48h margin
+            ]), ':id' => $connId2]);
+
+        $callsBefore = count($calls);
+        pushToken($queue, 'proactive');
+        $r = $service->refreshDueConnections($pdo);
+        assertEquals(1, $r['refreshed'], 'sweep refreshes on refresh-token expiry even with fresh access token');
+        assertTrue(strpos($calls[$callsBefore]['url'], 'grant_type=refresh_token') !== false, 'proactive pass used refresh grant');
+        assertEquals('syn-refresh-proactive', IntegrationCredentials::get($pdo, $connId2, 'refresh_token'), 'proactive rotation persisted');
+        $cfg2 = json_decode((string)$pdo->query("SELECT config_json FROM integration_connections WHERE id={$connId2}")->fetchColumn(), true);
+        assertTrue(($cfg2['refresh_token_exp'] ?? 0) > time() + 3600, 'new refresh_token_exp persisted');
+
+        // Missing refresh_token_exp metadata -> treated as due (establishes it).
+        $pdo->prepare("UPDATE integration_connections SET config_json = JSON_REMOVE(config_json,'$.refresh_token_exp') WHERE id = :id")->execute([':id' => $connId2]);
+        pushToken($queue, 'meta');
+        $r = $service->refreshDueConnections($pdo);
+        assertEquals(1, $r['refreshed'], 'missing refresh_token_exp counts as due (establishes metadata)');
+
+        // The rotation response carries exp=+86400 (still inside margin) -
+        // normalize the fixture to a long expiry before the no-op check.
+        $pdo->prepare("UPDATE integration_connections SET config_json = JSON_SET(config_json,'\$.refresh_token_exp',:e) WHERE id = :id")
+            ->execute([':e' => time() + 604800, ':id' => $connId2]);
+
+        // Both credentials fresh -> no remote call at all.
+        $callsBefore = count($calls);
+        $r = $service->refreshDueConnections($pdo);
+        assertEquals(0, count($calls) - $callsBefore, 'fresh credentials produce zero remote calls (no refresh loop)');
+
+        // Transient failure -> backoff recorded, second sweep skips.
+        $pdo->prepare("UPDATE integration_connections SET config_json = JSON_SET(config_json,'\$.refresh_token_exp',:e) WHERE id = :id")
+            ->execute([':e' => time() + 3600, ':id' => $connId2]);
+        $queue[] = ['status' => 503, 'headers' => [], 'body' => 'unavailable'];
+        $queue[] = ['status' => 503, 'headers' => [], 'body' => 'unavailable'];
+        $queue[] = ['status' => 503, 'headers' => [], 'body' => 'unavailable'];
+        $r = $service->refreshDueConnections($pdo);
+        assertEquals(1, $r['failed'], 'transient refresh failure recorded as failed');
+        $cfg2 = json_decode((string)$pdo->query("SELECT config_json FROM integration_connections WHERE id={$connId2}")->fetchColumn(), true);
+        assertTrue(strtotime((string)($cfg2['next_refresh_attempt_at'] ?? '')) > time(), 'failure stand-down window set');
+        assertEquals(1, (int)($cfg2['refresh_failure_count'] ?? 0), 'failure count incremented');
+        $callsBefore = count($calls);
+        $r = $service->refreshDueConnections($pdo);
+        assertEquals(0, count($calls) - $callsBefore, 'stand-down prevents per-minute retry hammering');
+
+        // Recovering rotation clears backoff metadata + auth alerts.
+        pushToken($queue, 'recovered');
+        $pdo->prepare("UPDATE integration_connections SET config_json = JSON_SET(config_json,'\$.next_refresh_attempt_at',NULL) WHERE id = :id")->execute([':id' => $connId2]);
+        $r = $service->refreshDueConnections($pdo);
+        assertEquals(1, $r['refreshed'], 'sweep retries after stand-down is cleared');
+        $cfg2 = json_decode((string)$pdo->query("SELECT config_json FROM integration_connections WHERE id={$connId2}")->fetchColumn(), true);
+        assertEquals(0, (int)($cfg2['refresh_failure_count'] ?? -1), 'successful rotation clears failure count');
+
+        // Revoked refresh credential -> reconnect_required + critical alert.
+        $pdo->prepare("UPDATE integration_connections SET config_json = JSON_SET(config_json,'\$.refresh_token_exp',:e,'\$.token_expires_at',:a) WHERE id = :id")
+            ->execute([':e' => time() + 3600, ':a' => gmdate('Y-m-d H:i:s', time() + 600000), ':id' => $connId2]);
+        $queue[] = ['status' => 400, 'headers' => [], 'body' => '{"error":"invalid_grant"}'];
+        $r = $service->refreshDueConnections($pdo);
+        $conn2 = IntegrationManager::findConnection($pdo, $connId2);
+        assertEquals('reconnect_required', $conn2['status'], 'revoked refresh token flips connection to reconnect_required');
+        $alert = $pdo->prepare("SELECT severity,status FROM integration_admin_alerts WHERE connection_id = :c AND alert_type = 'auth_reconnect_required' AND status IN ('open','acknowledged')");
+        $alert->execute([':c' => $connId2]);
+        $alertRow = $alert->fetch(PDO::FETCH_ASSOC);
+        assertTrue($alertRow !== false && $alertRow['severity'] === 'critical', 'reconnect_required raises a critical admin alert');
+        $alertIds[] = $connId2;
+
+        // Health check: reconnect_required surfaces critical; healthy resolves.
+        $hr = IntegrationHealth::checkTokenConnection($pdo, $conn2);
+        assertEquals('reconnect_required', $hr['state'], 'token health check reports reconnect_required');
+
+        // Restore conn2 to a healthy state for resolution check.
+        $pdo->prepare("UPDATE integration_connections SET status='active', config_json = JSON_SET(config_json,'\$.refresh_token_exp',:e) WHERE id = :id")
+            ->execute([':e' => time() + 604800, ':id' => $connId2]);
+        $conn2 = IntegrationManager::findConnection($pdo, $connId2);
+        IntegrationHealth::checkTokenConnection($pdo, $conn2);
+        $alert->execute([':c' => $connId2]);
+        assertTrue($alert->fetch() === false, 'healthy token connection resolves the reconnect alert');
+
+        // Expiring-soon refresh token surfaces as warning via health check.
+        $pdo->prepare("UPDATE integration_connections SET config_json = JSON_SET(config_json,'\$.refresh_token_exp',:e) WHERE id = :id")
+            ->execute([':e' => time() + 3600, ':id' => $connId2]);
+        $conn2 = IntegrationManager::findConnection($pdo, $connId2);
+        IntegrationHealth::checkTokenConnection($pdo, $conn2);
+        $w = $pdo->prepare("SELECT severity FROM integration_admin_alerts WHERE connection_id = :c AND alert_type = 'auth_expiring' AND status = 'open'");
+        $w->execute([':c' => $connId2]);
+        $wRow = $w->fetch(PDO::FETCH_ASSOC);
+        assertTrue($wRow !== false && $wRow['severity'] === 'warning', 'expiring refresh token raises warning via health check');
+        IntegrationHealth::checkTokenConnection($pdo, array_merge($conn2, ['config_json' => json_encode(['refresh_token_exp' => time() + 604800])]));
+        $w->execute([':c' => $connId2]);
+        assertTrue($w->fetch() === false, 'auth_expiring resolves when refresh credential is fresh again');
+    } else {
+        assertTrue(false, 'second practice fixture required for sweep tests');
+    }
+
+    // ------------------------------------------------------------------
     // 10. Disconnect: local wipe inside lock, honest remote_revoked=false
     // ------------------------------------------------------------------
     $result = $service->disconnect($pdo, $connId);
@@ -394,8 +513,12 @@ try {
             $pdo->prepare("DELETE FROM scanner_incoming_scans WHERE id = :id")->execute([':id' => $id]);
         } catch (Throwable $e) {}
     }
+    foreach ($alertIds as $id) {
+        try { $pdo->prepare("DELETE FROM integration_admin_alerts WHERE connection_id = :id")->execute([':id' => $id]); } catch (Throwable $e) {}
+    }
     foreach ($connectionIds as $id) {
         try {
+            $pdo->prepare("DELETE FROM integration_admin_alerts WHERE connection_id = :id")->execute([':id' => $id]);
             $pdo->prepare("DELETE FROM integration_credentials WHERE connection_id = :id")->execute([':id' => $id]);
             $pdo->prepare("DELETE FROM medit_webhook_events WHERE connection_id = :id")->execute([':id' => $id]);
             $pdo->prepare("DELETE FROM integration_connections WHERE id = :id")->execute([':id' => $id]);
@@ -403,9 +526,8 @@ try {
     }
 }
 
-echo "\n{$pass} passed, {$fail} failed\n";
-exit($fail === 0 ? 0 : 1);
-
+// NOTE: the appended regression blocks below run inline now - a previous
+// exit() here made them unreachable dead code.
 // (appended by regression: items[] hex-MD5 must be read as hex, not base64)
 try {
     $conn = new MeditScanConnector(null);

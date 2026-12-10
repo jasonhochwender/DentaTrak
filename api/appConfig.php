@@ -692,10 +692,13 @@ require_once __DIR__ . '/session-db-handler.php';
 // Start session (Cloud Run safe)
 if (session_status() === PHP_SESSION_NONE) {
     // Ensure the session lives long enough on the storage layer. The
-    // inactivity timeout itself remains controlled by last_activity.
+    // inactivity timeout itself remains controlled by last_activity, but the
+    // row expiry must outlive the longest selectable inactivity window (12h)
+    // plus margin - an idle user performs no writes, so a shorter GC lifetime
+    // would delete their row mid-window and force an early logout.
     $gcLifetime = (int) ini_get('session.gc_maxlifetime');
-    if ($gcLifetime < 5400) {
-        ini_set('session.gc_maxlifetime', 5400);
+    if ($gcLifetime < 46800) {
+        ini_set('session.gc_maxlifetime', 46800);
     }
     // Use the php_serialize handler so the payload is a single binary-safe
     // string that the database handler can store and retrieve without parsing.

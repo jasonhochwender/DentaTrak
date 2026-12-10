@@ -485,9 +485,22 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         'state'                   => $state,
         'provider'                => $public['provider'] ?? ($connectionRow['provider'] ?? null),
         'auto_updates_active'     => $autoUpdates,
+        // Remote-verified sync health (healthy|degraded|stopped|
+        // unavailable|disconnected|disabled|unknown) - distinct from
+        // auto_updates_active, which only reflects local flags.
+        'sync_status'             => $subscription['health_status'] ?? 'unknown',
+        'open_alerts'             => is_array($public['subscription']['health']['open_alerts'] ?? null)
+            ? $public['subscription']['health']['open_alerts'] : [],
+        'pending_reconciliations' => is_array($public['subscription']['health']['pending_reconciliations'] ?? null)
+            ? count($public['subscription']['health']['pending_reconciliations']) : 0,
+        'failed_events'           => (int)($subscription['failed_events'] ?? 0),
         'last_event_received_at'  => $subscription['last_event_received_at'] ?? null,
         'last_case_write_at'      => $public['last_case_write_at'] ?? null,
         'cases_imported'          => (int)($subscription['cases_imported'] ?? 0),
+        // Ops-notification channel + deletion-reconcile sweep state for
+        // the designated connection (counts/timestamps only).
+        'notification_channel'    => $subscription['notification_channel'] ?? 'external',
+        'delete_reconciliation'   => $subscription['delete_reconciliation'] ?? null,
         'connection'              => $public,
     ];
 }
@@ -1087,7 +1100,46 @@ function handlePostRequest($action) {
                 echo json_encode(['success' => false, 'message' => 'Failed to deactivate practice']);
             }
             break;
-            
+
+        case 'set_integration_notification_channel':
+            // Designate an integration connection's ops-notification
+            // channel: 'internal' suppresses the external e-mail pipeline
+            // (the [IntegrationAlert] log marker) for internal/test
+            // connections while retaining the alert row, dedup, and
+            // history; 'external' restores full coverage. Super-user only
+            // (the whole endpoint is), practice_id-keyed via the
+            // connection row - no hardcoded practice ids.
+            $connectionId = (int)($input['connection_id'] ?? 0);
+            $channel = (string)($input['channel'] ?? '');
+            if ($connectionId <= 0 || !in_array($channel, ['external', 'internal'], true)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'connection_id and channel (external|internal) are required']);
+                return;
+            }
+            $conn = IntegrationManager::findConnection($pdo, $connectionId);
+            if (!$conn) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Connection not found']);
+                return;
+            }
+            IntegrationManager::updateConfigBlock($pdo, $connectionId, 'notifications', [
+                'channel' => $channel,
+                'set_by'  => (int)($_SESSION['db_user_id'] ?? 0),
+                'set_at'  => gmdate('Y-m-d H:i:s'),
+            ]);
+            logAdminAction('integration_notification_channel_set', [
+                'connection_id' => $connectionId,
+                'practice_id'   => (int)$conn['practice_id'],
+                'provider'      => (string)($conn['provider'] ?? ''),
+                'channel'       => $channel,
+            ]);
+            echo json_encode([
+                'success' => true,
+                'message' => 'Notification channel updated',
+                'channel' => $channel,
+            ]);
+            break;
+
         case 'reactivate':
             // Reactivate a practice
             $practiceId = $input['practice_id'] ?? null;
