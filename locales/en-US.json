@@ -3637,6 +3637,8 @@
         "tabs_subscription": "Subscription",
         "tabs_phi_log": "PHI Access Log",
         "tabs_users": "Users & Access",
+        "tabs_summary": "Summary",
+        "tabs_integrations": "Integrations",
         "tabs_settings": "Settings",
         "no_recorded_login": "No recorded login",
         "last_login_member_hint": "Most recent login among this practice's members (account-level, not practice-specific access)",

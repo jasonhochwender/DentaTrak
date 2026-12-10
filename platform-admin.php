@@ -1,216 +1,86 @@
 <?php
-/**
- * Platform Administration - Overview
- *
- * Administration landing page: platform-wide metrics scoped to the
- * caller's visible (non-hidden) practices by default, plus a Needs
- * Attention panel for actionable items. Read-only; all numbers come
- * from api/platform-admin-overview.php using the same definitions as
- * the Practice Usage Report and Practice Administration.
- *
- * Access: super user, or the local development environment (same rule
- * as the other administration pages). Unauthorized users are redirected.
- */
-
+/** Consolidated super-admin platform overview. Read-only; page-local auth. */
 require_once __DIR__ . '/api/session.php';
 require_once __DIR__ . '/api/appConfig.php';
 require_once __DIR__ . '/api/csrf.php';
 require_once __DIR__ . '/api/security-headers.php';
 setSecurityHeaders();
-
 $csrfToken = generateCsrfToken();
-
-if (empty($_SESSION['db_user_id'])) {
-    header('Location: login.php');
-    exit;
-}
-
+if (empty($_SESSION['db_user_id'])) { header('Location: login.php'); exit; }
 require_once __DIR__ . '/api/dev-tools-access.php';
 require_once __DIR__ . '/api/feature-flags.php';
 require_once __DIR__ . '/api/asset-url.php';
 require_once __DIR__ . '/admin-layout.php';
-
 $userEmail = $_SESSION['user_email'] ?? '';
 $isDev = ($appConfig['current_environment'] ?? '') === 'development';
-$canAccess = isSuperUser($appConfig, $userEmail) || $isDev;
-
-if (!$canAccess) {
-    header('Location: main.php');
-    exit;
-}
-
+if (!isSuperUser($appConfig, $userEmail) && !$isDev) { header('Location: main.php'); exit; }
 function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
-function u($k) { return t('admin_overview.' . $k); }
 ?>
-<!DOCTYPE html>
-<html lang="<?php echo getHtmlLang(); ?>">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow">
-    <meta name="csrf-token" content="<?php echo h($csrfToken); ?>">
-    <title><?php echo h(t('admin_nav.overview')); ?> - <?php echo h($appConfig['appName']); ?></title>
-    <?php require __DIR__ . '/partials/brand-icons.php'; ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= appAssetUrl('css/app.css') ?>">
-    <link rel="stylesheet" href="<?= appAssetUrl('css/admin.css') ?>">
+<!DOCTYPE html><html lang="<?php echo getHtmlLang(); ?>"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex, nofollow"><meta name="csrf-token" content="<?php echo h($csrfToken); ?>">
+<title>Overview - <?php echo h($appConfig['appName']); ?></title>
+<?php require __DIR__ . '/partials/brand-icons.php'; ?>
+<link rel="stylesheet" href="<?= appAssetUrl('css/app.css') ?>"><link rel="stylesheet" href="<?= appAssetUrl('css/admin.css') ?>">
+<style>
+.ov-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}.ov-primary{display:block;color:inherit;text-decoration:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}.ov-primary:hover{border-color:#93c5fd}.ov-label{font-size:.78rem;font-weight:650;color:#6b7280;text-transform:uppercase;letter-spacing:.04em}.ov-value{font-size:1.75rem;line-height:1.15;font-weight:700;color:#111827;margin-top:5px}.ov-sub{font-size:.8rem;color:#6b7280;margin-top:5px;line-height:1.35}.ov-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.8fr);gap:18px;align-items:start}.ov-card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}.ov-card h2{font-size:1rem;margin:0 0 10px}.ov-card h3{font-size:.86rem;margin:14px 0 7px}.ov-list{display:grid;gap:6px}.ov-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #f3f4f6;font-size:.86rem}.ov-row:last-child{border-bottom:0}.ov-row .k{color:#6b7280}.ov-row .v{font-weight:600;color:#111827;text-align:right}.pa-table{width:100%;border-collapse:collapse;font-size:.85rem}.pa-table th,.pa-table td{padding:7px 5px;border-bottom:1px solid #f3f4f6;text-align:left}.pa-table th{color:#6b7280;font-size:.75rem;font-weight:650}.pa-table td:last-child,.pa-table th:last-child{text-align:right}.ov-attention a{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f3f4f6;color:#1d4ed8;text-decoration:none}.ov-attention a:last-child{border-bottom:0}.ov-attention a:hover{text-decoration:underline}.ov-note{font-size:.76rem;color:#9ca3af;margin-top:8px}@media(max-width:1100px){.ov-hero{grid-template-columns:repeat(2,minmax(0,1fr))}.ov-layout{grid-template-columns:1fr}}@media(max-width:640px){.ov-hero{grid-template-columns:1fr}}
+</style>
 </head>
-<?php paAdminChrome('overview', t('admin_nav.overview'), u('subtitle')); ?>
+<?php paAdminChrome('overview', 'Overview', 'Business performance, adoption, attention items, and platform operations'); ?>
+<?php if ($isDev && !isSuperUser($appConfig, $userEmail)): ?><div class="pa-alert">Development environment: admin tools are open locally.</div><?php endif; ?>
+<div class="pa-scope-bar"><span class="pa-scope-text" id="scopeText">Loading scope…</span><label class="pa-scope-toggle"><input type="checkbox" id="includeHidden"><span>Include hidden</span></label><label class="pa-scope-toggle"><input type="checkbox" id="includeDemo"><span>Include demo/test in business metrics</span></label></div>
+<div id="loadError" class="pa-alert" hidden>Failed to load overview.</div>
 
-<?php if ($isDev && !isSuperUser($appConfig, $userEmail)): ?>
-<div class="pa-alert"><?php echo h(u('dev_notice')); ?></div>
-<?php endif; ?>
-
-<div class="pa-scope-bar">
-    <span class="pa-scope-text" id="ovScopeText"><?php echo h(u('scope_loading')); ?></span>
-    <label class="pa-scope-toggle">
-        <input type="checkbox" id="ovIncludeHidden">
-        <span><?php echo h(u('include_hidden')); ?></span>
-    </label>
+<div class="ov-hero">
+<a class="ov-primary" data-dirlink="admin-practices.php?subscription=paying" href="admin-practices.php?subscription=paying&demo=exclude"><div class="ov-label">Paying customers</div><div class="ov-value" id="mPaying">–</div><div class="ov-sub" id="mPayingSub">Active paid and past-due owner subscriptions</div></a>
+<a class="ov-primary" data-dirlink="admin-practices.php?subscription=trialing" href="admin-practices.php?subscription=trialing&demo=exclude"><div class="ov-label">Active trials</div><div class="ov-value" id="mTrials">–</div><div class="ov-sub" id="mTrialsSub">Owner-deduplicated trial pipeline</div></a>
+<a class="ov-primary" data-dirlink="admin-practices.php?activity=active30" href="admin-practices.php?activity=active30&demo=exclude"><div class="ov-label">Active practices · 30d</div><div class="ov-value" id="mActivePractices">–</div><div class="ov-sub" id="mActiveUsersSub">Practice-specific case activity</div></a>
+<div class="ov-primary"><div class="ov-label">Case activity · 30d</div><div class="ov-value" id="mCreated">–</div><div class="ov-sub" id="mCaseMix">Canonical cases created</div></div>
 </div>
 
-<div id="ovError" class="pa-alert" hidden></div>
-
-<div class="pa-group-label"><?php echo h(u('group_practices')); ?></div>
-<div class="pa-grid" id="ovPracticeMetrics">
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMPractices">–</div><div class="pa-metric-label"><?php echo h(u('m_practices')); ?></div><div class="pa-metric-note"><?php echo h(u('m_practices_note')); ?></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMActivePractices">–</div><div class="pa-metric-label"><?php echo h(u('m_active_practices')); ?></div><div class="pa-metric-note"><?php echo h(u('m_active_practices_note')); ?></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMInactive">–</div><div class="pa-metric-label"><?php echo h(u('m_inactive')); ?></div><div class="pa-metric-note"><?php echo h(u('m_inactive_note')); ?></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMDemo">–</div><div class="pa-metric-label"><?php echo h(u('m_demo')); ?></div><div class="pa-metric-note"><?php echo h(u('m_demo_note')); ?></div></div>
+<div class="ov-layout">
+<div>
+<section class="ov-card ov-attention"><h2>Practices requiring attention</h2><div id="attention"><div class="pa-empty">Loading…</div></div></section>
+<section class="ov-card" style="margin-top:16px"><h2>Recent registrations</h2><div id="recent"><div class="pa-empty">Loading…</div></div><div class="ov-note">Newly created practices in the last 30 days. <a data-dirlink="admin-practices.php?registered=30d&sort=created&dir=desc" href="admin-practices.php?registered=30d&sort=created&dir=desc&demo=exclude">View filtered directory</a></div></section>
 </div>
-
-<div class="pa-group-label"><?php echo h(u('group_subscriptions')); ?></div>
-<div class="pa-grid" id="ovSubMetrics">
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMSubs">–</div><div class="pa-metric-label"><?php echo h(u('m_subscriptions')); ?></div><div class="pa-metric-note" id="ovMSubsNote"></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMTrials">–</div><div class="pa-metric-label"><?php echo h(u('m_trials')); ?></div><div class="pa-metric-note"><?php echo h(u('m_trials_note')); ?></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMTrialsEnding">–</div><div class="pa-metric-label"><?php echo h(u('m_trials_ending')); ?></div><div class="pa-metric-note"><?php echo h(u('m_trials_ending_note')); ?></div></div>
+<aside>
+<section class="ov-card"><h2>Practice scope</h2><div class="ov-list">
+<div class="ov-row"><span class="k">Total practices in scope</span><span class="v" id="mTotal">–</span></div>
+<div class="ov-row"><span class="k">Administratively active</span><span class="v" id="mAdminActive">–</span></div>
+<div class="ov-row"><span class="k">Administratively inactive</span><span class="v" id="mAdminInactive">–</span></div>
+<div class="ov-row"><span class="k">Demo/test practices</span><span class="v" id="mDemo">–</span></div>
+</div><div class="ov-note">Administrative status is separate from observed customer activity.</div></section>
+<section class="ov-card" style="margin-top:16px"><h2>Usage & storage</h2><div class="ov-list">
+<div class="ov-row"><span class="k">Active / delivered / archived cases</span><span class="v" id="mCases">–</span></div>
+<div class="ov-row"><span class="k">Cached storage total</span><span class="v" id="mStorage">–</span></div>
+<div class="ov-row"><span class="k">Cached measurements</span><span class="v" id="mStorageCalculated">–</span></div>
+<div class="ov-row"><span class="k">Complete / partial / errors</span><span class="v" id="mStorageStates">–</span></div>
+<div class="ov-row"><span class="k">Integration issues</span><span class="v" id="mIntegration">–</span></div>
+</div><div id="storageReport"></div></section>
+</aside>
 </div>
-
-<div class="pa-group-label"><?php echo h(u('group_usage')); ?></div>
-<div class="pa-grid" id="ovUsageMetrics">
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMCasesActive">–</div><div class="pa-metric-label"><?php echo h(u('m_cases_active')); ?></div><div class="pa-metric-note"><?php echo h(u('m_cases_note')); ?></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMCasesArchived">–</div><div class="pa-metric-label"><?php echo h(u('m_cases_archived')); ?></div><div class="pa-metric-note"><?php echo h(u('m_cases_note')); ?></div></div>
-    <div class="pa-metric"><div class="pa-metric-value" id="ovMStorage">–</div><div class="pa-metric-label"><?php echo h(u('m_storage')); ?></div><div class="pa-metric-note" id="ovMStorageNote"></div></div>
-</div>
-
-<div class="pa-card">
-    <h2><?php echo h(u('attention_title')); ?></h2>
-    <p class="pa-card-sub"><?php echo h(u('attention_sub')); ?></p>
-    <div id="ovAttention"><div class="pa-empty"><?php echo h(u('attention_loading')); ?></div></div>
-</div>
-
 <?php require_once __DIR__ . '/api/auth-timeout-script.php'; ?>
 <script>
-(function () {
-    var STR = {
-        loadFailed: <?php echo json_encode(u('load_failed')); ?>,
-        subsNote: <?php echo json_encode(u('subs_note')); ?>,
-        storageCoverage: <?php echo json_encode(u('storage_coverage')); ?>,
-        storageComplete: <?php echo json_encode(u('storage_complete')); ?>,
-        scopeVisible: <?php echo json_encode(u('scope_visible')); ?>,
-        scopeAll: <?php echo json_encode(u('scope_all')); ?>,
-        attentionEmpty: <?php echo json_encode(u('attention_empty')); ?>,
-        attentionTrials: <?php echo json_encode(u('attention_trials')); ?>,
-        attentionStorage: <?php echo json_encode(u('attention_storage')); ?>
-    };
-
-    function formatBytes(bytes) {
-        if (bytes === null || bytes === undefined) return '—';
-        if (bytes === 0) return '0 B';
-        var units = ['B', 'KB', 'MB', 'GB', 'TB'];
-        var v = bytes, i = 0;
-        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-        return (v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + units[i];
-    }
-
-    function esc(s) {
-        var d = document.createElement('div');
-        d.textContent = s == null ? '' : String(s);
-        return d.innerHTML;
-    }
-
-    function loadOverview() {
-        var includeHidden = document.getElementById('ovIncludeHidden').checked ? '1' : '';
-        var url = 'api/platform-admin-overview.php' + (includeHidden ? '?include_hidden=1' : '');
-        return fetch(url, { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (!data || !data.success) {
-                    var err = document.getElementById('ovError');
-                    err.textContent = STR.loadFailed;
-                    err.hidden = false;
-                    return;
-                }
-                document.getElementById('ovError').hidden = true;
-                var m = data.metrics || {};
-                var scope = data.scope || {};
-
-                // Scope indicator
-                var scopeText = document.getElementById('ovScopeText');
-                if (scope.include_hidden) {
-                    scopeText.textContent = STR.scopeAll.replace('{count}', scope.visible != null ? scope.visible : '–');
-                } else {
-                    scopeText.textContent = STR.scopeVisible.replace('{count}', scope.visible != null ? scope.visible : '–');
-                }
-
-                document.getElementById('ovMPractices').textContent = m.practices_total != null ? m.practices_total : '–';
-                document.getElementById('ovMActivePractices').textContent = m.practices_active != null ? m.practices_active : '–';
-                document.getElementById('ovMInactive').textContent = m.practices_inactive != null ? m.practices_inactive : '–';
-                document.getElementById('ovMDemo').textContent = m.practices_demo != null ? m.practices_demo : '–';
-
-                var subs = m.subscriptions || {};
-                var subTotal = Object.keys(subs).reduce(function (a, k) { return a + subs[k]; }, 0);
-                document.getElementById('ovMSubs').textContent = subTotal;
-                document.getElementById('ovMSubsNote').textContent = STR.subsNote
-                    .replace('{active}', subs.active || 0)
-                    .replace('{trialing}', subs.trialing || 0)
-                    .replace('{past_due}', subs.past_due || 0);
-                document.getElementById('ovMTrials').textContent = m.subscriptions_trials_active != null ? m.subscriptions_trials_active : '–';
-                document.getElementById('ovMTrialsEnding').textContent = m.subscriptions_trials_ending_14d != null ? m.subscriptions_trials_ending_14d : '–';
-                document.getElementById('ovMCasesActive').textContent = m.cases_active != null ? m.cases_active : '–';
-                document.getElementById('ovMCasesArchived').textContent = m.cases_archived != null ? m.cases_archived : '–';
-
-                var s = m.storage || {};
-                var denom = s.practices || 0;
-                var measured = (s.measured || 0) + (s.partial || 0);
-                document.getElementById('ovMStorage').textContent = (measured > 0 || denom > 0) ? formatBytes(s.total_bytes || 0) : '—';
-                document.getElementById('ovMStorageNote').textContent = denom > 0
-                    ? (STR.storageCoverage.replace('{measured}', measured).replace('{total}', denom))
-                    : STR.storageComplete;
-
-                // Needs Attention
-                var att = document.getElementById('ovAttention');
-                var items = m.attention || [];
-                if (!items.length) {
-                    att.innerHTML = '<div class="pa-empty">' + esc(STR.attentionEmpty) + '</div>';
-                } else {
-                    att.innerHTML = items.map(function (a) {
-                        var text = a.kind === 'storage_error'
-                            ? STR.attentionStorage.replace('{count}', a.count)
-                            : STR.attentionTrials.replace('{count}', a.count);
-                        return '<a class="pa-attention-item" href="' + esc(a.link || '#') + '">' +
-                            '<span>' + esc(text) + '</span><span class="pa-attention-link">&rarr;</span></a>';
-                    }).join('');
-                }
-            });
-    }
-
-    document.getElementById('ovIncludeHidden').addEventListener('change', function () {
-        loadOverview().catch(function () {
-            var err = document.getElementById('ovError');
-            err.textContent = STR.loadFailed;
-            err.hidden = false;
-        });
-    });
-
-    loadOverview().catch(function () {
-        var err = document.getElementById('ovError');
-        err.textContent = STR.loadFailed;
-        err.hidden = false;
-    });
+(function(){
+function esc(s){const d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML}
+function plural(n,one,many){return n+' '+(n===1?one:many)}
+function bytes(n){if(n==null)return'—';if(n===0)return'0 B';const u=['B','KB','MB','GB','TB'];let i=0,v=n;while(v>=1024&&i<u.length-1){v/=1024;i++}return(v>=100||i===0?Math.round(v):v.toFixed(1))+' '+u[i]}
+function fmtDate(v){if(!v)return'—';const d=new Date(String(v).replace(' ','T')+'Z');return isNaN(d.getTime())?esc(v):d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function qs(){const p=new URLSearchParams();if(document.getElementById('includeHidden').checked)p.set('include_hidden','1');if(document.getElementById('includeDemo').checked)p.set('include_demo','1');const q=p.toString();return q?'?'+q:''}
+function dirLink(base){const parts=[];if(!document.getElementById('includeDemo').checked)parts.push('demo=exclude');if(document.getElementById('includeHidden').checked)parts.push('include_hidden=1');if(!parts.length)return base;return base+(base.indexOf('?')>=0?'&':'?')+parts.join('&')}
+function refreshLinks(){document.querySelectorAll('[data-dirlink]').forEach(a=>{a.setAttribute('href',dirLink(a.getAttribute('data-dirlink')))})}
+function load(){fetch('api/platform-admin-overview.php'+qs(),{credentials:'same-origin'}).then(r=>r.json()).then(data=>{if(!data||!data.success)throw new Error('load');document.getElementById('loadError').hidden=true;refreshLinks();const m=data.metrics||{},scope=data.scope||{},subs=m.subscriptions||{},cases=m.cases||{},st=m.storage||{};
+document.getElementById('scopeText').textContent=plural(scope.visible||0,'practice','practices')+' in scope'+(scope.demo_excluded?' · business/adoption metrics exclude '+plural(scope.demo_excluded,'demo/test practice','demo/test practices'):'')+(scope.hidden?' · '+plural(scope.hidden,'hidden practice','hidden practices'):'');
+const paying=(subs.active_paid||0)+(subs.past_due||0);document.getElementById('mPaying').textContent=paying;document.getElementById('mPayingSub').textContent=plural(subs.active_paid||0,'active paid subscription','active paid subscriptions')+' · '+plural(subs.past_due||0,'past due','past due');
+document.getElementById('mTrials').textContent=subs.trialing||0;document.getElementById('mTrialsSub').textContent=(subs.trial_ending_14d||0)+' ending ≤14 days · '+(subs.trial_expired||0)+' expired';
+document.getElementById('mActivePractices').textContent=m.active_practices_30d||0;document.getElementById('mActiveUsersSub').textContent=plural(m.active_users_30d||0,'active user','active users')+' · account-wide sign-ins';
+document.getElementById('mCreated').textContent=cases.created_30d||0;document.getElementById('mCaseMix').textContent='Current inventory: '+(cases.active||0)+' active · '+(cases.delivered||0)+' delivered · '+(cases.archived||0)+' archived';
+document.getElementById('mTotal').textContent=m.practices_total??'–';document.getElementById('mAdminActive').textContent=m.practices_active||0;document.getElementById('mAdminInactive').textContent=m.practices_inactive||0;document.getElementById('mDemo').textContent=m.practices_demo||0;
+document.getElementById('mCases').textContent=(cases.active||0)+' / '+(cases.delivered||0)+' / '+(cases.archived||0);document.getElementById('mStorage').textContent=bytes(st.total_bytes||0);document.getElementById('mStorageCalculated').textContent=(st.calculated||0)+' of '+(st.practices||0);document.getElementById('mStorageStates').textContent=(st.measured||0)+' / '+(st.partial||0)+' / '+(st.error||0);document.getElementById('mIntegration').textContent=plural(m.integration_issues||0,'issue','issues')+' · '+plural(m.integration_degraded||0,'degraded connection','degraded connections');
+const att=m.attention||[];document.getElementById('attention').innerHTML=att.length?att.map(a=>'<a href="'+esc(dirLink(a.link||'admin-practices.php'))+'"><span><strong>'+esc(a.count)+'</strong> '+esc(a.label)+'</span><span>→</span></a>').join(''):'<div class="pa-empty">No attention items.</div>';
+const top=st.top_practices||[];document.getElementById('storageReport').innerHTML=top.length?'<h3>Largest cached consumers</h3><table class="pa-table"><tbody>'+top.map(x=>'<tr><td><a href="admin-practices.php?practice_id='+x.id+'">'+esc(x.name)+'</a></td><td>'+bytes(x.bytes)+(x.status==='error'?'<br><small style="color:#b45309">stale</small>':(x.status==='partial'?'<br><small style="color:#b45309">partial</small>':''))+'</td></tr>').join('')+'</tbody></table><div class="ov-note">Errored rows show their last successful cached measurement as stale; uncalculated practices are never treated as zero.</div>':'<div class="ov-note">No non-zero cached storage consumers yet.</div>';
+const rec=m.recent_registrations||[];document.getElementById('recent').innerHTML=rec.length?'<table class="pa-table"><thead><tr><th>Practice</th><th>Registered</th><th>Owner</th></tr></thead><tbody>'+rec.map(r=>'<tr><td><a href="admin-practices.php?practice_id='+r.id+'">'+esc(r.name)+'</a></td><td>'+esc(fmtDate(r.created_at))+'</td><td>'+esc(r.owner_email||'—')+'</td></tr>').join('')+'</tbody></table>':'<div class="pa-empty">No registrations in the last 30 days.</div>';
+}).catch(()=>{document.getElementById('loadError').hidden=false})}
+document.getElementById('includeHidden').addEventListener('change',load);document.getElementById('includeDemo').addEventListener('change',load);load();
 })();
 </script>
-<?php paAdminChromeEnd(); ?>
-</html>
+<?php paAdminChromeEnd(); ?></html>

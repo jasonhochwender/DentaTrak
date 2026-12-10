@@ -34,6 +34,8 @@ require_once __DIR__ . '/integrations/IntegrationManager.php';
 require_once __DIR__ . '/integrations/IntegrationEvents.php';
 require_once __DIR__ . '/email-sender.php';
 require_once __DIR__ . '/admin-emails.php';
+require_once __DIR__ . '/admin-practice-metrics.php';
+require_once __DIR__ . '/session-policy.php';
 
 header('Content-Type: application/json');
 ob_start();
@@ -410,9 +412,33 @@ function getListAdoptionMetrics(PDO $pdo, array $practiceIds): array {
  * @param array    $connectionRows  Raw integration_connections rows for this
  *                                  practice (batch-loaded by the caller).
  */
-function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRows): array {
-    $entitled = false;
-    if ($pdo instanceof PDO) {
+function adminControlEntitlementFromSubscription(array $subscription): bool {
+    $billingEnabledRaw = getenv('BILLING_ENABLED');
+    if ($billingEnabledRaw === false) {
+        $billingEnabledRaw = $_ENV['BILLING_ENABLED'] ?? '';
+    }
+    if (!filter_var($billingEnabledRaw, FILTER_VALIDATE_BOOLEAN)) {
+        return true;
+    }
+
+    $ownerEmail = (string)($subscription['owner_email'] ?? '');
+    if ($ownerEmail !== '' && function_exists('isBillingBypassEmail') && isBillingBypassEmail($ownerEmail)) {
+        return true;
+    }
+
+    $status = (string)($subscription['status'] ?? 'none');
+    if (!in_array($status, ['trialing', 'active', 'past_due'], true)) {
+        return false;
+    }
+    if ($status === 'trialing' && empty($subscription['plan_override'])) {
+        return true;
+    }
+    return planMeetsTier($subscription['effective_plan'] ?? $subscription['plan'] ?? null, 'control');
+}
+
+function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRows, ?bool $entitledOverride = null, ?array $forcedConnectionRow = null): array {
+    $entitled = $entitledOverride === true;
+    if ($entitledOverride === null && $pdo instanceof PDO) {
         try {
             // Practice-level entitlement: the billing-bypass check applies to
             // the subscription OWNER's email (an owner's bypass arrangement
@@ -431,12 +457,15 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
     }
 
     // Prefer the Open Dental row; fall back to the first provider row so a
-    // future provider still surfaces something in DevTools.
-    $connectionRow = null;
-    foreach ($connectionRows as $row) {
-        if (($row['provider'] ?? '') === 'open_dental') {
-            $connectionRow = $row;
-            break;
+    // future provider still surfaces something in DevTools. Detail payloads
+    // may force a specific provider row while reusing the same safe projection.
+    $connectionRow = $forcedConnectionRow;
+    if ($connectionRow === null) {
+        foreach ($connectionRows as $row) {
+            if (($row['provider'] ?? '') === 'open_dental') {
+                $connectionRow = $row;
+                break;
+            }
         }
     }
     if ($connectionRow === null && !empty($connectionRows)) {
@@ -502,6 +531,93 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         'notification_channel'    => $subscription['notification_channel'] ?? 'external',
         'delete_reconciliation'   => $subscription['delete_reconciliation'] ?? null,
         'connection'              => $public,
+    ];
+}
+
+/**
+ * Build safe status projections for every configured provider. The legacy
+ * singular `integration` payload remains the preferred Open Dental/first
+ * connection; this keyed map exposes scanner providers without credentials.
+ */
+function buildAdminIntegrationStatuses($pdo, int $practiceId, array $connectionRows, bool $entitled): array {
+    $out = [];
+    foreach ($connectionRows as $row) {
+        $provider = (string)($row['provider'] ?? '');
+        if ($provider === '') continue;
+        $out[$provider] = buildAdminIntegrationStatus($pdo, $practiceId, $connectionRows, $entitled, $row);
+    }
+    if (!$out) {
+        $out['_default'] = buildAdminIntegrationStatus($pdo, $practiceId, [], $entitled);
+    }
+    return $out;
+}
+
+/** Platform-directory integration health rollup; aggregate metadata only. */
+function adminIntegrationHealthSummary(array $statuses, bool $entitled): array {
+    $configured = 0;
+    $connected = 0;
+    $issues = 0;
+    $warnings = 0;
+    $providers = [];
+
+    foreach ($statuses as $provider => $status) {
+        if ($provider === '_default') continue;
+        $configured++;
+        $state = (string)($status['state'] ?? 'pending');
+        $sync = (string)($status['sync_status'] ?? 'unknown');
+        $failed = (int)($status['failed_events'] ?? 0);
+        $pendingReconcile = (int)($status['pending_reconciliations'] ?? 0);
+        $criticalAlerts = 0;
+        foreach (($status['open_alerts'] ?? []) as $alert) {
+            $severity = strtolower((string)($alert['severity'] ?? $alert['level'] ?? ''));
+            if ($severity === 'critical' || $severity === 'error') $criticalAlerts++;
+        }
+
+        $providerHealth = 'healthy';
+        if ($state === 'connected') $connected++;
+        if ($state === 'error' || $state === 'disabled' || in_array($sync, ['stopped', 'disconnected'], true) || $criticalAlerts > 0) {
+            $providerHealth = 'issue';
+            $issues++;
+        } elseif ($state === 'pending' || in_array($sync, ['degraded', 'unavailable', 'unknown'], true) || $failed > 0 || $pendingReconcile > 0) {
+            $providerHealth = 'degraded';
+            $warnings++;
+        }
+        $providers[$provider] = $providerHealth;
+    }
+
+    if (!$configured) {
+        return [
+            'state' => $entitled ? 'not_configured' : 'not_available_on_plan',
+            'label' => $entitled ? 'Not configured' : 'Not on plan',
+            'configured' => 0,
+            'connected' => 0,
+            'issues' => 0,
+            'warnings' => 0,
+            'providers' => [],
+        ];
+    }
+
+    $state = 'healthy';
+    $label = 'Healthy';
+    if ($issues > 0) {
+        $state = 'issue';
+        $label = $issues === 1 ? '1 issue' : $issues . ' issues';
+    } elseif ($warnings > 0) {
+        $state = 'degraded';
+        $label = 'Degraded';
+    } elseif ($connected === 0) {
+        $state = 'attention';
+        $label = 'Attention';
+    }
+
+    return [
+        'state' => $state,
+        'label' => $label,
+        'configured' => $configured,
+        'connected' => $connected,
+        'issues' => $issues,
+        'warnings' => $warnings,
+        'providers' => $providers,
     ];
 }
 
@@ -649,23 +765,90 @@ function handleGetRequest($action) {
                 }
             }
 
+            // Batch the operational directory projections. These are grouped
+            // queries over canonical cases_cache rows, cached storage rows, and
+            // integration metadata - no per-practice storage scans or detail
+            // hydration.
+            $caseInventory = apmBatchCaseInventory($pdo, array_map('intval', $practiceIds));
+            $storageUsage = apmBatchStorageUsage($pdo, array_map('intval', $practiceIds));
+            $demoMap = apmDemoPracticeMap($pdo, array_map('intval', $practiceIds), $caseInventory);
+            $lightIntegrations = apmBatchIntegrationHealth($pdo, array_map('intval', $practiceIds));
+
             foreach ($practices as &$practice) {
-                $practice['is_hidden'] = in_array((int)$practice['id'], $hiddenIds, true);
-                $practice['fabg_pilot'] = in_array((int)$practice['id'], $fabgPracticeIds, true);
-                $owner = $ownerMap[(int)$practice['id']] ?? null;
+                $practiceId = (int)$practice['id'];
+                $practice['is_hidden'] = in_array($practiceId, $hiddenIds, true);
+                $practice['fabg_pilot'] = in_array($practiceId, $fabgPracticeIds, true);
+                $practice['is_demo'] = !empty($demoMap[$practiceId]);
+                $owner = $ownerMap[$practiceId] ?? null;
                 $ownerId = $owner ? (int)$owner['owner_user_id'] : null;
                 $ownedCount = $ownerId ? (int)($ownedCounts[$ownerId] ?? 1) : 0;
                 $practice['subscription'] = buildSubscriptionInfo($owner, $owner, $ownedCount, $ownerId ? ($planOverrideMap[$ownerId] ?? null) : null);
-                $practice['adoption'] = $adoptionMetrics[(int)$practice['id']] ?? [
+                $practice['adoption'] = $adoptionMetrics[$practiceId] ?? [
                     'total_cases' => 0,
                     'last_activity' => null,
                     'last_login' => null,
                 ];
-                $practice['integration'] = buildAdminIntegrationStatus(
-                    $pdo,
-                    (int)$practice['id'],
-                    $connectionsByPractice[(int)$practice['id']] ?? []
-                );
+                $inventory = $caseInventory[$practiceId] ?? [
+                    'total_cases' => 0,
+                    'active_cases' => 0,
+                    'delivered_cases' => 0,
+                    'archived_cases' => 0,
+                    'created_last_30_days' => 0,
+                    'last_activity_at' => null,
+                ];
+                $practice['case_metrics'] = $inventory;
+                $practice['active_cases'] = (int)($inventory['active_cases'] ?? 0);
+                $practice['delivered_cases'] = (int)($inventory['delivered_cases'] ?? 0);
+                $practice['archived_cases'] = (int)($inventory['archived_cases'] ?? 0);
+                $practice['created_last_30_days'] = (int)($inventory['created_last_30_days'] ?? 0);
+                $practice['last_practice_activity_at'] = $inventory['last_activity_at'] ?? null;
+                $practice['storage'] = $storageUsage[$practiceId] ?? apmStorageStatus(null);
+                $integrationEntitled = adminControlEntitlementFromSubscription($practice['subscription']);
+                $practice['integration_entitled'] = $integrationEntitled;
+                $practice['integration_providers'] = $lightIntegrations[$practiceId] ?? [];
+                $practice['integration_health'] = apmIntegrationRollup($practice['integration_providers'], $integrationEntitled);
+                // Preserve the legacy singular integration key as a compact
+                // non-sensitive summary. The detailed provider projection is
+                // lazy-loaded by the Integrations tab for the selected practice.
+                $providerItems = $practice['integration_providers'];
+                $primaryIntegration = $providerItems['open_dental'] ?? null;
+                if ($primaryIntegration === null && $providerItems) {
+                    $primaryIntegration = reset($providerItems);
+                }
+                $legacyIntegrationState = 'not_configured';
+                if (!$integrationEntitled) {
+                    $legacyIntegrationState = 'not_available_on_plan';
+                } elseif (is_array($primaryIntegration)) {
+                    $legacyIntegrationState = (string)($primaryIntegration['state'] ?? 'pending');
+                }
+                $practice['integration'] = [
+                    'entitled' => $integrationEntitled,
+                    'state' => $legacyIntegrationState,
+                    'provider' => is_array($primaryIntegration) ? ($primaryIntegration['provider'] ?? null) : null,
+                    'auto_updates_active' => $integrationEntitled && is_array($primaryIntegration)
+                        && ($primaryIntegration['state'] ?? '') === 'connected'
+                        && !empty($primaryIntegration['sync_enabled'])
+                        && !empty($primaryIntegration['subscription_enabled']),
+                    'sync_status' => is_array($primaryIntegration) ? ($primaryIntegration['sync_status'] ?? 'unknown') : 'unknown',
+                    'open_alert_count' => is_array($primaryIntegration) ? (int)($primaryIntegration['open_alert_count'] ?? 0) : 0,
+                    'pending_reconciliations' => is_array($primaryIntegration) ? (int)($primaryIntegration['pending_reconciliations'] ?? 0) : 0,
+                    'failed_events' => is_array($primaryIntegration) ? (int)($primaryIntegration['failed_events'] ?? 0) : 0,
+                    'last_event_received_at' => is_array($primaryIntegration) ? ($primaryIntegration['last_event_received_at'] ?? null) : null,
+                    'last_case_write_at' => is_array($primaryIntegration) ? ($primaryIntegration['last_case_write_at'] ?? null) : null,
+                    'cases_imported' => is_array($primaryIntegration) ? (int)($primaryIntegration['cases_imported'] ?? 0) : 0,
+                    'notification_channel' => is_array($primaryIntegration) ? ($primaryIntegration['notification_channel'] ?? 'external') : 'external',
+                    'connection' => is_array($primaryIntegration) ? [
+                        'id' => (int)($primaryIntegration['connection_id'] ?? 0),
+                        'practice_id' => $practiceId,
+                        'provider' => $primaryIntegration['provider'] ?? null,
+                        'status' => $primaryIntegration['connection_status'] ?? null,
+                        'sync_enabled' => !empty($primaryIntegration['sync_enabled']),
+                        'last_sync_at' => $primaryIntegration['last_sync_at'] ?? null,
+                        'last_success_at' => $primaryIntegration['last_success_at'] ?? null,
+                        'last_error' => $primaryIntegration['last_error'] ?? null,
+                    ] : null,
+                    'health' => $practice['integration_health'],
+                ];
             }
             unset($practice);
             echo json_encode([
@@ -735,7 +918,7 @@ function handleGetRequest($action) {
             $acceptances = [];
             if ($hasTable) {
                 $stmt = $pdo->prepare("
-                    SELECT aa.*, u.email AS user_email, u.full_name AS user_name
+                    SELECT aa.*, u.email AS user_email, TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS user_name
                     FROM agreement_acceptances aa
                     LEFT JOIN users u ON u.id = aa.user_id
                     WHERE aa.practice_id = :practice_id
@@ -766,6 +949,33 @@ function handleGetRequest($action) {
             }
             
             $users = getPracticeUsers($practiceId);
+
+            // Practice-scoped activity per user, batched once. This is separate
+            // from users.last_login_at, which is account-wide and must not be
+            // presented as evidence that the member used this practice.
+            $practiceActivity = [];
+            try {
+                $actStmt = $pdo->prepare("
+                    SELECT l.user_id, MAX(l.created_at) AS last_practice_activity_at
+                    FROM case_activity_log l
+                    JOIN cases_cache c ON c.case_id = l.case_id
+                    WHERE c.practice_id = ? AND l.user_id IS NOT NULL
+                    GROUP BY l.user_id
+                ");
+                $actStmt->execute([(int)$practiceId]);
+                $practiceActivity = $actStmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            } catch (Throwable $e) {
+                $practiceActivity = [];
+            }
+            foreach ($users as &$adminUser) {
+                $uid = (int)($adminUser['id'] ?? 0);
+                $adminUser['last_practice_activity_at'] = $practiceActivity[$uid] ?? null;
+                $pref = (int)($adminUser['session_timeout_pref'] ?? 0);
+                $adminUser['session_timeout_pref'] = SessionTimeoutPolicy::isValidOption($pref) ? $pref : null;
+                $adminUser['effective_session_timeout'] = SessionTimeoutPolicy::resolve($pdo, $uid, (int)$practiceId);
+            }
+            unset($adminUser);
+            [$practiceTimeoutDefault, $practiceTimeoutCustomize, $practiceTimeoutMax] = SessionTimeoutPolicy::practicePolicy($pdo, (int)$practiceId);
             // Lab Insights is available to a practice's members only when the
             // SHOW_LAB_INSIGHTS flag is on AND the practice has Control-level
             // access - the same gates api/get-lab-insights.php enforces.
@@ -783,7 +993,13 @@ function handleGetRequest($action) {
             echo json_encode([
                 'success' => true,
                 'users' => $users,
-                'lab_insights_available' => $labInsightsAvailable
+                'lab_insights_available' => $labInsightsAvailable,
+                'session_policy' => [
+                    'default' => $practiceTimeoutDefault,
+                    'customize' => $practiceTimeoutCustomize,
+                    'max' => $practiceTimeoutMax,
+                    'options' => SessionTimeoutPolicy::OPTIONS,
+                ],
             ]);
             break;
             
@@ -941,6 +1157,45 @@ function handleGetRequest($action) {
                     'hidden' => $scopeCounts['hidden'],
                     'returned' => count($usagePractices),
                 ],
+            ]);
+            break;
+
+        case 'integration_detail':
+            // Detailed provider projection for one selected practice. Unlike
+            // the batched directory health, this may use the full customer-facing
+            // projection because it is lazy-loaded for a single practice only.
+            $practiceId = $_GET['practice_id'] ?? null;
+            if (!$practiceId || !is_numeric($practiceId)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'Valid practice ID required']);
+                return;
+            }
+            $practiceId = (int)$practiceId;
+            $rows = [];
+            try {
+                $stmt = $pdo->prepare("SELECT * FROM integration_connections WHERE practice_id = ? ORDER BY provider");
+                $stmt->execute([$practiceId]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Throwable $e) {
+                $rows = [];
+            }
+            $ownerUserId = getSubscriptionOwnerUserId($pdo, $practiceId);
+            $owner = null;
+            $ownedCount = 1;
+            if ($ownerUserId) {
+                $ownerStmt = $pdo->prepare("SELECT u.id AS owner_user_id, u.email AS owner_email, u.first_name AS owner_first_name, u.last_name AS owner_last_name, s.* FROM users u LEFT JOIN subscriptions s ON s.owner_user_id = u.id WHERE u.id = ?");
+                $ownerStmt->execute([$ownerUserId]);
+                $owner = $ownerStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+                $countStmt = $pdo->prepare("SELECT COUNT(*) FROM practice_users WHERE user_id = ? AND is_owner = 1");
+                $countStmt->execute([$ownerUserId]);
+                $ownedCount = max(1, (int)$countStmt->fetchColumn());
+            }
+            $subscription = buildSubscriptionInfo($owner, $owner, $ownedCount, $ownerUserId ? getPlanOverrideForOwner($pdo, $ownerUserId) : null);
+            $entitled = adminControlEntitlementFromSubscription($subscription);
+            echo json_encode([
+                'success' => true,
+                'entitled' => $entitled,
+                'providers' => buildAdminIntegrationStatuses($pdo, $practiceId, $rows, $entitled),
             ]);
             break;
 
@@ -2178,6 +2433,12 @@ function getPracticeUsers($practiceId) {
         $hasIsLab = in_array('is_lab', $puColumns);
         $hasInsightsVisits = in_array('practice_insights_viewed_at', $puColumns)
             && in_array('lab_insights_viewed_at', $puColumns);
+        $hasIncomingScans = in_array('can_view_incoming_scans', $puColumns);
+        $hasTotp = in_array('totp_enabled', $userColumns);
+        $hasTimeoutPref = in_array('session_timeout_pref', $userColumns);
+        $hasClassification = in_array('organization_type', $userColumns)
+            && in_array('organization_type_other', $userColumns)
+            && in_array('lab_practice_creation_approved', $userColumns);
 
         $lastLoginSelect = $hasLastLoginAt ? 'u.last_login_at as last_login' : 'NULL as last_login';
         $lastEnvSelect = $hasLastEnv
@@ -2193,6 +2454,12 @@ function getPracticeUsers($practiceId) {
         $insightsVisitsSelect = $hasInsightsVisits
             ? 'pu.practice_insights_viewed_at, pu.lab_insights_viewed_at'
             : 'NULL as practice_insights_viewed_at, NULL as lab_insights_viewed_at';
+        $incomingScansSelect = $hasIncomingScans ? 'IFNULL(pu.can_view_incoming_scans, 0) as can_view_incoming_scans' : '0 as can_view_incoming_scans';
+        $totpSelect = $hasTotp ? 'IFNULL(u.totp_enabled, 0) as totp_enabled' : '0 as totp_enabled';
+        $timeoutPrefSelect = $hasTimeoutPref ? 'u.session_timeout_pref' : 'NULL as session_timeout_pref';
+        $classificationSelect = $hasClassification
+            ? 'u.organization_type, u.organization_type_other, IFNULL(u.lab_practice_creation_approved, 0) as lab_practice_creation_approved'
+            : 'NULL as organization_type, NULL as organization_type_other, 0 as lab_practice_creation_approved';
         $orderBy = $hasIsOwner ? 'pu.is_owner DESC, pu.role, u.email' : 'pu.role, u.email';
 
         $sql = "
@@ -2213,6 +2480,10 @@ function getPracticeUsers($practiceId) {
                 $canEditCasesSelect,
                 $isLabSelect,
                 $insightsVisitsSelect,
+                $incomingScansSelect,
+                $totpSelect,
+                $timeoutPrefSelect,
+                $classificationSelect,
                 pu.created_at as joined_at
             FROM practice_users pu
             JOIN users u ON pu.user_id = u.id
@@ -2412,9 +2683,9 @@ function getPracticeSettings($practiceId) {
     $displayName = '';
     $defaultLocale = 'en-US';
     try {
-        $identityStmt = $pdo->prepare("SELECT display_name, default_locale FROM practices WHERE id = ?");
+        $identityStmt = $pdo->prepare("SELECT * FROM practices WHERE id = ?");
         $identityStmt->execute([$practiceId]);
-        $identity = $identityStmt->fetch(PDO::FETCH_ASSOC);
+        $identity = $identityStmt->fetch(PDO::FETCH_ASSOC) ?: [];
         if ($identity) {
             $displayName = (string)($identity['display_name'] ?? '');
             if (!empty($identity['default_locale'])) {
@@ -2505,6 +2776,7 @@ function getPracticeSettings($practiceId) {
         $isOwner = !empty($u['is_owner']);
         $isAdmin = $isOwner || (($u['role'] ?? '') === 'admin');
         $userList[] = [
+            'id' => (int)($u['id'] ?? 0),
             'name' => trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? '')) ?: ($u['email'] ?? ''),
             'email' => $u['email'] ?? '',
             'role' => $isOwner ? 'Owner' : 'User',
@@ -2512,6 +2784,7 @@ function getPracticeSettings($practiceId) {
             'assigned_only' => !$isOwner && !empty($u['limited_visibility']),
             'insights' => $isOwner || !empty($u['can_view_analytics']),
             'edit_cases' => $isOwner || !empty($u['can_edit_cases']),
+            'incoming_scans' => $isAdmin || !empty($u['can_view_incoming_scans']),
             'lab' => !empty($u['is_lab']),
             'active' => !empty($u['is_active'])
         ];
@@ -2525,6 +2798,52 @@ function getPracticeSettings($practiceId) {
         ];
     }
     
+    // Read-only visibility into meaningful persisted practice configuration
+    // that is not currently editable in super-admin. Values mirror the
+    // customer-facing Settings modal sources; omission from this map never
+    // implies mutation support.
+    [$timeoutDefault, $timeoutCustomize, $timeoutMax] = SessionTimeoutPolicy::practicePolicy($pdo, (int)$practiceId);
+    $rawTimeout = [
+        'default' => isset($identity['session_timeout_default']) ? (int)$identity['session_timeout_default'] : null,
+        'customize' => array_key_exists('session_timeout_customize', $identity) ? !empty($identity['session_timeout_customize']) : null,
+        'max' => isset($identity['session_timeout_max']) ? (int)$identity['session_timeout_max'] : null,
+    ];
+    $sessionPolicy = [
+        'default' => $timeoutDefault,
+        'customize' => $timeoutCustomize,
+        'max' => $timeoutMax,
+        'options' => SessionTimeoutPolicy::OPTIONS,
+        'configured' => [
+            'default' => SessionTimeoutPolicy::isValidOption((int)($rawTimeout['default'] ?? 0)),
+            'customize' => $rawTimeout['customize'] !== null,
+            'max' => SessionTimeoutPolicy::isValidOption((int)($rawTimeout['max'] ?? 0)),
+        ],
+    ];
+
+    $assignmentDetailed = [];
+    try {
+        $labelStmt = $pdo->prepare("SELECT id, label, sort_order, is_lab FROM practice_assignment_labels WHERE practice_id = ? ORDER BY sort_order ASC, label ASC");
+        $labelStmt->execute([(int)$practiceId]);
+        $assignmentDetailed = $labelStmt->fetchAll(PDO::FETCH_ASSOC);
+        $labelIds = array_map(fn($r) => (int)$r['id'], $assignmentDetailed);
+        $recipientMap = [];
+        if ($labelIds && apmTableExists($pdo, 'practice_assignment_label_recipients')) {
+            $ph = implode(',', array_fill(0, count($labelIds), '?'));
+            $rStmt = $pdo->prepare("SELECT label_id, user_id FROM practice_assignment_label_recipients WHERE practice_id = ? AND label_id IN ($ph)");
+            $rStmt->execute(array_merge([(int)$practiceId], $labelIds));
+            foreach ($rStmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $recipientMap[(int)$r['label_id']][] = (int)$r['user_id'];
+            }
+        }
+        foreach ($assignmentDetailed as &$labelRow) {
+            $labelRow['is_lab'] = !empty($labelRow['is_lab']);
+            $labelRow['recipients'] = $recipientMap[(int)$labelRow['id']] ?? [];
+        }
+        unset($labelRow);
+    } catch (Throwable $e) {
+        $assignmentDetailed = [];
+    }
+
     return [
         'case_management' => [
             'allow_archiving_individual_cases' => $allowArchiving,
@@ -2546,12 +2865,25 @@ function getPracticeSettings($practiceId) {
         'fabg_pilot' => $fabgPilot,
         'google_drive_backup' => $googleDriveBackupEnabled,
         'workflow_stages' => $workflowLabels,
+        'workflow_columns' => buildWorkflowColumnsSnapshot((int)$practiceId),
+        'session_policy' => $sessionPolicy,
         'users' => $userList,
         'assignment_labels' => $labelList,
+        'assignment_labels_detailed' => $assignmentDetailed,
         'practice' => [
+            'practice_name' => $identity['practice_name'] ?? '',
             'display_name' => $displayName,
+            'legal_name' => $identity['legal_name'] ?? '',
             'default_locale' => $defaultLocale,
-            'supported_locales' => $supportedLocales
+            'supported_locales' => $supportedLocales,
+            'organization_type' => $identity['organization_type'] ?? null,
+            'country_code' => $identity['country_code'] ?? null,
+            'state_province' => $identity['state_province'] ?? null,
+            'postal_code' => $identity['postal_code'] ?? null,
+            'timezone' => $identity['timezone'] ?? null,
+            'agreement_type' => $identity['agreement_type'] ?? null,
+            'is_demo' => !empty($identity['is_demo']),
+            'logo_path' => $identity['logo_path'] ?? '',
         ],
         'security' => [
             'two_factor_authentication_enabled' => $twoFactorCount > 0,

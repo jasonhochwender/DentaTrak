@@ -4392,6 +4392,8 @@
         "tabs_subscription": "Abonnement",
         "tabs_phi_log": "PHI-Zugriffsprotokoll",
         "tabs_users": "Benutzer & Zugriff",
+        "tabs_summary": "Zusammenfassung",
+        "tabs_integrations": "Integrationen",
         "tabs_settings": "Einstellungen",
         "label_legal_name": "Offizieller Name",
         "label_baa_status": "BAA-Status",

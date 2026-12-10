@@ -477,10 +477,11 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
         
         .compliance-detail {
-            margin-bottom: 16px;
-            padding: 12px;
-            background: #f9fafb;
-            border-radius: 8px;
+            margin-bottom: 0;
+            padding: 6px 0;
+            background: transparent;
+            border-radius: 0;
+            border-bottom: 1px solid #f3f4f6;
         }
         
         .compliance-detail .label {
@@ -566,7 +567,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
             width: 100%;
             border-collapse: collapse;
             font-size: 0.8rem;
-            table-layout: auto;
+            table-layout: fixed;
         }
 
         .users-table th,
@@ -574,9 +575,18 @@ $userEmail = $_SESSION['user_email'] ?? '';
             padding: 8px 10px;
             text-align: left;
             border-bottom: 1px solid #e5e7eb;
-            white-space: nowrap;
+            white-space: normal;
+            overflow-wrap: anywhere;
             vertical-align: top;
         }
+        .users-table th:nth-child(1), .users-table td:nth-child(1) { width: 16%; }
+        .users-table th:nth-child(2), .users-table td:nth-child(2) { width: 13%; }
+        .users-table th:nth-child(3), .users-table td:nth-child(3) { width: 9%; }
+        .users-table th:nth-child(4), .users-table td:nth-child(4) { width: 13%; }
+        .users-table th:nth-child(5), .users-table td:nth-child(5) { width: 13%; }
+        .users-table th:nth-child(6), .users-table td:nth-child(6) { width: 14%; }
+        .users-table th:nth-child(7), .users-table td:nth-child(7) { width: 12%; }
+        .users-table th:nth-child(8), .users-table td:nth-child(8) { width: 10%; }
 
         .users-table th {
             background: #f3f4f6;
@@ -630,24 +640,28 @@ $userEmail = $_SESSION['user_email'] ?? '';
             max-width: none;
         }
 
+        /* Consolidated directory -> full-width detail navigation. The
+           directory and detail are mutually exclusive page states; filters
+           remain in memory and in the URL while a detail is open. */
         .main-content-grid {
-            display: grid;
-            grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-            gap: 20px;
+            display: block;
         }
 
-        @media (max-width: 1200px) {
-            .main-content-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-        
         .detail-panel {
+            display: none;
             background: white;
             border-radius: 12px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.1);
             overflow: hidden;
             min-width: 0;
+        }
+
+        .main-content-grid.detail-open .practices-table-container {
+            display: none;
+        }
+
+        .main-content-grid.detail-open .detail-panel {
+            display: block;
         }
         
         .detail-panel-empty {
@@ -823,6 +837,10 @@ $userEmail = $_SESSION['user_email'] ?? '';
             border-color: #3b82f6;
             box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
         }
+        .directory-include-hidden {
+            display:inline-flex; align-items:center; gap:5px; font-size:.8rem; color:#4b5563; white-space:nowrap;
+        }
+        .directory-include-hidden input { margin:0; }
         
         .action-btn.secondary {
             background: #e5e7eb;
@@ -937,6 +955,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
         .table-header {
             padding: 10px 14px;
+            display: block;
         }
         .table-header h2 {
             font-size: 0.95rem;
@@ -983,8 +1002,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
             padding: 14px;
         }
         .compliance-detail {
-            padding: 8px 10px;
-            margin-bottom: 10px;
+            padding: 5px 0;
+            margin-bottom: 0;
         }
         .compliance-detail .label {
             font-size: 0.75rem;
@@ -1037,6 +1056,161 @@ $userEmail = $_SESSION['user_email'] ?? '';
             font-size: 0.75rem;
             margin-left: 6px;
         }
+
+        /* Consolidation refinement: compact directory, normal page scrolling,
+           and dense-but-readable detail layouts. */
+        .main-content-grid.detail-open ~ .unused { display:none; }
+        .detail-content {
+            max-height: none;
+            overflow: visible;
+            padding: 18px 20px 22px;
+        }
+        .directory-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .directory-toolbar .practice-search,
+        .directory-toolbar select {
+            height: 32px;
+            box-sizing: border-box;
+            font-size: 0.82rem;
+            flex: 0 0 auto;
+        }
+        .directory-toolbar input[type="search"] { width: 210px; }
+        .directory-toolbar select { width: auto; min-width: 108px; max-width: 136px; }
+        .directory-toolbar .action-btn { padding:6px 9px; font-size:.8rem; white-space:nowrap; }
+        .directory-table-wrap {
+            overflow-x: auto;
+            overflow-y: visible;
+        }
+        .practices-table {
+            min-width: 1120px;
+            table-layout: fixed;
+            font-size: 0.84rem;
+        }
+        .practices-table th,
+        .practices-table td {
+            padding: 9px 10px;
+            vertical-align: middle;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .practices-table th {
+            font-size: 0.72rem;
+            font-weight: 650;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+        .practices-table td {
+            white-space: nowrap;
+            line-height: 1.35;
+        }
+        .practices-table td .secondary {
+            display: block;
+            color: #6b7280;
+            font-size: 0.73rem;
+            line-height: 1.25;
+            margin-top: 2px;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        .practices-table .col-practice { width: 21%; }
+        .practices-table .col-subscription { width: 15%; }
+        .practices-table .col-trial { width: 10%; }
+        .practices-table .col-users { width: 6%; text-align: right; }
+        .practices-table .col-cases { width: 9%; text-align: right; }
+        .practices-table .col-login { width: 12%; }
+        .practices-table .col-storage { width: 10%; }
+        .practices-table .col-integration { width: 11%; }
+        .practices-table .col-actions { width: 6%; min-width: 74px; }
+        .practices-table th.col-practice, .practices-table td.col-practice { width:21%; min-width:0; }
+        .practices-table th.col-actions, .practices-table td.col-actions { width:6%; min-width:74px; }
+        .practice-name { display:block; white-space:normal; overflow-wrap:anywhere; }
+        .practice-meta { display:flex; align-items:center; gap:6px; min-width:0; }
+        .neutral-badge {
+            display:inline-flex; align-items:center; padding:2px 5px; border-radius:999px;
+            background:#f3f4f6; color:#4b5563; font-size:.72rem; font-weight:500;
+        }
+        .status-badge.neutral, .integration-neutral { background:#f3f4f6; color:#4b5563; }
+        .integration-issue { background:#fee2e2; color:#991b1b; }
+        .integration-degraded { background:#fef3c7; color:#92400e; }
+        .integration-healthy { background:#dcfce7; color:#166534; }
+        .detail-panel-header { padding: 14px 18px; }
+        .detail-nav-row {
+            display:grid;
+            grid-template-columns:minmax(260px,1.4fr) auto auto;
+            gap:12px;
+            align-items:center;
+        }
+        .practice-switcher {
+            position:relative;
+            min-width:0;
+        }
+        .practice-switcher input {
+            width:100%; height:36px; padding:8px 10px; border:1px solid #d1d5db; border-radius:6px;
+            font-size:.88rem; box-sizing:border-box;
+        }
+        .practice-switcher-results {
+            position:absolute; z-index:30; top:39px; left:0; right:0; max-height:280px; overflow-y:auto;
+            background:#fff; border:1px solid #d1d5db; border-radius:7px; box-shadow:0 8px 20px rgba(0,0,0,.12);
+            display:none;
+        }
+        .practice-switcher-results.active { display:block; }
+        .practice-option {
+            width:100%; border:0; background:#fff; padding:8px 10px; text-align:left; cursor:pointer;
+            display:block; font-size:.84rem;
+        }
+        .practice-option:hover, .practice-option.active { background:#eff6ff; }
+        .practice-option small { display:block; color:#6b7280; }
+        .detail-position {
+            color:#6b7280; font-size:.8rem; white-space:nowrap;
+        }
+        .detail-actions { display:flex; align-items:center; gap:7px; flex-wrap:nowrap; }
+        .summary-section { margin-bottom:20px; }
+        .summary-section h4, .settings-card h4 {
+            margin:0 0 9px; color:#111827; font-size:.92rem; font-weight:650;
+        }
+        .summary-grid {
+            display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:7px 18px;
+        }
+        .summary-item {
+            display:grid; grid-template-columns:minmax(110px,.8fr) minmax(0,1.2fr); gap:8px;
+            padding:5px 0; border-bottom:1px solid #f3f4f6; font-size:.84rem;
+        }
+        .summary-item .label { color:#6b7280; }
+        .summary-item .value { color:#111827; font-weight:500; min-width:0; overflow-wrap:anywhere; }
+        .settings-section-grid {
+            display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; align-items:start;
+        }
+        .settings-card {
+            background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:12px 14px; margin-bottom:12px;
+            max-width:880px;
+        }
+        .settings-card:has(.users-table), .settings-card:has(.phi-log-table) { max-width:none; }
+        .settings-row {
+            display:grid; grid-template-columns:max-content auto; gap:10px 18px; align-items:center; justify-content:start;
+            padding:6px 0;
+        }
+        .settings-row .settings-value { text-align:left; min-width:0; }
+        .settings-row .settings-label { max-width:380px; }
+        .settings-row input[type="text"], .settings-row input[type="number"], .settings-row select { max-width:180px; }
+        details.summary-details {
+            border:1px solid #e5e7eb; border-radius:7px; padding:8px 10px; margin-top:8px; background:#fff;
+        }
+        details.summary-details summary { cursor:pointer; font-weight:600; color:#374151; }
+        @media (max-width: 900px) {
+            .users-table { min-width: 880px; }
+            .table-header { align-items:flex-start; }
+            .directory-toolbar { width:100%; justify-content:flex-start; }
+            .directory-toolbar input[type="search"] { width:100%; max-width:none; }
+            .detail-nav-row { grid-template-columns:1fr; }
+            .detail-actions { flex-wrap:wrap; }
+            .summary-item { grid-template-columns:1fr; gap:1px; }
+        }
+
     </style>
 </head>
 <?php paAdminChrome('practices', t('admin_practices.title'), t('admin_practices.subtitle')); ?>
@@ -1072,10 +1246,27 @@ $userEmail = $_SESSION['user_email'] ?? '';
             <div class="practices-table-container">
                 <div class="table-header">
                     <h2 id="practicesTableTitle"><?php echo t('admin_practices.view_all'); ?></h2>
-                    <div class="view-toggle" id="viewToggle">
+                    <div class="directory-toolbar" id="viewToggle">
                         <input type="search" id="practiceSearch" class="practice-search" placeholder="<?php echo t('admin_practices.search_placeholder'); ?>" aria-label="<?php echo t('admin_practices.search_placeholder'); ?>">
-                        <button class="action-btn active" id="viewAllBtn" onclick="setView('all')"><?php echo t('admin_practices.view_all'); ?></button>
-                        <button class="action-btn" id="viewHiddenBtn" onclick="setView('hidden')"><?php echo t('admin_practices.view_hidden'); ?></button>
+                        <select id="subscriptionFilter" class="practice-search" onchange="setDirectoryFilter('subscription', this.value)" aria-label="Subscription filter">
+                            <option value="">All subscriptions</option><option value="paying">Paying</option><option value="active">Active paid</option><option value="past_due">Past due</option><option value="trialing">Trialing</option><option value="trial_expired">Trial expired</option><option value="none">No subscription</option>
+                        </select>
+                        <select id="storageFilter" class="practice-search" onchange="setDirectoryFilter('storage', this.value)" aria-label="Storage filter">
+                            <option value="">All storage</option><option value="measured">Measured</option><option value="partial">Partial</option><option value="error">Error</option><option value="uncalculated">Uncalculated</option><option value="attention">Attention</option>
+                        </select>
+                        <select id="integrationFilter" class="practice-search" onchange="setDirectoryFilter('integration', this.value)" aria-label="Integration filter">
+                            <option value="">All integrations</option><option value="healthy">Healthy</option><option value="degraded">Degraded</option><option value="issue">Issues</option><option value="not_configured">Not configured</option><option value="not_available_on_plan">Not on plan</option>
+                        </select>
+                        <select id="activityFilter" class="practice-search" onchange="setDirectoryFilter('activity', this.value)" aria-label="Activity filter">
+                            <option value="">All activity</option><option value="active30">Active 30d</option><option value="inactive30">Inactive 30d+</option>
+                        </select>
+                        <select id="demoFilter" class="practice-search" onchange="setDirectoryFilter('demo', this.value)" aria-label="Demo practice filter">
+                            <option value="">All practices</option><option value="exclude">Exclude demo/test</option><option value="only">Demo/test only</option>
+                        </select>
+                        <select id="visibilityFilter" class="practice-search" onchange="setVisibilityMode(this.value)" aria-label="Practice visibility filter">
+                            <option value="visible">Visible practices</option><option value="hidden">Hidden practices</option><option value="all">All incl. hidden</option>
+                        </select>
+                        <input type="hidden" id="trialWindowFilter" value="">
                         <button class="action-btn primary" onclick="loadPractices()">↻ <?php echo t('admin_practices.refresh'); ?></button>
                     </div>
                 </div>
@@ -1281,9 +1472,18 @@ $userEmail = $_SESSION['user_email'] ?? '';
         let selectedPracticeId = null;
         let currentView = 'all';
         let practiceSearch = '';
+        const initialParams = (typeof URLSearchParams !== 'undefined' && typeof window !== 'undefined' && window.location) ? new URLSearchParams(window.location.search) : { get: function() { return null; } };
+        let visibilityMode = 'visible';
+        if (initialParams.get('view') === 'hidden') visibilityMode = 'hidden';
+        else if (initialParams.get('include_hidden') === '1') visibilityMode = 'all';
+        if (visibilityMode === 'hidden') currentView = 'hidden';
+        let directoryIncludeHidden = visibilityMode === 'all';
+        let directoryFilters = { subscription: initialParams.get('subscription') || '', storage: initialParams.get('storage') || '', integration: initialParams.get('integration') || '', activity: initialParams.get('activity') || '', demo: initialParams.get('demo') || '', registered: initialParams.get('registered') || '', trial_window: initialParams.get('trial_window') || '' };
+        let directorySort = { key: initialParams.get('sort') || 'name', dir: initialParams.get('dir') === 'desc' ? 'desc' : 'asc' };
+        if (initialParams.get('q')) practiceSearch = initialParams.get('q').trim();
         // Detail tab survives practice switches; defaults to Settings on
         // the initial page visit (deep links may override it once).
-        let currentDetailTab = 'settings';
+        let currentDetailTab = 'summary';
 
         // Counter and helper to prevent stale tab requests (slower/older responses
         // from a previously selected practice or tab cannot overwrite the current view).
@@ -1323,7 +1523,16 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
         
         // Load practices on page load
-        document.addEventListener('DOMContentLoaded', loadPractices);
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('practiceSearch');
+            if (searchInput && practiceSearch) searchInput.value = practiceSearch;
+            const visibilityInput = document.getElementById('visibilityFilter');
+            if (visibilityInput) visibilityInput.value = visibilityMode;
+            document.getElementById('practicesTableTitle').textContent = visibilityModeTitle();
+            [['subscription','subscriptionFilter'],['storage','storageFilter'],['integration','integrationFilter'],['activity','activityFilter'],['demo','demoFilter']].forEach(pair => { const el=document.getElementById(pair[1]); if(el) el.value=directoryFilters[pair[0]]||''; });
+            const tw=document.getElementById('trialWindowFilter'); if(tw) tw.value=directoryFilters.trial_window||'';
+            loadPractices();
+        });
         
         function loadPractices() {
             document.getElementById('practicesTableBody').innerHTML = '<div class="loading">' + t('admin_practices.loading') + '</div>';
@@ -1340,7 +1549,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
                         // the Practice Usage Report table).
                         const deepLinkParams = new URLSearchParams(window.location.search);
                         const deepLink = parseInt(deepLinkParams.get('practice_id'), 10);
-                        const deepTab = deepLinkParams.get('tab');
+                        let deepTab = deepLinkParams.get('tab');
+                        if (deepTab === 'usage') deepTab = 'summary';
                         if (deepLink && practices.some(p => p.id === deepLink)) {
                             selectPractice(deepLink);
                             if (deepTab && DETAIL_TABS.includes(deepTab) && deepTab !== currentDetailTab) {
@@ -1358,21 +1568,106 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 });
         }
         
-        function setView(view) {
-            currentView = view;
-            document.getElementById('viewAllBtn').classList.toggle('active', view === 'all');
-            document.getElementById('viewHiddenBtn').classList.toggle('active', view === 'hidden');
-            document.getElementById('practicesTableTitle').textContent = view === 'all' ? t('admin_practices.view_all') : t('admin_practices.view_hidden');
+        function visibilityModeTitle() {
+            return visibilityMode === 'hidden'
+                ? t('admin_practices.view_hidden')
+                : (visibilityMode === 'all' ? 'All practices incl. hidden' : t('admin_practices.view_all'));
+        }
+        function setVisibilityMode(mode) {
+            visibilityMode = mode === 'hidden' || mode === 'all' ? mode : 'visible';
+            currentView = visibilityMode === 'hidden' ? 'hidden' : 'all';
+            directoryIncludeHidden = visibilityMode === 'all';
+            const visibilityInput = document.getElementById('visibilityFilter');
+            if (visibilityInput) visibilityInput.value = visibilityMode;
+            document.getElementById('practicesTableTitle').textContent = visibilityModeTitle();
             renderPractices();
             updateStats();
+        }
+        function setView(view) {
+            setVisibilityMode(view === 'hidden' ? 'hidden' : 'visible');
         }
 
         const practiceSearchEl = document.getElementById('practiceSearch');
         if (practiceSearchEl) {
             practiceSearchEl.addEventListener('input', e => {
-                practiceSearch = e.target.value.trim().toLowerCase();
+                practiceSearch = e.target.value.trim();
                 renderPractices();
                 updateStats();
+            });
+        }
+
+
+        function setDirectoryFilter(key, value) {
+            directoryFilters[key] = value || '';
+            renderPractices();
+            updateStats();
+        }
+        function syncDirectoryUrl() {
+            try {
+                const url = new URL(window.location.href);
+                if (practiceSearch) url.searchParams.set('q', practiceSearch); else url.searchParams.delete('q');
+                Object.keys(directoryFilters).forEach(k => { if (directoryFilters[k]) url.searchParams.set(k, directoryFilters[k]); else url.searchParams.delete(k); });
+                url.searchParams.set('sort', directorySort.key);
+                url.searchParams.set('dir', directorySort.dir);
+                if (currentView === 'hidden') url.searchParams.set('view', 'hidden'); else url.searchParams.delete('view');
+                if (directoryIncludeHidden) url.searchParams.set('include_hidden', '1'); else url.searchParams.delete('include_hidden');
+                history.replaceState(null, '', url.toString());
+            } catch (e) {}
+        }
+        function directorySortLink(key, label) {
+            const marker = directorySort.key === key ? (directorySort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+            return '<button type="button" style="padding:0;border:0;background:none;font-weight:600;color:inherit;cursor:pointer" data-sort-key="' + key + '" onclick="event.stopPropagation();setDirectorySort(this.dataset.sortKey)">' + escapeHtml(label) + marker + '</button>';
+        }
+        function setDirectorySort(key) {
+            if (directorySort.key === key) directorySort.dir = directorySort.dir === 'asc' ? 'desc' : 'asc';
+            else directorySort = { key: key, dir: 'asc' };
+            renderPractices();
+        }
+        function practiceSubscriptionKey(p) {
+            const sub = p.subscription || {};
+            if (!sub.has_subscription) return 'none';
+            if (sub.status === 'past_due') return 'past_due';
+            if (sub.status === 'active' && sub.stripe_subscription_id) return 'active';
+            if (sub.is_trialing || sub.status === 'trialing') return 'trialing';
+            if (sub.status === 'trial_expired') return 'trial_expired';
+            return sub.status || 'none';
+        }
+        function trialEndsWithinDays(p, days) {
+            const sub = p.subscription || {};
+            if (!sub.trial_ends_at) return false;
+            const end = new Date(sub.trial_ends_at);
+            if (isNaN(end)) return false;
+            const now = new Date(); now.setHours(0,0,0,0);
+            const max = new Date(now); max.setDate(max.getDate() + days);
+            return end >= now && end <= max;
+        }
+        function practiceActivityWithin30(p) {
+            const raw = p.last_practice_activity_at || (p.adoption && p.adoption.last_activity) || null;
+            if (!raw) return false;
+            const ts = new Date(String(raw).replace(' ', 'T'));
+            return !isNaN(ts) && ts.getTime() >= Date.now() - 30*24*60*60*1000;
+        }
+        function sortedPractices(rows) {
+            const val = (p) => {
+                switch (directorySort.key) {
+                    case 'country': return p.country_code || '';
+                    case 'plan': return (p.subscription && (p.subscription.effective_plan_display || p.subscription.plan_display)) || '';
+                    case 'subscription': return (p.subscription && p.subscription.status_display) || '';
+                    case 'trial': return (p.subscription && p.subscription.trial_ends_at) || '';
+                    case 'users': return p.user_count || 0;
+                    case 'cases': return (p.case_metrics && p.case_metrics.total_cases) || (p.adoption && p.adoption.total_cases) || 0;
+                    case 'activity': return p.last_practice_activity_at || '';
+                    case 'login': return (p.adoption && p.adoption.last_login) || '';
+                    case 'created': return p.created_at || '';
+                    case 'storage': return (p.storage && p.storage.total_bytes) || 0;
+                    case 'integration': return (p.integration_health && p.integration_health.state) || '';
+                    default: return p.practice_name || p.legal_name || '';
+                }
+            };
+            return rows.slice().sort((a,b) => {
+                const av = val(a), bv = val(b);
+                const cmp = (typeof av === 'number' && typeof bv === 'number') ? av - bv : String(av).localeCompare(String(bv));
+                return directorySort.dir === 'desc' ? -cmp : cmp;
             });
         }
 
@@ -1380,13 +1675,40 @@ $userEmail = $_SESSION['user_email'] ?? '';
             let visible;
             if (currentView === 'hidden') {
                 visible = practices.filter(p => p.is_hidden);
+            } else if (directoryIncludeHidden) {
+                visible = practices.slice();
             } else {
                 visible = practices.filter(p => !p.is_hidden);
             }
             if (practiceSearch) {
                 visible = visible.filter(p => {
-                    const name = (p.practice_name || p.legal_name || '').toLowerCase();
-                    return name.indexOf(practiceSearch) !== -1;
+                    const haystack = [p.id, p.practice_name, p.legal_name, p.display_name, p.owner_email, p.subscription && p.subscription.owner_email].filter(Boolean).join(' ').toLowerCase();
+                    return haystack.indexOf(practiceSearch.toLowerCase()) !== -1;
+                });
+            }
+            if (directoryFilters.subscription) {
+                visible = visible.filter(p => {
+                    const key = practiceSubscriptionKey(p);
+                    if (directoryFilters.subscription === 'paying') return key === 'active' || key === 'past_due';
+                    return key === directoryFilters.subscription;
+                });
+            }
+            if (directoryFilters.trial_window === '14') visible = visible.filter(p => trialEndsWithinDays(p, 14));
+            if (directoryFilters.storage) {
+                visible = visible.filter(p => {
+                    const st = (p.storage && p.storage.status) || 'uncalculated';
+                    if (directoryFilters.storage === 'attention') return st === 'partial' || st === 'error';
+                    return st === directoryFilters.storage;
+                });
+            }
+            if (directoryFilters.integration) visible = visible.filter(p => ((p.integration_health || {}).state || 'not_configured') === directoryFilters.integration);
+            if (directoryFilters.activity) visible = visible.filter(p => directoryFilters.activity === 'active30' ? practiceActivityWithin30(p) : !practiceActivityWithin30(p));
+            if (directoryFilters.demo) visible = visible.filter(p => directoryFilters.demo === 'only' ? !!p.is_demo : !p.is_demo);
+            if (directoryFilters.registered === '30d') {
+                const cutoff = Date.now() - 30*24*60*60*1000;
+                visible = visible.filter(p => {
+                    const ts = new Date(String(p.created_at || '').replace(' ', 'T'));
+                    return !isNaN(ts) && ts.getTime() >= cutoff;
                 });
             }
             return visible;
@@ -1395,9 +1717,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
         function updateStats() {
             const totalLabel = document.getElementById('totalPracticesLabel');
             if (totalLabel) {
-                totalLabel.textContent = currentView === 'hidden'
-                    ? t('admin_practices.view_hidden')
-                    : t('admin_practices.view_all');
+                totalLabel.textContent = visibilityModeTitle();
             }
             const visible = visiblePractices();
             const total = visible.length;
@@ -1412,67 +1732,50 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
         
         function renderPractices() {
-            const visible = visiblePractices();
+            const visible = sortedPractices(visiblePractices());
             if (visible.length === 0) {
                 document.getElementById('practicesTableBody').innerHTML =
                     '<div class="empty-state">' + t('admin_practices.no_practices_view') + '</div>';
+                syncDirectoryUrl();
                 return;
             }
 
-            let html = '<table class="practices-table"><thead><tr>' +
-                '<th class="col-practice">' + t('admin_practices.table_practice_name') + '</th>' +
-                '<th class="col-account">Account</th>' +
-                '<th class="col-usage">Usage</th>' +
+            let html = '<div class="directory-table-wrap"><table class="practices-table"><thead><tr>' +
+                '<th class="col-practice">' + directorySortLink('name', 'Practice') + '</th>' +
+                '<th class="col-subscription">' + directorySortLink('subscription', 'Subscription') + '</th>' +
+                '<th class="col-trial">' + directorySortLink('trial', 'Trial expires') + '</th>' +
+                '<th class="col-users">' + directorySortLink('users', 'Users') + '</th>' +
+                '<th class="col-cases">' + directorySortLink('cases', 'Total cases') + '</th>' +
+                '<th class="col-login">' + directorySortLink('login', 'Last login') + '</th>' +
+                '<th class="col-storage">' + directorySortLink('storage', 'Storage') + '</th>' +
+                '<th class="col-integration">' + directorySortLink('integration', 'Integrations') + '</th>' +
                 '<th class="col-actions">' + t('admin_practices.table_actions') + '</th>' +
                 '</tr></thead><tbody>';
 
             visible.forEach(practice => {
                 const isActive = practice.is_active === true || practice.is_active === '1' || practice.is_active === 1;
-                const statusClass = isActive ? 'active' : 'inactive';
                 const statusText = isActive ? t('admin_practices.status_active') : t('admin_practices.status_inactive');
-
                 const sub = practice.subscription || {};
                 const subscriptionStatusClass = adminSubscriptionStatusClass(sub.status);
                 const subscriptionStatusText = escapeHtml(sub.status_display || t('admin_practices.no_subscription'));
-
-                let accountDetailRaw;
-                let accountDetailClass = '';
-                if (!sub.has_subscription) {
-                    accountDetailRaw = subscriptionStatusText;
-                } else if (sub.is_trialing || sub.status === 'trial_expired') {
-                    accountDetailRaw = escapeHtml(sub.trial_line || '');
-                    accountDetailClass = sub.trial_class || '';
-                } else if (sub.plan_display && sub.plan_display !== '—') {
-                    accountDetailRaw = escapeHtml(sub.plan_display) + ' · ' + subscriptionStatusText;
-                } else {
-                    accountDetailRaw = subscriptionStatusText;
-                }
-
-                const accountDetailTitle = accountDetailRaw.replace(/"/g, '&quot;');
-
+                const planText = (sub.effective_plan_display || sub.plan_display || '—') + (sub.plan_override_display ? ' · override' : '');
+                const trialLineRaw = (sub.is_trialing || sub.status === 'trial_expired') ? (sub.trial_line || '') : '';
+                const trialLine = trialLineRaw.replace(/^Trial\s*[·-]\s*/, '');
                 const userCount = practice.user_count || 0;
-                const totalCases = practice.adoption?.total_cases || 0;
-                const userLabel = userCount === 1 ? '1 user' : userCount + ' users';
-                const caseLabel = totalCases === 1 ? '1 case' : totalCases + ' cases';
-                const usagePrimaryText = userLabel + ' · ' + caseLabel;
-                const usagePrimaryTitle = escapeHtml(usagePrimaryText).replace(/"/g, '&quot;');
-
-                // Most recent login among the practice's members (account
-                // level — not proof of access to this specific practice).
+                const totalCases = (practice.case_metrics && practice.case_metrics.total_cases) || practice.adoption?.total_cases || 0;
                 const lastLoginRaw = practice.adoption?.last_login || null;
                 const lastLogin = formatPracticeLastLogin(lastLoginRaw);
-                const lastLoginTitle = lastLoginRaw
-                    ? escapeHtml(lastLogin.title + ' — ' + t('admin_practices.last_login_member_hint'))
-                    : escapeHtml(lastLogin.title);
-
-                const practiceNameRaw = practice.practice_name || practice.legal_name || t('admin_practices.unnamed');
-                const practiceName = escapeHtml(practiceNameRaw).replace(/'/g, "\\'");
-                const practiceTitle = escapeHtml(practiceNameRaw).replace(/"/g, '&quot;');
+                const practiceNameRaw = practice.practice_name || practice.display_name || practice.legal_name || t('admin_practices.unnamed');
+                const practiceName = escapeHtml(practiceNameRaw).replace(/'/g, "\'");
                 const legalNameRaw = practice.legal_name || '';
                 const legalName = legalNameRaw && legalNameRaw !== practiceNameRaw ? escapeHtml(legalNameRaw) : '';
-                const legalNameTitle = legalName ? escapeHtml(legalNameRaw).replace(/"/g, '&quot;') : '';
-                const countryLine = '<small class="practice-country">' + countryChip(practice.country_code) + '</small>';
-                const selectedClass = selectedPracticeId === practice.id ? 'selected' : '';
+                const storageState = (practice.storage && practice.storage.status) || 'uncalculated';
+                const storageText = (practice.storage && practice.storage.total_bytes !== null && practice.storage.total_bytes !== undefined)
+                    ? formatStorageBytes(practice.storage.total_bytes)
+                    : (storageState === 'uncalculated' ? 'Uncalculated' : storageState);
+                const integration = practice.integration_health || {};
+                const integrationState = integration.state || 'not_configured';
+                const integrationClass = integrationState === 'issue' ? 'integration-issue' : (integrationState === 'degraded' ? 'integration-degraded' : (integrationState === 'healthy' ? 'integration-healthy' : 'integration-neutral'));
 
                 const reactivateItem = !isActive
                     ? '<button type="button" class="action-menu-item" role="menuitem" onclick="reactivatePractice(' + practice.id + ', \'' + practiceName + '\'); closeAllActionsMenus();">' + t('admin_practices.reactivate_button') + '</button>'
@@ -1484,34 +1787,33 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     ? '<button type="button" class="action-menu-item" role="menuitem" onclick="confirmUnhidePractice(' + practice.id + ', \'' + practiceName + '\'); closeAllActionsMenus();">' + t('admin_practices.unhide_button') + '</button>'
                     : '<button type="button" class="action-menu-item" role="menuitem" onclick="confirmHidePractice(' + practice.id + ', \'' + practiceName + '\'); closeAllActionsMenus();">' + t('admin_practices.hide_button') + '</button>';
 
-                html += '<tr class="practice-row ' + selectedClass + '" onclick="selectPractice(' + practice.id + ')" data-practice-id="' + practice.id + '">' +
+                html += '<tr class="practice-row" onclick="selectPractice(' + practice.id + ')" data-practice-id="' + practice.id + '">' +
                     '<td class="col-practice">' +
-                        '<strong class="practice-name" title="' + practiceTitle + '">' + escapeHtml(practiceNameRaw) + '</strong>' +
-                        (practice.fabg_pilot ? ' <span class="fabg-badge" title="' + t('admin_practices.fabg_badge') + '">' + t('admin_practices.fabg_badge') + '</span>' : '') +
-                        (legalName ? '<small class="practice-legal" title="' + legalNameTitle + '">' + legalName + '</small>' : '') +
-                        countryLine +
+                        '<div class="practice-meta"><strong class="practice-name" title="' + escapeHtml(practiceNameRaw).replace(/"/g, '&quot;') + '">' + escapeHtml(practiceNameRaw) + '</strong>' +
+                        (practice.fabg_pilot ? '<span class="fabg-badge" title="' + t('admin_practices.fabg_badge') + '">FABG</span>' : '') + '</div>' +
+                        '<span class="secondary">' + countryChip(practice.country_code) + ' · ' + escapeHtml(statusText) + (legalName ? ' · ' + legalName : '') + '</span>' +
                     '</td>' +
-                    '<td class="col-account">' +
-                        '<span class="status-badge ' + statusClass + '">' + statusText + '</span>' +
-                        '<small class="account-detail ' + accountDetailClass + '" title="' + accountDetailTitle + '">' + escapeHtml(accountDetailRaw) + '</small>' +
-                    '</td>' +
-                    '<td class="col-usage">' +
-                        '<div class="usage-primary" title="' + usagePrimaryTitle + '">' + usagePrimaryText + '</div>' +
-                        '<div class="usage-secondary" title="' + lastLoginTitle + '">Last Login: ' + escapeHtml(lastLogin.text) + '</div>' +
-                    '</td>' +
+                    '<td class="col-subscription"><span class="status-badge ' + subscriptionStatusClass + '">' + subscriptionStatusText + '</span>' +
+                        '<span class="secondary" title="' + escapeHtml(planText).replace(/"/g, '&quot;') + '">' + escapeHtml(planText) + '</span></td>' +
+                    '<td class="col-trial">' + (sub.trial_ends_at ? escapeHtml(formatDate(sub.trial_ends_at)) : '—') +
+                        (trialLine ? '<span class="secondary" title="' + escapeHtml(trialLineRaw).replace(/"/g, '&quot;') + '">' + escapeHtml(trialLine) + '</span>' : '') + '</td>' +
+                    '<td class="col-users">' + userCount + '</td>' +
+                    '<td class="col-cases">' + totalCases + '</td>' +
+                    '<td class="col-login" title="Account-wide member login, not proof of practice access">' + escapeHtml(lastLogin.text) + '</td>' +
+                    '<td class="col-storage">' + (storageState === 'uncalculated' ? '<span class="neutral-badge">Not measured</span>' : escapeHtml(storageText)) + '</td>' +
+                    '<td class="col-integration" title="' + escapeHtml(integration.label || 'Not configured') + '"><span class="neutral-badge ' + integrationClass + '">' + escapeHtml(integration.label === 'Not configured' ? 'No integration' : (integration.label || 'No integration')) + '</span></td>' +
                     '<td class="col-actions" onclick="event.stopPropagation()">' +
-                        '<button class="action-btn actions-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' + practiceName + '" onclick="toggleActionsMenu(event, ' + practice.id + ')">' + t('admin_practices.table_actions') + '</button>' +
+                        '<button class="action-btn actions-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Actions for ' + practiceName + '" onclick="toggleActionsMenu(event, ' + practice.id + ')">⋯</button>' +
                         '<div class="actions-menu" id="actionsMenu-' + practice.id + '" role="menu" aria-label="Actions for ' + practiceName + '">' +
-                            reactivateItem +
-                            deactivateItem +
-                            hideUnhideItem +
+                            reactivateItem + deactivateItem + hideUnhideItem +
                         '</div>' +
                     '</td>' +
                     '</tr>';
             });
 
-            html += '</tbody></table>';
+            html += '</tbody></table></div>';
             document.getElementById('practicesTableBody').innerHTML = html;
+            syncDirectoryUrl();
         }
 
         function toggleActionsMenu(event, practiceId) {
@@ -1541,8 +1843,113 @@ $userEmail = $_SESSION['user_email'] ?? '';
             }
         });
 
+        let settingsDirty = false;
+        function markSettingsDirty() {
+            if (currentDetailTab === 'settings') settingsDirty = true;
+        }
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.closest && e.target.closest('#detailContent')) markSettingsDirty();
+        });
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.closest && e.target.closest('#detailContent')) markSettingsDirty();
+        });
+        function confirmDiscardSettingsChanges() {
+            if (!settingsDirty) return true;
+            return confirm('You have unsaved settings changes. Discard them and switch practices?');
+        }
+        function orderedDirectoryPractices() {
+            return sortedPractices(visiblePractices());
+        }
+        function practicePosition(practiceId) {
+            const rows = orderedDirectoryPractices();
+            const idx = rows.findIndex(p => parseInt(p.id, 10) === parseInt(practiceId, 10));
+            return { rows: rows, index: idx, total: rows.length };
+        }
+        function navigateToPractice(practiceId) {
+            if (parseInt(practiceId, 10) === parseInt(selectedPracticeId || 0, 10)) return;
+            if (!confirmDiscardSettingsChanges()) return;
+            settingsDirty = false;
+            selectPractice(parseInt(practiceId, 10));
+        }
+        function navigatePractice(delta) {
+            const pos = practicePosition(selectedPracticeId);
+            const next = pos.index + delta;
+            if (pos.index < 0 || next < 0 || next >= pos.rows.length) return;
+            navigateToPractice(pos.rows[next].id);
+        }
+        function renderPracticeSwitcherResults() {
+            const input = document.getElementById('practiceSwitcherInput');
+            const results = document.getElementById('practiceSwitcherResults');
+            if (!input || !results) return;
+            const q = (input.value || '').trim().toLowerCase();
+            const searchPool = q
+                ? practices.slice().sort((a, b) => String(a.practice_name || a.legal_name || '').localeCompare(String(b.practice_name || b.legal_name || '')))
+                : orderedDirectoryPractices();
+            const rows = searchPool.filter(p => {
+                if (!q) return true;
+                return [p.id, p.practice_name, p.display_name, p.legal_name, p.subscription && p.subscription.owner_email].filter(Boolean).join(' ').toLowerCase().indexOf(q) !== -1;
+            }).slice(0, 30);
+            results.innerHTML = rows.length ? rows.map(p =>
+                '<button type="button" class="practice-option" data-id="' + p.id + '" onclick="navigateToPractice(' + p.id + ')">' +
+                '<strong>' + escapeHtml(p.practice_name || p.display_name || p.legal_name || ('Practice #' + p.id)) + '</strong>' +
+                '<small>#' + p.id + ' · ' + escapeHtml((p.subscription && p.subscription.status_display) || 'No subscription') + '</small></button>'
+            ).join('') : '<div class="empty-state" style="padding:12px">No matching practices found.</div>';
+            results.classList.add('active');
+        }
+        document.addEventListener('focusin', function(e) {
+            if (e.target && e.target.id === 'practiceSwitcherInput') {
+                e.target.select();
+                renderPracticeSwitcherResults();
+            }
+        });
+        document.addEventListener('input', function(e) {
+            if (e.target && e.target.id === 'practiceSwitcherInput') renderPracticeSwitcherResults();
+        });
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest || !e.target.closest('.practice-switcher')) {
+                const results = document.getElementById('practiceSwitcherResults');
+                if (results) results.classList.remove('active');
+            }
+        });
+
+        function closePracticeDetail() {
+            if (!confirmDiscardSettingsChanges()) return;
+            settingsDirty = false;
+            selectedPracticeId = null;
+            const grid = document.querySelector('.main-content-grid');
+            if (grid) grid.classList.remove('detail-open');
+            const stats = document.getElementById('statsGrid');
+            if (stats) stats.style.display = '';
+            const scrollY = parseInt(sessionStorage.getItem('adminPracticeDirectoryScroll') || '0', 10);
+            if (scrollY > 0) requestAnimationFrame(() => window.scrollTo(0, scrollY));
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('practice_id');
+                url.searchParams.delete('tab');
+                if (practiceSearch) url.searchParams.set('q', practiceSearch); else url.searchParams.delete('q');
+                Object.keys(directoryFilters).forEach(k => { if (directoryFilters[k]) url.searchParams.set(k, directoryFilters[k]); else url.searchParams.delete(k); });
+                url.searchParams.set('sort', directorySort.key);
+                url.searchParams.set('dir', directorySort.dir);
+                if (currentView === 'hidden') url.searchParams.set('view', 'hidden'); else url.searchParams.delete('view');
+                if (directoryIncludeHidden) url.searchParams.set('include_hidden', '1'); else url.searchParams.delete('include_hidden');
+                history.replaceState(null, '', url.toString());
+            } catch (e) {}
+        }
+
         function selectPractice(practiceId) {
             selectedPracticeId = practiceId;
+            const grid = document.querySelector('.main-content-grid');
+            if (grid) grid.classList.add('detail-open');
+            const stats = document.getElementById('statsGrid');
+            if (stats) stats.style.display = 'none';
+            try { sessionStorage.setItem('adminPracticeDirectoryScroll', String(window.scrollY || 0)); } catch (e) {}
+            window.scrollTo(0, 0);
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('practice_id', practiceId);
+                url.searchParams.set('tab', currentDetailTab || 'summary');
+                history.replaceState(null, '', url.toString());
+            } catch (e) {}
             
             // Update row selection
             document.querySelectorAll('.practice-row').forEach(row => {
@@ -1564,24 +1971,37 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 ? escapeHtml(sub.status_display || '')
                 : escapeHtml(t('admin_practices.no_subscription'));
 
+            const pos = practicePosition(practiceId);
+            const positionText = pos.index >= 0 ? (pos.index + 1) + ' of ' + pos.total : 'Outside current filter';
+            const hasPrev = pos.index > 0;
+            const hasNext = pos.index >= 0 && pos.index < pos.rows.length - 1;
+            const detailSubtitle = (isActive ? t('admin_practices.status_active') : t('admin_practices.status_inactive')) +
+                ' • ' + (practice.user_count || 0) + ' users • ' + (((practice.case_metrics || {}).total_cases) || practice.adoption?.total_cases || 0) + ' cases' +
+                (subStatusText ? ' • ' + subStatusText : '');
+
             document.getElementById('detailPanel').innerHTML =
                 '<div class="detail-panel-header">' +
-                    '<div style="display: flex; justify-content: space-between; align-items: flex-start;">' +
-                        '<div>' +
-                            '<h3>' + escapeHtml(practice.practice_name || practice.legal_name || t('admin_practices.unnamed')) + '</h3>' +
-                            '<div class="subtitle">' + (isActive ? '✅ ' + t('admin_practices.status_active') : '❌ ' + t('admin_practices.status_inactive')) + ' • ' + (practice.user_count || 0) + ' ' + t('admin_practices.table_users').toLowerCase() + ' • ' + (practice.case_count || 0) + ' ' + t('navigation.cases').toLowerCase() + (subStatusText ? ' • ' + subStatusText : '') + '</div>' +
+                    '<div class="detail-nav-row">' +
+                        '<div class="practice-switcher">' +
+                            '<input type="text" id="practiceSwitcherInput" autocomplete="off" aria-label="Search and switch practice" value="' + escapeHtml(practice.practice_name || practice.legal_name || t('admin_practices.unnamed')).replace(/"/g, '&quot;') + '">' +
+                            '<div class="practice-switcher-results" id="practiceSwitcherResults"></div>' +
                         '</div>' +
-                        '<button class="action-btn primary" onclick="printPracticeDetails(' + practiceId + ')" style="flex-shrink: 0;">🖨️ ' + t('admin_practices.print') + '</button>' +
+                        '<div class="detail-position">' + escapeHtml(positionText) + '</div>' +
+                        '<div class="detail-actions">' +
+                            '<button class="action-btn" ' + (hasPrev ? '' : 'disabled ') + 'onclick="navigatePractice(-1)">← Previous</button>' +
+                            '<button class="action-btn" ' + (hasNext ? '' : 'disabled ') + 'onclick="navigatePractice(1)">Next →</button>' +
+                            '<button class="action-btn" onclick="closePracticeDetail()">Directory</button>' +
+                            '<button class="action-btn primary" onclick="printPracticeDetails(' + practiceId + ')">🖨️ ' + t('admin_practices.print') + '</button>' +
+                        '</div>' +
                     '</div>' +
+                    '<div class="subtitle" style="margin-top:8px">' + escapeHtml(detailSubtitle) + '</div>' +
                 '</div>' +
                 '<div class="detail-tabs">' +
-                    detailTabButton('settings', practiceId) +
+                    detailTabButton('summary', practiceId) +
                     detailTabButton('users', practiceId) +
-                    detailTabButton('subscription', practiceId) +
-                    detailTabButton('usage', practiceId) +
-                    detailTabButton('compliance', practiceId) +
-                    detailTabButton('phi', practiceId) +
-                    detailTabButton('agreements', practiceId) +
+                    detailTabButton('settings', practiceId) +
+                    detailTabButton('integrations', practiceId) +
+                    detailTabButton('audit', practiceId) +
                 '</div>' +
                 '<div class="detail-content" id="detailContent">' +
                     '<div class="loading">' + t('common.loading') + '</div>' +
@@ -1592,18 +2012,17 @@ $userEmail = $_SESSION['user_email'] ?? '';
         }
 
         const DETAIL_TAB_LABELS = {
-            settings: 'admin_practices.tabs_settings',
+            summary: 'admin_practices.tabs_summary',
             users: 'admin_practices.tabs_users',
-            subscription: 'admin_practices.tabs_subscription',
-            usage: 'admin_practices.tabs_usage',
-            compliance: 'admin_practices.tabs_compliance',
-            phi: 'admin_practices.tabs_phi_log',
-            agreements: 'admin_practices.tabs_agreements'
+            settings: 'admin_practices.tabs_settings',
+            integrations: 'admin_practices.tabs_integrations',
+            audit: 'admin_practices.tabs_compliance'
         };
 
         function detailTabButton(tab, practiceId) {
             const active = tab === currentDetailTab ? ' active' : '';
-            return '<button class="detail-tab' + active + '" onclick="showTab(\'' + tab + '\', ' + practiceId + ', this)">' + t(DETAIL_TAB_LABELS[tab]) + '</button>';
+            const label = DETAIL_TAB_LABELS[tab].indexOf('admin_practices.') === 0 ? t(DETAIL_TAB_LABELS[tab]) : DETAIL_TAB_LABELS[tab];
+            return '<button class="detail-tab' + active + '" data-tab="' + tab + '" onclick="showTab(this.dataset.tab, ' + practiceId + ', this)">' + escapeHtml(label) + '</button>';
         }
 
         // Switch the active detail tab without changing practices
@@ -1621,30 +2040,29 @@ $userEmail = $_SESSION['user_email'] ?? '';
 
         function showTab(tab, practiceId, btn) {
             currentDetailTab = tab;
+            try { const url=new URL(window.location.href); url.searchParams.set('tab',tab); history.replaceState(null,'',url.toString()); } catch(e) {}
             document.querySelectorAll('.detail-tab').forEach(b => b.classList.remove('active'));
             if (btn) btn.classList.add('active');
             loadTabByName(tab, practiceId);
         }
 
-        const DETAIL_TABS = ['settings', 'users', 'subscription', 'usage', 'compliance', 'phi', 'agreements'];
+        const DETAIL_TABS = ['summary', 'users', 'settings', 'integrations', 'audit'];
 
         function loadTabByName(tab, practiceId) {
             document.getElementById('detailContent').innerHTML = '<div class="loading">' + t('common.loading') + '</div>';
 
-            if (tab === 'compliance') {
-                loadComplianceTab(practiceId);
+            if (tab === 'summary') {
+                loadSummaryTab(practiceId);
             } else if (tab === 'usage') {
-                loadAdoptionTab(practiceId);
-            } else if (tab === 'subscription') {
-                loadSubscriptionTab(practiceId);
-            } else if (tab === 'phi') {
-                loadPHITab(practiceId);
+                loadSummaryTab(practiceId);
+            } else if (tab === 'integrations') {
+                loadIntegrationsTab(practiceId);
+            } else if (tab === 'audit') {
+                loadAuditTab(practiceId);
             } else if (tab === 'users') {
                 loadUsersTab(practiceId);
             } else if (tab === 'settings') {
                 loadSettingsTab(practiceId);
-            } else if (tab === 'agreements') {
-                loadAgreementsTab(practiceId);
             }
         }
 
@@ -1764,22 +2182,207 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     '<h4>⚠️ Data Retention</h4>' +
                     '<p><strong>Deactivated:</strong> ' + formatDate(compliance.deactivated_at) + '</p>' +
                     '<p><strong>Deletion Eligible:</strong> ' + formatDate(compliance.data_deletion_eligible_at) + '</p>' +
+                    (compliance.can_delete ? '<button type="button" class="action-btn danger" onclick="confirmPermanentPracticeDeletion()">Permanently Delete Practice</button>' : '') +
                     '</div>';
             }
             
             document.getElementById('detailContent').innerHTML = html;
         }
 
-        function loadSubscriptionTab(practiceId) {
+
+        function loadIntegrationsTab(practiceId) {
+            loadTab('api/admin-practices.php?action=integration_detail&practice_id=' + practiceId, data => renderIntegrationsTab(data.providers || {}, data.entitled), 'integrations', practiceId);
+        }
+
+        function integrationProviderLabel(provider) {
+            const labels = { open_dental: 'Open Dental', ds_core: 'DS Core', medit: 'Medit' };
+            if (labels[provider]) return labels[provider];
+            return String(provider || '').replace(/_/g, ' ').replace(/w/g, ch => ch.toUpperCase());
+        }
+
+        function renderIntegrationsTab(providers, entitled) {
+            const row = (label, value) => '<div class="compliance-detail"><div class="label">' + escapeHtml(label) + '</div><div class="value">' + (value !== null && value !== undefined && value !== '' ? escapeHtml(String(value)) : '—') + '</div></div>';
+            let html = '<div class="consent-note" style="margin-bottom:12px;">Non-sensitive operational projection only; credentials, tokens and customer data are never exposed.</div>';
+            const keys = Object.keys(providers || {}).filter(k => k !== '_default');
+            if (!keys.length) {
+                html += '<div class="empty-state">' + (entitled ? 'No integration is configured for this practice.' : 'Integrations are not available on this plan.') + '</div>';
+                document.getElementById('detailContent').innerHTML = html;
+                return;
+            }
+            keys.forEach(provider => {
+                const it = providers[provider] || {};
+                const conn = it.connection || {};
+                html += '<h4 style="margin:18px 0 10px;">' + escapeHtml(integrationProviderLabel(provider)) + '</h4><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">';
+                html += row('Connection state', it.state || conn.status || '—');
+                html += row('Included on plan', it.entitled ? 'Yes' : 'No');
+                html += row('Automatic updates', it.auto_updates_active ? 'Active' : 'Not active');
+                html += row('Remote sync health', it.sync_status || 'unknown');
+                html += row('Last successful sync', conn.last_success_at ? formatDateTime(conn.last_success_at) : (it.last_success_at ? formatDateTime(it.last_success_at) : '—'));
+                html += row('Last event received', it.last_event_received_at ? formatDateTime(it.last_event_received_at) : '—');
+                html += row('Last case import/update', it.last_case_write_at ? formatDateTime(it.last_case_write_at) : '—');
+                html += row('Cases imported', it.cases_imported || 0);
+                html += row('Failed events (30d)', it.failed_events || 0);
+                html += row('Pending reconciliations', it.pending_reconciliations || 0);
+                html += row('Last error', conn.last_error || it.last_error || '—');
+                if (!it.entitled && conn.status) {
+                    const connLabels = { active: 'Connected', pending: 'Pending verification', error: 'Error', disabled: 'Disabled' };
+                    html += row('Connection before downgrade', connLabels[conn.status] || conn.status);
+                }
+                const dr = it.delete_reconciliation;
+                if (dr) {
+                    html += row('Deletion reconcile: last run', dr.last_run_at ? formatDateTime(dr.last_run_at) : '—');
+                    html += row('Deletion reconcile: last sweep completed', dr.last_completed_at ? formatDateTime(dr.last_completed_at) : '—');
+                    html += row('Deletion reconcile: checked/missing/confirmed', String(dr.last_checked || 0) + ' / ' + String(dr.last_missing || 0) + ' / ' + String(dr.last_confirmed || 0));
+                    html += row('Deletion reconcile: confirmed total', String(dr.total_confirmed || 0));
+                    if (dr.resume_at) html += row('Deletion reconcile: deferred until', formatDateTime(dr.resume_at));
+                    if (dr.last_error) html += row('Deletion reconcile: last error', dr.last_error);
+                }
+                html += '</div>';
+                if (conn.id) {
+                    const chan = it.notification_channel === 'internal' ? 'internal' : 'external';
+                    const nextChan = chan === 'internal' ? 'external' : 'internal';
+                    html += '<div class="compliance-detail" style="margin-top:12px;"><div class="label">Ops notification channel</div><div class="value">' + escapeHtml(chan) + ' <button type="button" class="action-btn" style="margin-left:8px;" data-channel="' + nextChan + '" onclick="setIntegrationNotificationChannel(' + conn.id + ', this.dataset.channel)">' + (chan === 'internal' ? 'Restore external alerts' : 'Suppress external alerts') + '</button></div></div>';
+                }
+                if (it.open_alerts && it.open_alerts.length) {
+                    html += '<h5 style="margin:12px 0 6px;">Open alerts</h5><ul>' + it.open_alerts.map(a => '<li><strong>' + escapeHtml(a.title || 'Alert') + '</strong> — ' + escapeHtml(a.message || '') + '</li>').join('') + '</ul>';
+                }
+            });
+            document.getElementById('detailContent').innerHTML = html;
+        }
+
+        function loadAuditTab(practiceId) {
+            loadTab('api/admin-practices.php?action=compliance&practice_id=' + practiceId, data => {
+                renderComplianceTab(data.compliance || {});
+                const base = document.getElementById('detailContent').innerHTML;
+                document.getElementById('detailContent').innerHTML = base +
+                    '<h4 style="margin:22px 0 10px;">PHI access log</h4><div id="auditPhi"><div class="loading">' + t('common.loading') + '</div></div>' +
+                    '<h4 style="margin:22px 0 10px;">Agreement acceptance evidence</h4><div id="auditAgreements"><div class="loading">' + t('common.loading') + '</div></div>';
+                populateAuditSections(practiceId);
+            }, 'audit', practiceId);
+        }
+
+        function populateAuditSections(practiceId) {
+            fetch('api/admin-practices.php?action=phi_log&practice_id=' + practiceId + '&limit=100', { credentials:'same-origin' })
+                .then(r => r.json()).then(data => {
+                    const el = document.getElementById('auditPhi'); if (!el) return;
+                    const log = data.log || [];
+                    if (!log.length) { el.innerHTML = '<div class="empty-state">No PHI access records found.</div>'; return; }
+                    let h = '<table class="phi-log-table"><thead><tr><th>Date/Time</th><th>User</th><th>Action</th><th>Case</th><th>IP</th></tr></thead><tbody>';
+                    log.forEach(entry => {
+                        const type = (entry.access_type || '').replace(/_/g,' ');
+                        h += '<tr><td>' + formatDateTime(entry.accessed_at) + '</td><td>' + escapeHtml(entry.user_email || 'Unknown') + '</td><td>' + escapeHtml(type) + '</td><td title="' + escapeHtml(entry.case_id || '') + '">' + escapeHtml((entry.case_id || '—').substring(0,8)) + '</td><td>' + escapeHtml(entry.ip_address || '—') + '</td></tr>';
+                    });
+                    el.innerHTML = h + '</tbody></table>';
+                }).catch(() => { const el=document.getElementById('auditPhi'); if(el) el.innerHTML='<div class="empty-state">Failed to load PHI log.</div>'; });
+
+            fetch('api/admin-practices.php?action=agreement_acceptances&practice_id=' + practiceId, { credentials:'same-origin' })
+                .then(r => r.json()).then(data => {
+                    const el = document.getElementById('auditAgreements'); if (!el) return;
+                    const rows = data.acceptances || [];
+                    if (!rows.length) { el.innerHTML = '<div class="empty-state">No agreement acceptances recorded.</div>'; return; }
+                    let h = '<table class="data-table" style="width:100%"><thead><tr><th>Accepted at</th><th>Agreement</th><th>Version</th><th>Lang</th><th>Signer</th><th>Accepted by</th><th></th></tr></thead><tbody>';
+                    rows.forEach(a => {
+                        h += '<tr><td>' + escapeHtml(a.accepted_at || '') + '</td><td>' + escapeHtml(a.agreement_id || '') + '</td><td>' + escapeHtml(a.document_version || '') + '</td><td>' + escapeHtml(a.document_language || '') + '</td><td>' + escapeHtml([a.signer_name,a.signer_title].filter(Boolean).join(' — ')) + '</td><td>' + escapeHtml(a.user_email || a.user_name || '') + '</td><td><button type="button" class="action-btn" onclick="viewAcceptanceDocument(' + a.id + ')">View</button></td></tr>';
+                    });
+                    el.innerHTML = h + '</tbody></table>';
+                }).catch(() => { const el=document.getElementById('auditAgreements'); if(el) el.innerHTML='<div class="empty-state">Failed to load agreements.</div>'; });
+        }
+
+        function loadSummaryTab(practiceId) {
             const practice = practices.find(p => p.id === practiceId);
             if (!practice) {
                 document.getElementById('detailContent').innerHTML = '<div class="empty-state">Practice not found</div>';
                 return;
             }
-            renderSubscriptionTab(practice.subscription || {}, practice.integration || null);
+            renderSummaryTab(practice);
+            fetch('api/admin-practices.php?action=adoption&practice_id=' + practiceId, { credentials: 'same-origin' })
+                .then(r => r.json())
+                .then(data => {
+                    if (practiceId !== selectedPracticeId || currentDetailTab !== 'summary') return;
+                    if (data && data.success) populateSummaryAdoption(data.adoption || {});
+                })
+                .catch(() => {});
+            loadStorageUsage(practiceId);
         }
 
-        function renderSubscriptionTab(subscription, integration) {
+        function summaryRow(label, value) {
+            return '<div class="summary-item"><div class="label">' + escapeHtml(label) + '</div><div class="value">' +
+                (value !== null && value !== undefined && value !== '' ? value : '—') + '</div></div>';
+        }
+
+        function renderSummaryTab(practice) {
+            const sub = practice.subscription || {};
+            const escv = v => escapeHtml(v == null ? '' : String(v));
+            const effectivePlan = (sub.effective_plan_display || sub.plan_display || '—') + (sub.plan_override_display ? ' (override)' : '');
+            const actions = [];
+            if (sub.is_trialing) actions.push('<button class="action-btn primary" onclick="openExtendTrialModal()">' + t('admin_practices.extend_trial_button') + '</button>');
+            if (sub.owner_user_id) actions.push('<button class="action-btn" onclick="openPlanOverrideModal()">' + t('admin_practices.plan_override_button') + '</button>');
+
+            let html = '';
+            html += '<section class="summary-section"><h4>Practice identity & ownership</h4><div class="summary-grid">' +
+                summaryRow('Practice', escv(practice.practice_name || practice.display_name || practice.legal_name || '—')) +
+                summaryRow('Practice ID', escv(practice.id)) +
+                summaryRow('Legal name', escv(practice.legal_name || '—')) +
+                summaryRow('Country', practice.country_code ? escv(practice.country_code) : '<span class="text-muted">Not set</span>') +
+                summaryRow('Owner', escv(sub.owner_email || '—')) +
+                summaryRow('Registered', practice.created_at ? escv(formatDate(practice.created_at)) : '—') +
+                summaryRow('Administrative status', practice.is_active ? 'Active' : 'Inactive') +
+                summaryRow('FABG pilot', practice.fabg_pilot ? 'Enabled' : 'Not enabled') +
+                '</div></section>';
+
+            html += '<section class="summary-section"><h4>Subscription & trial</h4><div class="summary-grid">' +
+                summaryRow('Purchased plan', escv(sub.plan_display || '—')) +
+                summaryRow('Effective plan', escv(effectivePlan)) +
+                summaryRow('Subscription status', escv(sub.status_display || 'No subscription')) +
+                summaryRow('Trial status', escv(sub.trial_status || (sub.has_subscription ? 'Not on trial' : '—'))) +
+                summaryRow('Trial ends', sub.trial_ends_at ? escv(formatDate(sub.trial_ends_at)) : '—') +
+                summaryRow('Trial remaining', escv(sub.trial_time_remaining || sub.trial_display || '—')) +
+                summaryRow('Billing interval', escv(sub.billing_interval || '—')) +
+                summaryRow('Practices using subscription', escv(sub.owned_practice_count || '—')) +
+                '</div>' +
+                (actions.length ? '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' + actions.join('') + '</div>' : '') +
+                '<details class="summary-details"><summary>Billing identifiers</summary><div class="summary-grid" style="margin-top:8px">' +
+                summaryRow('Stripe customer', escv(sub.stripe_customer_id || '—')) +
+                summaryRow('Stripe subscription', escv(sub.stripe_subscription_id || '—')) +
+                summaryRow('Current period ends', sub.current_period_ends_at ? escv(formatDate(sub.current_period_ends_at)) : '—') +
+                summaryRow('Cancel at period end', sub.cancel_at_period_end ? 'Yes' : 'No') +
+                '</div></details></section>';
+
+            html += '<section class="summary-section"><h4>Adoption & activity</h4><div id="summaryAdoption"><div class="summary-grid">' +
+                summaryRow('Users', escv(practice.user_count || 0)) +
+                summaryRow('Last practice-specific activity', practice.last_practice_activity_at ? escv(formatDateTime(practice.last_practice_activity_at)) : 'Never') +
+                summaryRow('Account-wide last member login', practice.adoption && practice.adoption.last_login ? escv(formatDateTime(practice.adoption.last_login)) : 'Never') +
+                '</div><div class="text-muted" style="font-size:.78rem;margin-top:5px">Practice activity is case/workflow activity in this practice; login is an account-wide signal.</div></div></section>';
+
+            const cm = practice.case_metrics || {};
+            html += '<section class="summary-section"><h4>Case counts</h4><div class="summary-grid">' +
+                summaryRow('Active cases', escv(practice.active_cases ?? cm.active_cases ?? 0)) +
+                summaryRow('Delivered cases', escv(practice.delivered_cases ?? cm.delivered_cases ?? 0)) +
+                summaryRow('Archived cases', escv(practice.archived_cases ?? cm.archived_cases ?? 0)) +
+                summaryRow('Total cases', escv(cm.total_cases ?? practice.adoption?.total_cases ?? 0)) +
+                summaryRow('Created last 30 days', escv(practice.created_last_30_days ?? cm.created_last_30_days ?? 0)) +
+                '</div></section>';
+
+            html += '<section class="summary-section"><h4>Storage usage & measurement</h4><div id="storageUsageSection"><div class="loading">' + t('common.loading') + '</div></div></section>';
+            document.getElementById('detailContent').innerHTML = html;
+        }
+
+        function populateSummaryAdoption(adoption) {
+            const el = document.getElementById('summaryAdoption');
+            if (!el) return;
+            const html = '<div class="summary-grid">' +
+                summaryRow('Adoption summary', escapeHtml(adoption.summary || '—')) +
+                summaryRow('Users', adoption.total_users != null ? escapeHtml(String(adoption.total_users)) : '—') +
+                summaryRow('Users with recorded login', adoption.users_with_login != null ? escapeHtml(String(adoption.users_with_login)) : '—') +
+                summaryRow('Cases created · 30d', adoption.created_last_30_days != null ? escapeHtml(String(adoption.created_last_30_days)) : '—') +
+                summaryRow((adoption.terminal_label || 'Delivered') + ' · 30d', adoption.delivered_last_30_days != null ? escapeHtml(String(adoption.delivered_last_30_days)) : '—') +
+                summaryRow('Last practice-specific activity', adoption.last_activity ? escapeHtml(formatDateTime(adoption.last_activity)) : 'Never') +
+                summaryRow('Account-wide last login', adoption.most_recent_login ? escapeHtml(formatDateTime(adoption.most_recent_login)) : 'Never') +
+                '</div><div class="text-muted" style="font-size:.78rem;margin-top:5px">Practice activity is case/workflow activity in this practice; login is an account-wide signal.</div>';
+            el.innerHTML = html;
+        }
+
+        function renderSubscriptionTab(subscription, integration, practice) {
             let html = '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">';
 
             const row = (label, value) => {
@@ -1788,6 +2391,19 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     '<div class="value">' + (value !== null && value !== undefined && value !== '' ? escapeHtml(value) : '—') + '</div>' +
                     '</div>';
             };
+
+            if (practice) {
+                html += row('Practice', practice.practice_name || practice.legal_name || '—');
+                html += row('Practice ID', String(practice.id));
+                html += row('Country', practice.country_code || 'Not set');
+                html += row('Administrative status', practice.is_active ? 'Active' : 'Inactive');
+                html += row('Registered', practice.created_at ? formatDate(practice.created_at) : '—');
+                html += row('FABG pilot', practice.fabg_pilot ? 'Enabled' : 'Not enabled');
+                html += row('Users', String(practice.user_count || 0));
+                html += row('Cases active / delivered / archived', String(practice.active_cases || 0) + ' / ' + String(practice.delivered_cases || 0) + ' / ' + String(practice.archived_cases || 0));
+                html += row('Last practice-specific activity', practice.last_practice_activity_at ? formatDate(practice.last_practice_activity_at) : 'Never');
+                html += row('Account-wide last member login', practice.adoption && practice.adoption.last_login ? formatDate(practice.adoption.last_login) : 'Never');
+            }
 
             html += row(t('admin_practices.plan_override_purchased_label'), subscription.plan_display);
             let effectivePlanDisplay = subscription.effective_plan_display || subscription.plan_display;
@@ -2102,7 +2718,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     }
 
                     renderPractices();
-                    loadSubscriptionTab(currentExtendTrialState.practiceId);
+                    loadSummaryTab(currentExtendTrialState.practiceId);
 
                     showAdminToast(data.message);
                 } else {
@@ -2251,7 +2867,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     }
 
                     renderPractices();
-                    loadSubscriptionTab(currentPlanOverrideState.practiceId);
+                    loadSummaryTab(currentPlanOverrideState.practiceId);
                     if (typeof showAdminToast === 'function') {
                         showAdminToast(data.message);
                     }
@@ -2322,7 +2938,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     const practice = practices.find(p => p.id === currentCountryState.practiceId);
                     if (practice) practice.country_code = data.country_code;
                     renderPractices();
-                    loadComplianceTab(currentCountryState.practiceId);
+                    loadAuditTab(currentCountryState.practiceId);
                     if (typeof showAdminToast === 'function') {
                         showAdminToast(data.message);
                     }
@@ -2448,11 +3064,8 @@ $userEmail = $_SESSION['user_email'] ?? '';
         function renderStorageError(message, practiceId) {
             const el = document.getElementById('storageUsageSection');
             if (!el) return;
-            el.innerHTML = '<div class="settings-card">' +
-                '<h4>' + escapeHtml(t('admin_practices.storage_title')) + '</h4>' +
-                '<p style="font-size: 0.85rem; color: #dc2626;">' + escapeHtml(message) + '</p>' +
-                '<button type="button" class="action-btn" onclick="loadStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_retry')) + '</button>' +
-                '</div>';
+            el.innerHTML = '<div class="summary-grid">' + summaryRow('Measurement status', '<span style="color:#dc2626">' + escapeHtml(message) + '</span>') + '</div>' +
+                '<div style="margin-top:10px"><button type="button" class="action-btn" onclick="loadStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_retry')) + '</button></div>';
         }
 
         function renderStorageUsage(storage, practiceId) {
@@ -2460,60 +3073,46 @@ $userEmail = $_SESSION['user_email'] ?? '';
             if (!el) return;
 
             if (!storage || !storage.calculated) {
-                el.innerHTML = '<div class="settings-card">' +
-                    '<h4>' + escapeHtml(t('admin_practices.storage_title')) + '</h4>' +
-                    '<p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 12px;">' + escapeHtml(t('admin_practices.storage_never_calculated')) + '</p>' +
-                    '<button type="button" class="action-btn primary" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
-                    ' <span id="storageStatus" style="font-size: 0.85rem; margin-left: 8px;"></span>' +
-                    '</div>';
+                el.innerHTML = '<div class="summary-grid">' +
+                    summaryRow('Measurement status', 'Not calculated') +
+                    summaryRow('Total storage', 'Unknown — never zero-filled') +
+                    '</div>' +
+                    '<div style="margin-top:10px"><button type="button" class="action-btn primary" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
+                    ' <span id="storageStatus" style="font-size:0.85rem;margin-left:8px"></span></div>';
                 return;
             }
 
             const cat = storage.categories || {};
-            const metric = (label, catKey) => {
-                const c = cat[catKey] || {};
-                return '<div class="compliance-detail">' +
-                    '<div class="label">' + escapeHtml(label) + '</div>' +
-                    '<div class="value" style="font-size: 1.2rem;">' + formatStorageBytes(c.bytes) + '</div>' +
-                    '<div style="font-size: 0.8rem; color: #6b7280;">' + storageCountLabel(c.files) + '</div>' +
-                    '</div>';
-            };
-
-            let html = '<div class="settings-card">' +
-                '<h4>' + escapeHtml(t('admin_practices.storage_title')) + '</h4>' +
-                '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">' +
-                '<div class="compliance-detail" style="grid-column: 1 / -1;">' +
-                    '<div class="label">' + escapeHtml(t('admin_practices.storage_total')) + '</div>' +
-                    '<div class="value" style="font-size: 1.4rem; font-weight: 700;">' + formatStorageBytes(storage.total_bytes) + '</div>' +
-                '</div>' +
-                metric(t('admin_practices.storage_images'), 'image') +
-                metric(t('admin_practices.storage_scans'), 'scan') +
-                metric(t('admin_practices.storage_other'), 'other') +
-                metric(t('admin_practices.storage_branding'), 'branding') +
+            const statusText = storage.refresh_in_progress ? 'Refresh in progress' : (storage.partial ? 'Partial measurement' : (storage.last_error ? 'Last refresh failed; showing previous result' : 'Measured'));
+            let html = '<div class="summary-grid">' +
+                summaryRow('Total storage', '<strong>' + formatStorageBytes(storage.total_bytes) + '</strong>') +
+                summaryRow('Measurement status', escapeHtml(statusText)) +
+                summaryRow('Calculated', escapeHtml(formatDateTime(storage.calculated_at))) +
+                summaryRow('Unmeasured files', storageCountLabel(storage.unmeasured_files || 0)) +
                 '</div>';
+
+            const catRow = (label, key) => {
+                const c = cat[key] || {};
+                return summaryRow(label, formatStorageBytes(c.bytes) + ' · ' + storageCountLabel(c.files));
+            };
+            html += '<details class="summary-details"><summary>Storage breakdown</summary><div class="summary-grid" style="margin-top:8px">' +
+                catRow(t('admin_practices.storage_images'), 'image') +
+                catRow(t('admin_practices.storage_scans'), 'scan') +
+                catRow(t('admin_practices.storage_other'), 'other') +
+                catRow(t('admin_practices.storage_branding'), 'branding') +
+                '</div></details>';
 
             const notes = [];
-            if (storage.partial) {
-                notes.push(t('admin_practices.storage_partial_note'));
+            if (storage.partial) notes.push(t('admin_practices.storage_partial_note'));
+            if ((storage.unmeasured_files || 0) > 0) notes.push(t('admin_practices.storage_unmeasured', { count: storage.unmeasured_files }));
+            if (storage.refresh_in_progress) notes.push(t('admin_practices.storage_refresh_running'));
+            if (notes.length || storage.last_error) {
+                html += '<div style="margin-top:8px;font-size:.82rem;color:#6b7280">' + notes.map(n => escapeHtml(n)).join('<br>') +
+                    (storage.last_error ? '<br><span style="color:#dc2626">' + escapeHtml(t('admin_practices.storage_last_error')) + '</span>' : '') + '</div>';
             }
-            if ((storage.unmeasured_files || 0) > 0) {
-                notes.push(t('admin_practices.storage_unmeasured', { count: storage.unmeasured_files }));
-            }
-            if (storage.refresh_in_progress) {
-                notes.push(t('admin_practices.storage_refresh_running'));
-            }
-            html += '<div style="margin-top: 12px; font-size: 0.85rem; color: #6b7280;">' +
-                escapeHtml(t('admin_practices.storage_calculated_at')) + ' ' + escapeHtml(formatDateTime(storage.calculated_at)) +
-                (notes.length ? '<br>' + notes.map(n => escapeHtml(n)).join('<br>') : '') +
-                (storage.last_error ? '<br><span style="color:#dc2626;">' + escapeHtml(t('admin_practices.storage_last_error')) + '</span>' : '') +
-                '</div>' +
-                '<div style="margin-top: 12px;">' +
-                '<button type="button" class="action-btn" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
-                ' <span id="storageStatus" style="font-size: 0.85rem; margin-left: 8px;"></span>' +
-                '</div>' +
-                '<p style="font-size: 0.78rem; color: #9ca3af; margin: 10px 0 0;">' + escapeHtml(t('admin_practices.storage_scope_note')) + '</p>' +
-                '</div>';
-
+            html += '<div style="margin-top:10px"><button type="button" class="action-btn" id="storageRefreshBtn" onclick="refreshStorageUsage(' + practiceId + ')">' + escapeHtml(t('admin_practices.storage_refresh')) + '</button>' +
+                ' <span id="storageStatus" style="font-size:.85rem;margin-left:8px"></span></div>' +
+                '<p style="font-size:.76rem;color:#9ca3af;margin:8px 0 0">' + escapeHtml(t('admin_practices.storage_scope_note')) + '</p>';
             el.innerHTML = html;
         }
 
@@ -2594,11 +3193,11 @@ $userEmail = $_SESSION['user_email'] ?? '';
         function loadUsersTab(practiceId) {
             loadTab('api/admin-practices.php?action=users&practice_id=' + practiceId, data => {
                 currentPracticeUsers = data.users || [];
-                renderUsersTab(data.users, data.lab_insights_available);
+                renderUsersTab(data.users, data.lab_insights_available, data.session_policy || null);
             }, 'users', practiceId);
         }
         
-        function renderUsersTab(users, labInsightsAvailable) {
+        function renderUsersTab(users, labInsightsAvailable, sessionPolicy) {
             if (!users || users.length === 0) {
                 document.getElementById('detailContent').innerHTML =
                     '<div class="empty-state">No users found</div>';
@@ -2617,13 +3216,12 @@ $userEmail = $_SESSION['user_email'] ?? '';
 
             html += '<div class="table-scroll"><table class="users-table" id="usersTable"><thead><tr>' +
                 '<th data-sort="name" style="cursor: pointer;">User ↕</th>' +
-                '<th data-sort="role" style="cursor: pointer;">Role ↕</th>' +
-                '<th data-sort="last-login" style="cursor: pointer;">Last Login ↕</th>' +
+                '<th data-sort="role" style="cursor: pointer;">Role & permissions ↕</th>' +
+                '<th data-sort="last-login" style="cursor: pointer;">Last login ↕</th>' +
+                '<th>Practice activity</th>' +
+                '<th>Security &amp; timeout</th>' +
                 '<th>Last seen environment</th>' +
-                '<th>Practice Insights</th>' +
-                '<th>Lab Insights</th>' +
-                '<th data-sort="created-at" style="cursor: pointer;">Account Created ↕</th>' +
-                '<th data-sort="status" style="cursor: pointer;">Status ↕</th>' +
+                '<th>Insights</th>' +
                 '<th>Actions</th>' +
                 '</tr></thead><tbody>';
 
@@ -2683,16 +3281,22 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     statusClass = ' style="color: #d97706; font-weight: 500;"';
                 }
 
+                const permissions = [
+                    isAdmin ? 'Admin' : '',
+                    assignedOnly ? 'Assigned only' : '',
+                    canViewAnalytics ? 'Insights' : '',
+                    (user.can_edit_cases === true || user.can_edit_cases === 1 || user.can_edit_cases === '1') ? 'Edit cases' : '',
+                    (user.is_lab === true || user.is_lab === 1 || user.is_lab === '1') ? 'Lab' : ''
+                ].filter(Boolean).join(' · ');
                 html += '<tr>' +
-                    '<td data-name="' + escapeHtml(name.toLowerCase()) + '"><strong>' + escapeHtml(name) + '</strong><br><small class="text-muted">' + escapeHtml(user.email) + '</small></td>' +
-                    '<td data-role="' + escapeHtml(role) + '">' + escapeHtml(role) + '</td>' +
-                    '<td data-last-login="' + (user.last_login || '') + '" title="' + escapeHtml(login.title) + '"' + loginClass + '>' + escapeHtml(login.text) + '</td>' +
+                    '<td data-name="' + escapeHtml(name.toLowerCase()) + '" data-created-at="' + (user.user_created_at || '') + '" data-status="' + escapeHtml(status) + '"><strong>' + escapeHtml(name) + '</strong><br><small class="text-muted">' + escapeHtml(user.email) + '</small><br><small class="text-muted"' + statusClass + '>' + escapeHtml(status) + ' · Created ' + escapeHtml(formatDate(user.user_created_at)) + '</small></td>' +
+                    '<td data-role="' + escapeHtml(role) + '">' + escapeHtml(role) + '<br><small class="text-muted">' + escapeHtml(permissions || 'Standard access') + '</small></td>' +
+                    '<td data-last-login="' + (user.last_login || '') + '" title="Account-wide sign-in. ' + escapeHtml(login.title) + '"' + loginClass + '>' + escapeHtml(login.text) + '</td>' +
+                    '<td>' + (user.last_practice_activity_at ? escapeHtml(formatDateTime(user.last_practice_activity_at)) : '<span class="text-muted">No practice activity</span>') + '</td>' +
+                    '<td>' + (user.totp_enabled ? '<span class="status-badge active">2FA enabled</span>' : '<span class="text-muted">2FA off</span>') + '<br><small class="text-muted">Preference ' + escapeHtml(formatTimeoutSeconds(user.session_timeout_pref)) + ' · Effective <strong>' + escapeHtml(formatTimeoutSeconds(user.effective_session_timeout)) + '</strong></small></td>' +
                     '<td>' + envHtml + '</td>' +
-                    '<td>' + practiceInsightsHtml + '</td>' +
-                    '<td>' + labInsightsHtml + '</td>' +
-                    '<td data-created-at="' + (user.user_created_at || '') + '">' + formatDate(user.user_created_at) + '</td>' +
-                    '<td data-status="' + escapeHtml(status) + '"' + statusClass + '>' + escapeHtml(status) + '</td>' +
-                    '<td><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button></td>' +
+                    '<td><small><strong>Practice:</strong> ' + practiceInsightsHtml + '<br><strong>Lab:</strong> ' + labInsightsHtml + '</small></td>' +
+                    '<td><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button><br><button class="action-btn" style="margin-top:5px" onclick="classifyPracticeUser(' + user.id + ')">Classify</button></td>' +
                     '</tr>';
             });
 
@@ -2707,6 +3311,32 @@ $userEmail = $_SESSION['user_email'] ?? '';
             document.querySelectorAll('#usersTable th[data-sort]').forEach(th => {
                 th.addEventListener('click', () => sortUsersTable(th.dataset.sort));
             });
+        }
+
+        function formatTimeoutSeconds(seconds) {
+            seconds = parseInt(seconds || 0, 10);
+            if (!seconds) return '—';
+            if (seconds % 3600 === 0) return (seconds / 3600) + 'h';
+            return Math.round(seconds / 60) + 'm';
+        }
+
+        function classifyPracticeUser(userId) {
+            const user = (currentPracticeUsers || []).find(u => parseInt(u.id,10) === parseInt(userId,10));
+            if (!user) return;
+            const type = prompt('Organization type (dental_practice, lab, other):', user.organization_type || 'dental_practice');
+            if (type === null) return;
+            const other = type === 'other' ? prompt('Other organization type:', user.organization_type_other || '') : (user.organization_type_other || '');
+            if (type === 'other' && other === null) return;
+            const approve = confirm('Approve this user to create lab practices?\nOK = approved, Cancel = not approved');
+            postJson('api/admin-practices.php?action=set_user_classification', {
+                user_id: userId,
+                organization_type: type,
+                organization_type_other: other || '',
+                lab_practice_creation_approved: approve ? 1 : 0
+            }).then(r => r.json()).then(data => {
+                if (!data.success) { alert(data.message || 'Classification update failed'); return; }
+                showTab('users', selectedPracticeId);
+            }).catch(() => alert('Classification update failed'));
         }
 
         let currentUsersSort = { column: 'name', direction: 'asc' };
@@ -3044,6 +3674,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
 
         function loadSettingsTab(practiceId) {
             currentSettingsPracticeId = practiceId;
+            settingsDirty = false;
             loadTab('api/admin-practices.php?action=settings&practice_id=' + practiceId, data => renderSettingsTab(data.settings), 'settings', practiceId);
         }
 
@@ -3108,6 +3739,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 if (data && data.success) {
                     if (status) { status.textContent = 'Saved'; status.style.color = '#16a34a'; }
                     renderSettingsTab(data.settings);
+                    settingsDirty = false;
                     syncPracticeSettingInputs();
                     // Keep the practice-list FABG badge in sync without a reload
                     const saved = practices.find(p => p.id === practiceId);
@@ -3145,6 +3777,17 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     ? '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('settings.practice.language.label')) + '</span><span class="settings-value">' +
                         '<select id="psDefaultLanguage" class="settings-number-input" style="width: 220px;">' + localeOptions + '</select></span></div>'
                     : '') +
+                '</div>';
+
+            html += '<div class="settings-card">' +
+                '<h4>Practice configuration <small style="font-weight:400;color:#6b7280">read-only</small></h4>' +
+                '<div class="settings-row"><span class="settings-label">Organization type</span><span class="settings-value">' + escapeHtml(practiceIdentity.organization_type || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Country / region</span><span class="settings-value">' + escapeHtml([practiceIdentity.country_code, practiceIdentity.state_province].filter(Boolean).join(' · ') || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Postal code</span><span class="settings-value">' + escapeHtml(practiceIdentity.postal_code || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Time zone</span><span class="settings-value">' + escapeHtml(practiceIdentity.timezone || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Agreement type</span><span class="settings-value">' + escapeHtml(practiceIdentity.agreement_type || '—') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Practice logo</span><span class="settings-value">' + (practiceIdentity.logo_path ? 'Configured' : 'Not configured') + '</span></div>' +
+                '<div class="settings-row"><span class="settings-label">Demo/test practice</span><span class="settings-value">' + (practiceIdentity.is_demo ? 'Yes' : 'No') + '</span></div>' +
                 '</div>';
 
             html += '<div class="settings-card">' +
@@ -3203,6 +3846,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     '<th class="permission">Assigned Only</th>' +
                     '<th class="permission">Insights</th>' +
                     '<th class="permission">Edit Cases</th>' +
+                    '<th class="permission">Incoming Scans</th>' +
                     '<th class="permission">Lab</th>' +
                     '<th class="permission">Active</th>' +
                     '</tr></thead><tbody>';
@@ -3215,6 +3859,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                         '<td class="permission">' + yesNo(user.assigned_only) + '</td>' +
                         '<td class="permission">' + yesNo(user.insights) + '</td>' +
                         '<td class="permission">' + yesNo(user.edit_cases) + '</td>' +
+                        '<td class="permission">' + yesNo(user.incoming_scans) + '</td>' +
                         '<td class="permission">' + yesNo(user.lab) + '</td>' +
                         '<td class="permission">' + yesNo(user.active) + '</td>' +
                         '</tr>';
@@ -3227,7 +3872,21 @@ $userEmail = $_SESSION['user_email'] ?? '';
             
             html += '<div class="settings-card">' +
                 '<h4>Assignment Labels</h4>';
-            if (settings.assignment_labels && settings.assignment_labels.length > 0) {
+            const detailedLabels = settings.assignment_labels_detailed || [];
+            if (detailedLabels.length > 0) {
+                const userNames = {};
+                (settings.users || []).forEach(u => { userNames[u.id] = u.name || u.email; });
+                html += '<table class="phi-log-table"><thead><tr><th>Label</th><th>Lab</th><th>Notification recipients</th></tr></thead><tbody>';
+                detailedLabels.forEach(label => {
+                    const recipients = (label.recipients || []).map(id => userNames[id] || ('User #' + id));
+                    html += '<tr>' +
+                        '<td>' + escapeHtml(label.label || '-') + '</td>' +
+                        '<td>' + yesNo(label.is_lab) + '</td>' +
+                        '<td>' + (recipients.length ? escapeHtml(recipients.join(', ')) : '<span class="text-muted">None configured</span>') + '</td>' +
+                        '</tr>';
+                });
+                html += '</tbody></table>';
+            } else if (settings.assignment_labels && settings.assignment_labels.length > 0) {
                 html += '<table class="phi-log-table"><thead><tr><th>Label</th><th>Lab</th></tr></thead><tbody>';
                 settings.assignment_labels.forEach(label => {
                     html += '<tr>' +
@@ -3256,6 +3915,13 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     '<input type="checkbox" id="psRequire2fa" ' + (sec.require_2fa ? 'checked' : '') + '></span></div>' +
                 '<div class="settings-row"><span class="settings-label">' + escapeHtml(t('admin_practices.settings_members_2fa')) + '</span><span class="settings-value">' +
                     (sec.members_with_2fa || 0) + ' / ' + memberTotal + '</span></div>' +
+                (function(){
+                    const sp = settings.session_policy || {};
+                    return '<div class="settings-row"><span class="settings-label">Default inactivity timeout</span><span class="settings-value">' + escapeHtml(formatTimeoutSeconds(sp.default)) + (sp.configured && sp.configured.default ? ' <small>(configured)</small>' : ' <small>(inherited default)</small>') + '</span></div>' +
+                    '<div class="settings-row"><span class="settings-label">Member customization permitted</span><span class="settings-value">' + (sp.customize ? 'Yes' : 'No') + '</span></div>' +
+                    '<div class="settings-row"><span class="settings-label">Maximum member timeout</span><span class="settings-value">' + escapeHtml(sp.max ? formatTimeoutSeconds(sp.max) : 'No maximum') + '</span></div>' +
+                    '<div class="settings-row"><span class="settings-label">Edit access</span><span class="settings-value"><small>Read-only in super-admin; customer practice settings remain authoritative.</small></span></div>';
+                })() +
                 '</div>';
 
             html += '<div class="settings-card">' +
@@ -3516,6 +4182,28 @@ $userEmail = $_SESSION['user_email'] ?? '';
             });
         }
         
+        function confirmPermanentPracticeDeletion() {
+            const practice = practices.find(p => p.id === selectedPracticeId);
+            const name = escapeHtml((practice && (practice.practice_name || practice.legal_name)) || ('Practice #' + selectedPracticeId));
+            openEmailConfirm(
+                'Permanently delete practice?',
+                '<p><strong>' + name + '</strong> is beyond the required retention period.</p><p>This action is permanent and cannot be undone. All practice data will be deleted.</p>',
+                'Permanently Delete',
+                function() { permanentlyDeleteSelectedPractice(); }
+            );
+        }
+
+        function permanentlyDeleteSelectedPractice() {
+            postJson('api/admin-practices.php?action=delete', { practice_id: selectedPracticeId, confirm: true })
+                .then(r => r.json()).then(data => {
+                    if (!data.success) { alert(data.message || 'Failed to delete practice'); return; }
+                    showAdminToast(data.message || 'Practice permanently deleted');
+                    settingsDirty = false;
+                    closePracticeDetail();
+                    loadPractices();
+                }).catch(err => alert('Failed to delete practice: ' + err.message));
+        }
+
         function closeModal(modalId) {
             document.getElementById(modalId).classList.remove('active');
         }

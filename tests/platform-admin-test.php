@@ -62,7 +62,6 @@ assertContains($mainPhp, '/href="platform-admin\.php"/', 'menu item must link to
 $pages = [
     'platform-admin.php'        => ['overview', 'admin_overview'],
     'admin-practices.php'       => ['practices', 'admin_practices'],
-    'practice-usage-report.php' => ['usage', 'usage_report'],
     'dev-ask-usage.php'         => ['ai', 'admin_nav'],
     'test-diagnostics.php'      => ['test', 'admin_testdiag'],
 ];
@@ -72,7 +71,9 @@ foreach ($pages as $file => [$section, $titleKey]) {
     assertContains($path, '/css\/admin\.css/', "$file must load css/admin.css");
     assertContains($path, '/paAdminChrome\(\'' . $section . '\'/', "$file must call paAdminChrome('$section')");
     assertContains($path, '/paAdminChromeEnd\(\)/', "$file must call paAdminChromeEnd()");
-    assertContains($path, '/isSuperUser\(\$appConfig, \$userEmail\) \|\| \$isDev/', "$file must keep the super-user-or-dev authorization gate");
+    if (!preg_match('/isSuperUser\(\$appConfig, \$userEmail\) \|\| \$isDev|!isSuperUser\(\$appConfig, \$userEmail\) && !\$isDev/', file_get_contents($path))) {
+        $failures[] = "$file must keep the super-user-or-dev authorization gate";
+    } else { $passes++; }
     assertContains($path, '/header\(\'Location: main\.php\'\)/', "$file must redirect unauthorized users");
 }
 
@@ -80,7 +81,8 @@ foreach ($pages as $file => [$section, $titleKey]) {
 assertContains($baseDir . '/admin-layout.php', '/function paAdminSections/', 'admin-layout.php must define paAdminSections()');
 assertContains($baseDir . '/admin-layout.php', '/platform-admin\.php/', 'admin-layout.php must list platform-admin.php');
 assertContains($baseDir . '/admin-layout.php', '/admin-practices\.php/', 'admin-layout.php must list admin-practices.php');
-assertContains($baseDir . '/admin-layout.php', '/practice-usage-report\.php/', 'admin-layout.php must list practice-usage-report.php');
+assertNotContains($baseDir . '/admin-layout.php', '/practice-usage-report\.php/', 'admin-layout.php must not list Usage & Storage as primary navigation');
+assertContains($baseDir . '/practice-usage-report.php', '/admin-practices\.php\?sort=storage/', 'legacy Usage & Storage URL must redirect to the consolidated directory');
 assertContains($baseDir . '/admin-layout.php', '/dev-ask-usage\.php/', 'admin-layout.php must list dev-ask-usage.php');
 assertContains($baseDir . '/admin-layout.php', '/test-diagnostics\.php/', 'admin-layout.php must list test-diagnostics.php');
 assertContains($baseDir . '/admin-layout.php', '/getEnvironmentDisplayName/', 'admin-layout.php must show the environment indicator');
@@ -91,8 +93,14 @@ $apiPath = $baseDir . '/api/platform-admin-overview.php';
 assertContains($apiPath, '/http_response_code\(401\)/', 'overview API must return 401 when unauthenticated');
 assertContains($apiPath, '/http_response_code\(403\)/', 'overview API must return 403 when unauthorized');
 assertContains($apiPath, '/isSuperUser\(\$appConfig, \$userEmail\)/', 'overview API must check isSuperUser()');
-assertContains($apiPath, '/cases_cache/', 'overview API must use cases_cache for case counts');
-assertContains($apiPath, '/practice_storage_usage/', 'overview API must use cached practice_storage_usage rows');
+assertContains($apiPath, '/admin-practice-metrics\.php/', 'overview API must use the shared batched metrics helper');
+assertContains($baseDir . '/api/admin-practice-metrics.php', '/cases_cache/', 'batched metrics must use cases_cache for case counts');
+assertContains($baseDir . '/api/admin-practice-metrics.php', '/practice_storage_usage/', 'batched metrics must use cached practice_storage_usage rows');
+assertContains($apiPath, '/\$topStorage\[\] = /', 'largest storage consumers must use cached measurement rows');
+assertContains($baseDir . '/platform-admin.php', '/last successful cached measurement as stale/', 'overview storage note must explain stale cached measurements');
+assertContains($baseDir . '/platform-admin.php', '/stale</', 'errored largest-consumer rows must be labeled stale');
+assertContains($baseDir . '/admin-practices.php', '/integrationProviderLabel/', 'integration detail must use readable provider labels');
+assertContains($baseDir . '/admin-practices.php', '/Preference .* Effective/', 'users tab must label timeout preference and effective timeout distinctly');
 
 // ---- 6. Locale coverage ----
 $locales = ['en-US','de-DE','es-ES','fr-CA','fr-FR','it-IT','ko-KR','pt-BR','ru-RU'];

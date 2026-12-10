@@ -3593,6 +3593,8 @@
         "tabs_subscription": "Abbonamento",
         "tabs_phi_log": "Registro degli accessi PHI",
         "tabs_users": "Utenti e accessi",
+        "tabs_summary": "Riepilogo",
+        "tabs_integrations": "Integrazioni",
         "tabs_settings": "Impostazioni",
         "label_legal_name": "Ragione sociale",
         "label_baa_status": "Stato BAA",

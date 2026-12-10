@@ -4250,6 +4250,8 @@
         "tabs_subscription": "Assinatura",
         "tabs_phi_log": "Registro de acesso a PHI",
         "tabs_users": "Usuários e acesso",
+        "tabs_summary": "Resumo",
+        "tabs_integrations": "Integrações",
         "tabs_settings": "Configurações",
         "label_legal_name": "Razão social",
         "label_baa_status": "Status do BAA",
