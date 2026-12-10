@@ -31,11 +31,18 @@
  *                       recorded Gmail message id.
  *   replied           - the prospect answered; that conversation belongs
  *                       to a person, not a campaign.
+ *   outreach_exhausted- the cadence completed (3+ successful emails without
+ *                       a response); stays out until an admin reactivates.
+ *   recently_contacted- the last touch (any evidence) is still inside the
+ *                       FollowupCadence cooldown window, or the recommended
+ *                       follow-up date has not arrived yet: too early for
+ *                       another wave.
  *
  * Follow-ups are NOT blocked by already_contacted or duplicate_org: being
  * previously contacted is the precondition, not a disqualifier.
  */
 require_once __DIR__ . '/SuppressionService.php';
+require_once __DIR__ . '/FollowupCadence.php';
 
 final class OutreachEligibility
 {
@@ -227,6 +234,18 @@ final class OutreachEligibility
         } else {
             if ($replied) { $flags[] = 'replied'; }
             if (!$priorOutreach) { $flags[] = 'no_prior_outreach'; }
+            // Cadence guards: an exhausted cadence stays out of campaigns
+            // until an administrator reactivates it, and a touch still
+            // inside its cooldown window - or whose recommended date has
+            // not arrived - must not be swept into another wave.
+            if (!empty($ctx['outreach_exhausted'])) { $flags[] = 'outreach_exhausted'; }
+            $now = (int)($ctx['now'] ?? time());
+            $lastOut = isset($ctx['last_outreach_ts']) ? (int)$ctx['last_outreach_ts'] : null;
+            $nextFu = isset($ctx['next_followup_ts']) ? (int)$ctx['next_followup_ts'] : null;
+            if (($lastOut !== null && $lastOut > $now - FollowupCadence::CONTACT_COOLDOWN_DAYS * 86400)
+                || ($nextFu !== null && $nextFu > $now)) {
+                $flags[] = 'recently_contacted';
+            }
         }
 
         $flags = array_values(array_unique($flags));

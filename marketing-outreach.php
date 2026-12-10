@@ -86,6 +86,13 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
         .mo-pill.pending { background: #fef3c7; color: #92400e; }
         .mo-pill.consumed { background: #d1fae5; color: #065f46; }
         .mo-pill.denied, .mo-pill.expired { background: #e5e7eb; color: #4b5563; }
+        .mo-pill.exhausted, .mo-pill.stage-exhausted { background: #e5e7eb; color: #4b5563; }
+        .mo-pill.stage-first_followup, .mo-pill.stage-final_followup { background: #dbeafe; color: #1e40af; }
+        .mo-pill.stage-initial { background: #f3f4f6; color: #6b7280; }
+        .mo-pill.stage-responded { background: #d1fae5; color: #065f46; }
+        .mo-pill.reactivated { background: #ede9fe; color: #5b21b6; }
+        .mo-uncertain { color: #92400e; font-weight: 600; cursor: help; }
+        .mo-fu-sort { color: inherit; text-decoration: none; cursor: pointer; }
         .mo-sending { padding: 10px 14px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 14px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151; }
         .mo-sending.allowlist { border-color: #fde68a; background: #fffbeb; color: #92400e; }
         .mo-msg-note { font-size: 0.75rem; color: #6b7280; margin: 4px 0; }
@@ -491,7 +498,8 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
 <section id="moTab-followups" class="mo-pane mo-hidden">
     <div class="mo-toolbar">
         <select id="moFuBucket">
-            <option value=""><?php echo h(ma('fu_actionable')); ?></option>
+            <option value="due" selected><?php echo h(ma('fu_due')); ?></option>
+            <option value="actionable"><?php echo h(ma('fu_actionable')); ?></option>
             <option value="due_today"><?php echo h(ma('bucket_due_today')); ?></option>
             <option value="overdue"><?php echo h(ma('bucket_overdue')); ?></option>
             <option value="upcoming"><?php echo h(ma('bucket_upcoming')); ?></option>
@@ -499,7 +507,14 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
             <option value="registered"><?php echo h(ma('bucket_registered')); ?></option>
             <option value="not_contacted"><?php echo h(ma('bucket_not_contacted')); ?></option>
             <option value="completed"><?php echo h(ma('bucket_completed')); ?></option>
+            <option value="exhausted"><?php echo h(ma('bucket_exhausted')); ?></option>
             <option value="excluded"><?php echo h(ma('bucket_excluded')); ?></option>
+        </select>
+        <select id="moFuEmails" title="<?php echo h(ma('col_emails_sent')); ?>">
+            <option value="0"><?php echo h(ma('fu_any_count')); ?></option>
+            <option value="1">1+</option>
+            <option value="2">2+</option>
+            <option value="3">3+</option>
         </select>
         <button class="mo-btn secondary" id="moFuLoad"><?php echo h(ma('load')); ?></button>
         <button class="mo-btn" id="moFuCampaign"<?php echo $crmReads ? ' style="display:none"' : ''; ?>><?php echo h(ma('new_followup_campaign')); ?></button>
@@ -644,6 +659,21 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
         reconcileResult: <?php echo json_encode(ma('reconcile_result')); ?>,
         notEligibleFollowup: <?php echo json_encode(ma('not_eligible_followup')); ?>,
         cancelled: <?php echo json_encode(ma('cancelled')); ?>,
+        colEmailsSent: <?php echo json_encode(ma('col_emails_sent')); ?>,
+        colNextFollowup: <?php echo json_encode(ma('col_next_followup')); ?>,
+        colStage: <?php echo json_encode(ma('col_stage')); ?>,
+        stageLabels: {
+            initial: <?php echo json_encode(ma('stage_initial')); ?>,
+            first_followup: <?php echo json_encode(ma('stage_first_followup')); ?>,
+            final_followup: <?php echo json_encode(ma('stage_final_followup')); ?>,
+            exhausted: <?php echo json_encode(ma('stage_exhausted')); ?>,
+            responded: <?php echo json_encode(ma('stage_responded')); ?>
+        },
+        historyUncertain: <?php echo json_encode(ma('history_uncertain')); ?>,
+        reactivateLbl: <?php echo json_encode(ma('reactivate_lbl')); ?>,
+        reactivatedBadge: <?php echo json_encode(ma('reactivated_badge')); ?>,
+        confirmReactivate: <?php echo json_encode(ma('confirm_reactivate')); ?>,
+        reactivatedOk: <?php echo json_encode(ma('reactivated_ok')); ?>,
         bucketLabels: {
             registered: <?php echo json_encode(ma('bucket_registered')); ?>,
             not_contacted: <?php echo json_encode(ma('bucket_not_contacted')); ?>,
@@ -652,7 +682,8 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
             overdue: <?php echo json_encode(ma('bucket_overdue')); ?>,
             upcoming: <?php echo json_encode(ma('bucket_upcoming')); ?>,
             completed: <?php echo json_encode(ma('bucket_completed')); ?>,
-            excluded: <?php echo json_encode(ma('bucket_excluded')); ?>
+            excluded: <?php echo json_encode(ma('bucket_excluded')); ?>,
+            exhausted: <?php echo json_encode(ma('bucket_exhausted')); ?>
         },
         dash: {
             period: <?php echo json_encode(ma('dash_period')); ?>,
@@ -916,7 +947,7 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
         if (name === 'overview') loadOverview();
         else if (name === 'prospects') { if (CRM_READS && window.MOCrm) MOCrm.load(); else loadProspects(); }
         else if (name === 'campaigns') { loadBatchApprovals(); if (CRM_READS && window.MOCrm) MOCrm.loadCampaigns(); else loadCampaigns(); }
-        else if (name === 'followups') loadFollowups('');
+        else if (name === 'followups') loadFollowups(document.getElementById('moFuBucket').value);
         else if (name === 'replies') loadReplies();
         else if (name === 'templates') loadTemplates();
         else if (name === 'history') loadHistory();
@@ -2099,8 +2130,10 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
         });
     });
     // ---------- follow-ups ----------
+    var fuSort = { key: 'next_followup', dir: 'asc' };
     function loadFollowups(bucket) {
-        apiGet('followups', { bucket: bucket }).then(function (d) {
+        apiGet('followups', { bucket: bucket, sort: fuSort.key, dir: fuSort.dir,
+            min_emails: document.getElementById('moFuEmails').value }).then(function (d) {
             var host = document.getElementById('moFuList');
             if (!d.success) { showErr(d.error || STR.loadFailed); return; }
             if (d.sheet_error) {
@@ -2110,25 +2143,64 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
                 return;
             }
             if (!d.followups.length) { host.innerHTML = '<div class="pa-card">' + esc(STR.noFollowups) + '</div>'; return; }
+            var sortTh = function (label, key) {
+                var arrow = fuSort.key === key ? (fuSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+                return '<th><a href="#" class="mo-fu-sort" data-sort="' + key + '">' + esc(label) + arrow + '</a></th>';
+            };
             var html = '<table class="mo-table"><thead><tr>' +
                 '<th>' + esc(<?php echo json_encode(ma('col_org')); ?>) + '</th>' +
                 '<th>' + esc(<?php echo json_encode(ma('col_contact')); ?>) + '</th>' +
                 '<th>' + esc(<?php echo json_encode(ma('col_status')); ?>) + '</th>' +
-                '<th>' + esc(<?php echo json_encode(ma('col_followup')); ?>) + '</th>' +
-                '<th>' + esc(<?php echo json_encode(ma('col_last_contact')); ?>) + '</th>' +
+                '<th>' + esc(STR.colStage) + '</th>' +
+                sortTh(STR.colEmailsSent, 'emails') +
+                sortTh(<?php echo json_encode(ma('col_last_contact')); ?>, 'last_contact') +
+                sortTh(STR.colNextFollowup, 'next_followup') +
                 '<th></th></tr></thead><tbody>';
             d.followups.forEach(function (p) {
+                var stageLbl = (STR.stageLabels && STR.stageLabels[p.stage]) || (p.stage || '').replace(/_/g, ' ');
+                var emailsCell = esc(String(p.emails_min || 0)) +
+                    (p.history_inferred ? ' <span class="mo-uncertain" title="' + esc(STR.historyUncertain) + '">+?</span>' : '');
+                var nextTs = p.recommended_ts || p.followup_ts;
+                var stageCell = '<span class="mo-pill stage-' + esc(p.stage || 'initial') + '">' + esc(stageLbl) + '</span>' +
+                    (p.reactivated ? '<br><span class="mo-pill reactivated">' + esc(STR.reactivatedBadge) + '</span>' : '');
+                var actionCell;
+                if (p.stage === 'exhausted' && p.id) {
+                    actionCell = '<button class="mo-btn secondary small mo-fu-reactivate" data-cid="' + esc(p.id) + '" data-email="' + esc(p.email) + '">' + esc(STR.reactivateLbl) + '</button>';
+                } else if (p.eligible) {
+                    actionCell = '<button class="mo-btn secondary small mo-fu-add" data-email="' + esc(p.email) + '" data-cid="' + esc(p.id || '') + '">' + esc(<?php echo json_encode(ma('add_to_campaign')); ?>) + '</button>';
+                } else {
+                    actionCell = '<span class="mo-msg-note">' + esc(STR.notEligibleFollowup) + '</span><br>' +
+                        (p.followup_flags || []).map(function (f) { return '<span class="mo-flag duplicate_org">' + esc(f.replace(/_/g, ' ')) + '</span>'; }).join('');
+                }
                 html += '<tr><td><strong>' + esc(p.org || '—') + '</strong></td>' +
                     '<td>' + esc(p.contact_name || '—') + '<br><span style="color:#6b7280;font-size:0.75rem;">' + esc(p.email || '') + '</span></td>' +
                     '<td><span class="mo-pill">' + esc(p.status || '—') + '</span>' + (p.response ? '<br><span style="color:#6b7280;font-size:0.72rem;">' + esc(p.response) + '</span>' : '') + '</td>' +
-                    '<td>' + esc(fmtDate(p.followup_ts)) + ' <span class="mo-pill ' + p.bucket + '">' + esc(p.bucket.replace(/_/g, ' ')) + '</span></td>' +
-                    '<td>' + esc(p.last_contact || '—') + '</td>' +
-                    '<td>' + (p.eligible
-                        ? '<button class="mo-btn secondary small mo-fu-add" data-email="' + esc(p.email) + '" data-cid="' + esc(p.id || '') + '">' + esc(<?php echo json_encode(ma('add_to_campaign')); ?>) + '</button>'
-                        : '<span class="mo-msg-note">' + esc(STR.notEligibleFollowup) + '</span><br>' +
-                          (p.followup_flags || []).map(function (f) { return '<span class="mo-flag duplicate_org">' + esc(f.replace(/_/g, ' ')) + '</span>'; }).join('')) + '</td></tr>';
+                    '<td>' + stageCell + '</td>' +
+                    '<td>' + emailsCell + '</td>' +
+                    '<td>' + esc(fmtDate(p.last_contact_ts) || p.last_contact || '—') + '</td>' +
+                    '<td>' + esc(fmtDate(nextTs) || '—') + ' <span class="mo-pill ' + p.bucket + '">' + esc((STR.bucketLabels && STR.bucketLabels[p.bucket]) || p.bucket.replace(/_/g, ' ')) + '</span></td>' +
+                    '<td>' + actionCell + '</td></tr>';
             });
             host.innerHTML = html + '</tbody></table>';
+            host.querySelectorAll('.mo-fu-sort').forEach(function (a) {
+                a.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var k = a.dataset.sort;
+                    if (fuSort.key === k) { fuSort.dir = fuSort.dir === 'asc' ? 'desc' : 'asc'; }
+                    else { fuSort.key = k; fuSort.dir = 'asc'; }
+                    loadFollowups(document.getElementById('moFuBucket').value);
+                });
+            });
+            host.querySelectorAll('.mo-fu-reactivate').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    if (!confirm(STR.confirmReactivate.replace('{email}', b.dataset.email))) return;
+                    apiPost('prospect_reactivate', { contact_id: parseInt(b.dataset.cid, 10) }).then(function (d) {
+                        if (!d.success) { showErr(d.error || STR.loadFailed); return; }
+                        showOk(STR.reactivatedOk);
+                        loadFollowups(document.getElementById('moFuBucket').value);
+                    });
+                });
+            });
             host.querySelectorAll('.mo-fu-add').forEach(function (b) {
                 b.addEventListener('click', function () {
                     if (CRM_READS && window.MOCrm && b.dataset.cid) {
@@ -2142,6 +2214,7 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
     }
     document.getElementById('moFuLoad').addEventListener('click', function () { loadFollowups(document.getElementById('moFuBucket').value); });
     document.getElementById('moFuBucket').addEventListener('change', function () { loadFollowups(this.value); });
+    document.getElementById('moFuEmails').addEventListener('change', function () { loadFollowups(document.getElementById('moFuBucket').value); });
     var fuSelected = [];
     function fuAddEmail(email) {
         fuSelected.push(email);

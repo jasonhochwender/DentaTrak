@@ -74,9 +74,19 @@ final class ProspectCrm
                     AND COLUMN_NAME='user_id' LIMIT 1")->fetchColumn();
         } catch (Throwable $e) { $hasUserId = false; }
         $userCol = $hasUserId ? 'c.user_id' : 'NULL AS user_id';
+        // outreach_reactivated_at arrives with the follow-up cadence
+        // migration; same graceful fallback as practice_id/user_id.
+        $hasReactivated = true;
+        try {
+            $hasReactivated = (bool)$this->pdo->query(
+                "SELECT 1 FROM information_schema.COLUMNS
+                  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='marketing_contacts'
+                    AND COLUMN_NAME='outreach_reactivated_at' LIMIT 1")->fetchColumn();
+        } catch (Throwable $e) { $hasReactivated = false; }
+        $reactCol = $hasReactivated ? 'c.outreach_reactivated_at' : 'NULL AS outreach_reactivated_at';
 
         $rows = $this->pdo->query(
-            "SELECT c.id, c.sheet_row, c.org_id, $userCol,
+            "SELECT c.id, c.sheet_row, c.org_id, $userCol, $reactCol,
                     o.name AS org_name, po.name AS parent_name, $practiceCol,
                     o.domain AS org_domain, o.website AS org_website,
                     c.email, c.email_normalized, c.status, c.dnc,
@@ -89,6 +99,7 @@ final class ProspectCrm
         )->fetchAll(PDO::FETCH_ASSOC);
 
         $records = [];
+        $reactivatedContacts = []; // id => [email, reactivated_ts] (cadence restart)
         $eligByEmail = [];       // email => list of OutreachEligibility summaries
         $contactedDomains = [];  // non-shared email domain => [email => true]  (contacted statuses)
         $contactedParents = [];  // parent => [email => true]
@@ -131,8 +142,13 @@ final class ProspectCrm
                 'followup_date'  => (string)($r['followup_date'] ?? ''),
                 'response'       => (string)($r['response'] ?? ''),
                 'notes'          => (string)($r['notes'] ?? ''),
+                'reactivated_ts' => !empty($r['outreach_reactivated_at'])
+                    ? strtotime((string)$r['outreach_reactivated_at'] . ' UTC') : null,
             ];
             $records[] = ['id' => $id, 'row' => (int)($r['sheet_row'] ?? 0), 'fields' => $fields, 'raw' => []];
+            if ($fields['reactivated_ts'] !== null && $email !== '') {
+                $reactivatedContacts[$id] = [$email, $fields['reactivated_ts']];
+            }
 
             // OutreachEligibility index summary (same shape index() builds).
             if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -167,20 +183,44 @@ final class ProspectCrm
             'contactedParents' => $contactedParents, 'contactedWebsites' => $contactedWebsites,
             'contactedOrgIds' => $contactedOrgIds];
 
-        // Ledger of confirmed sends (same source as the sheet directory).
+        // Ledger of confirmed sends (same source as the sheet directory):
+        // presence marks prior outreach; count + latest timestamp feed the
+        // follow-up cadence summary.
         $ledger = [];
+        $ledgerDetail = [];
         try {
-            foreach ($this->pdo->query("SELECT DISTINCT email_normalized FROM marketing_sends WHERE status='sent'")
-                         ->fetchAll(PDO::FETCH_COLUMN) as $e) {
-                $ledger[strtolower((string)$e)] = true;
+            foreach ($this->pdo->query("SELECT email_normalized, COUNT(*) c, MAX(sent_at) m
+                    FROM marketing_sends WHERE status='sent' GROUP BY email_normalized")
+                         ->fetchAll(PDO::FETCH_ASSOC) as $lr) {
+                $e = strtolower((string)$lr['email_normalized']);
+                $ledger[$e] = true;
+                $ledgerDetail[$e] = ['count' => (int)$lr['c'],
+                    'last' => $lr['m'] !== null ? strtotime((string)$lr['m'] . ' UTC') : null];
             }
         } catch (Throwable $e) {
             // send_ledger_unavailable mirrors ProspectDirectory behavior
         }
 
+        // Post-reactivation send counts: a restarted cadence only counts
+        // sends made after the reactivation timestamp. Reactivation is an
+        // explicit admin action, so these per-contact queries stay rare.
+        if ($reactivatedContacts) {
+            try {
+                $st = $this->pdo->prepare(
+                    "SELECT COUNT(*) FROM marketing_sends
+                      WHERE status='sent' AND email_normalized=? AND sent_at > ?");
+                $idToIdx = [];
+                foreach ($records as $i => $rec) $idToIdx[$rec['id']] = $i;
+                foreach ($reactivatedContacts as $id => [$email, $ts]) {
+                    $st->execute([$email, gmdate('Y-m-d H:i:s', $ts)]);
+                    $records[$idToIdx[$id]]['fields']['cycle_sends'] = (int)$st->fetchColumn();
+                }
+            } catch (Throwable $e) { /* ledger absent */ }
+        }
+
         $annotated = ProspectDirectory::annotateRecords(
             array_map(static fn($r) => ['row' => $r['row'], 'fields' => $r['fields'], 'raw' => $r['raw']], $records),
-            $eligIndex, $this->suppression, $ledger
+            $eligIndex, $this->suppression, $ledger, $ledgerDetail
         );
 
         // Re-attach ids and build filter lookup maps.
@@ -534,37 +574,73 @@ final class ProspectCrm
     }
 
     /**
-     * Follow-up pipeline list. Default bucket set matches the sheet
-     * behavior (actionable follow-ups only); pass bucket=not_contacted etc.
-     * to see other buckets. Sorted by follow-up date, nulls last.
+     * Follow-up pipeline list.
+     *
+     * Buckets:
+     *   'due'        - DEFAULT. Follow-up due: cadence-recommended date has
+     *                  arrived, or (no cadence recommendation) the recorded
+     *                  follow-up date is due/overdue. Prospects simply
+     *                  awaiting a response are NOT included.
+     *   'actionable' - the pre-cadence default set: due_today, overdue,
+     *                  upcoming and awaiting_response.
+     *   any other bucket name - that stored bucket only ('exhausted'
+     *                  returns cadence-exhausted prospects).
+     *
+     * $o['sort']: 'next_followup' (default, cadence recommendation first,
+     *   then recorded date), 'emails' (evidenced send count),
+     *   'last_contact' (most recent successful contact). $o['dir'] asc|desc.
      */
-    public function followups(string $bucket = ''): array
+    public function followups(string $bucket = '', array $o = []): array
     {
         $ctx = $this->context();
-        $default = ['due_today' => true, 'overdue' => true, 'upcoming' => true, 'awaiting_response' => true];
-        $ids = [];
-        if ($bucket !== '') {
-            $ids = array_keys($ctx['bucketIds'][$bucket] ?? []);
-        } else {
-            foreach ($default as $b => $_) {
+        $endOfToday = strtotime('today') + 86399;
+        if ($bucket === '' || $bucket === 'due') {
+            $ids = [];
+            foreach ($ctx['byId'] as $id => $a) {
+                $rec = $a['outreach']['recommended_ts'] ?? null;
+                if ($rec !== null) {
+                    if ($rec <= $endOfToday) $ids[$id] = true;
+                } elseif (in_array($a['bucket'], ['due_today', 'overdue'], true)) {
+                    $ids[$id] = true;
+                }
+            }
+            $ids = array_keys($ids);
+        } elseif ($bucket === 'actionable') {
+            $ids = [];
+            foreach (['due_today', 'overdue', 'upcoming', 'awaiting_response'] as $b) {
                 foreach (array_keys($ctx['bucketIds'][$b] ?? []) as $id) $ids[$id] = true;
             }
             $ids = array_keys($ids);
+        } else {
+            $ids = array_keys($ctx['bucketIds'][$bucket] ?? []);
         }
         if (!$ids) return [];
-        $ph = implode(',', array_fill(0, count($ids), '?'));
-        $st = $this->pdo->prepare(
-            "SELECT c.id, c.followup_date FROM marketing_contacts c WHERE c.id IN ($ph)
-             ORDER BY c.followup_date IS NULL, c.followup_date ASC, c.id ASC"
-        );
-        $st->execute(array_values($ids));
-        $ordered = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
-        $details = $this->detailFields($ordered);
+        $minEmails = max(0, (int)($o['min_emails'] ?? 0));
+        $details = $this->detailFields($ids);
         $out = [];
-        foreach ($ordered as $id) {
+        foreach ($ids as $id) {
             $p = $this->present($id, $details);
-            if ($p !== null) $out[] = $p;
+            if ($p === null) continue;
+            if ($minEmails > 0 && (int)($p['outreach']['emails_min'] ?? 0) < $minEmails) continue;
+            $out[] = $p;
         }
+        $sort = (string)($o['sort'] ?? 'next_followup');
+        $dir = strtolower((string)($o['dir'] ?? 'asc')) === 'desc' ? -1 : 1;
+        $key = static function (array $p) use ($sort) {
+            $o2 = $p['outreach'] ?? [];
+            return match ($sort) {
+                'emails'       => (int)($o2['emails_min'] ?? 0),
+                'last_contact' => $o2['last_contact_ts'] ?? null,
+                default        => $o2['recommended_ts'] ?? $p['followup_ts'] ?? null,
+            };
+        };
+        usort($out, static function ($a, $b) use ($key, $dir) {
+            $ka = $key($a); $kb = $key($b);
+            if ($ka === $kb) return 0;
+            if ($ka === null) return 1;    // nulls last either direction
+            if ($kb === null) return -1;
+            return ($ka <=> $kb) * $dir;
+        });
         return $out;
     }
 
@@ -573,7 +649,8 @@ final class ProspectCrm
     {
         $ctx = $this->context();
         $buckets = ['due_today' => 0, 'overdue' => 0, 'upcoming' => 0, 'awaiting_response' => 0,
-                    'not_contacted' => 0, 'completed' => 0, 'excluded' => 0, 'registered' => 0];
+                    'not_contacted' => 0, 'completed' => 0, 'excluded' => 0, 'registered' => 0,
+                    'exhausted' => 0];
         $flags = ['missing_contact' => 0, 'do_not_contact' => 0, 'duplicate_org' => 0];
         $eligible = 0; $eligInitial = 0; $eligFollowup = 0;
         foreach ($ctx['byId'] as $a) {
@@ -614,7 +691,8 @@ final class ProspectCrm
         $locF = strtolower(trim((string)($o['location'] ?? '')));
 
         $buckets = ['due_today' => 0, 'overdue' => 0, 'upcoming' => 0, 'awaiting_response' => 0,
-                    'not_contacted' => 0, 'completed' => 0, 'excluded' => 0, 'registered' => 0];
+                    'not_contacted' => 0, 'completed' => 0, 'excluded' => 0, 'registered' => 0,
+                    'exhausted' => 0];
         $flags = ['missing_contact' => 0, 'do_not_contact' => 0, 'duplicate_org' => 0];
         $segOrg = []; $segStatus = []; $segPrio = []; $segLoc = []; $segSource = [];
         $needsReview = 0; $recordedResponses = 0; $positiveResponses = 0;
