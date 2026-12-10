@@ -180,7 +180,7 @@ Here is the workflow data to analyze:
                 'display_prices'          => [
                     'operate' => ['month' => 7900, 'year' => 79000],
                     'control' => ['month' => 19900, 'year' => 199000],
-                    'scale'   => ['month' => 49900, 'year' => 499000],
+                    'scale'   => ['month' => 79900, 'year' => 799000],
                 ],
                 'config_error' => 'STRIPE_ENVIRONMENT must be "test" or "live"',
             ];
@@ -324,7 +324,7 @@ Here is the workflow data to analyze:
             'display_prices' => [
                 'operate' => ['month' => 7900, 'year' => 79000],  // $79/mo, $790/yr
                 'control' => ['month' => 19900, 'year' => 199000],  // $199/mo, $1,990/yr
-                'scale'   => ['month' => 49900, 'year' => 499000],  // $499/mo, $4,990/yr
+                'scale'   => ['month' => 79900, 'year' => 799000],  // $799/mo, $7,990/yr
                 // Scale per-practice add-on beyond the included 5: $99/mo, $990/yr.
                 'scale_additional' => ['month' => 9900, 'year' => 99000],
             ],

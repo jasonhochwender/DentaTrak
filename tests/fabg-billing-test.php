@@ -55,7 +55,7 @@ $mockConfig = [
         'display_prices' => [
             'operate' => ['month' => 7900, 'year' => 79000],
             'control' => ['month' => 19900, 'year' => 199000],
-            'scale'   => ['month' => 49900, 'year' => 499000],
+            'scale'   => ['month' => 79900, 'year' => 799000],
         ],
         'fabg' => [
             'promotion_code_id'      => null,
@@ -73,8 +73,8 @@ check($fabgPrices['operate']['month'] === 5925, 'FABG operate monthly = 75% of $
 check($fabgPrices['operate']['year'] === 71100, 'FABG operate annual = 75% of 12x$79 ($711)');
 check($fabgPrices['control']['month'] === 14925, 'FABG control monthly = 75% of $199 ($149.25)');
 check($fabgPrices['control']['year'] === 179100, 'FABG control annual = 75% of 12x$199 ($1,791)');
-check($fabgPrices['scale']['month'] === 37425, 'FABG scale monthly = 75% of $499 ($374.25)');
-check($fabgPrices['scale']['year'] === 449100, 'FABG scale annual = 75% of 12x$499 ($4,491)');
+check($fabgPrices['scale']['month'] === 59925, 'FABG scale monthly = 75% of $799 ($599.25)');
+check($fabgPrices['scale']['year'] === 719100, 'FABG scale annual = 75% of 12x$799 ($7,191)');
 check($fabgPrices['operate']['year'] === $fabgPrices['operate']['month'] * 12, 'FABG annual = 12x FABG monthly (no extra annual stacking)');
 
 check(getFabgAnnualPriceId('operate', $mockConfig) === 'price_fabg_op_yr', 'getFabgAnnualPriceId resolves configured price');
