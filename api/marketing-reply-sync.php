@@ -11,6 +11,7 @@ require_once __DIR__ . '/feature-flags.php';
 require_once __DIR__ . '/queue-worker-auth.php';
 require_once __DIR__ . '/marketing/MarketingMailer.php';
 require_once __DIR__ . '/marketing/ReplyTracker.php';
+require_once __DIR__ . '/marketing/MarketingUnsubscribe.php';
 
 header('Content-Type: application/json');
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -29,7 +30,14 @@ if (!isFeatureEnabled('MARKETING_OUTREACH')) {
     echo json_encode(['success' => true, 'skipped' => 'marketing_outreach_disabled']);
     exit;
 }
-$baseUrl = function_exists('getBaseUrl') ? getBaseUrl() : '';
+try {
+    $baseUrl = MarketingUnsubscribe::baseUrlFromConfig($appConfig);
+} catch (Throwable $e) {
+    error_log('[reply-sync] invalid marketing base URL: ' . $e->getMessage());
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'marketing base url invalid']);
+    exit;
+}
 $mailer = new MarketingMailer($pdo, $baseUrl);
 $tracker = new ReplyTracker($pdo, function (string $path, array $q = []) use ($mailer) {
     return $mailer->gmailGet($path, $q);

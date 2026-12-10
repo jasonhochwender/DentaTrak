@@ -325,6 +325,8 @@ try {
 ok('validator accepts canonical footer/text/headers', $validatorValid);
 ok('validator rejects relative unsubscribe URL', $validatorThrows('/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
 ok('validator rejects unapproved domain', $validatorThrows('https://evil.example/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
+ok('validator rejects nonproduction test host in transmitted mail', $validatorThrows('https://dentatrak.test/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
+ok('validator rejects localhost in transmitted mail', $validatorThrows('https://localhost/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
 ok('validator rejects non-HTTPS production URL', $validatorThrows('http://dentatrak.com/unsubscribe.php?t=' . $validToken, $validToken, $validHtml, $validText, $validHeaders));
 ok('validator rejects invalid token shape', $validatorThrows($validUrl, 'not-a-valid-token', $validHtml, $validText, $validHeaders));
 $otherTokenUrl = 'https://dentatrak.com/unsubscribe.php?t=' . str_repeat('b', 64);

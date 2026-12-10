@@ -53,6 +53,7 @@ $flags = $baseDir . '/api/feature-flags.php';
 $layout = $baseDir . '/admin-layout.php';
 $mailer = $baseDir . '/api/marketing/MarketingMailer.php';
 $sendEp = $baseDir . '/api/marketing-send.php';
+$cliSend = $baseDir . '/scripts/marketing-campaign-send.php';
 $footer = $baseDir . '/api/marketing/MarketingFooter.php';
 $dir = $baseDir . '/api/marketing/ProspectDirectory.php';
 $migration = $baseDir . '/migrations/2026_11_03_marketing_admin.php';
@@ -309,6 +310,7 @@ assertContains($mailer, '/unsubscribe_validation_failed/', 'mailer must write to
 assertContains($workerSrc, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'scheduled send worker must use the validated configured base URL');
 assertContains($sendEp, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'token send endpoint must use the validated configured base URL');
 assertContains($api, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'admin campaign send path must use the validated configured base URL');
+assertContains($cliSend, '/MarketingUnsubscribe::baseUrlFromConfig\(\$appConfig\)/', 'CLI campaign send path must use the validated configured base URL');
 assertNotContains($workerSrc, '/getBaseUrl\(\)/', 'scheduled send worker must not use the missing getBaseUrl fallback that produced relative links');
 assertContains($api, '/MarketingUnsubscribe::previewUrl/', 'admin preview must use the centralized unsubscribe URL builder');
 assertContains($mcpTools, '/MarketingUnsubscribe::previewUrl/', 'MCP preview must use the centralized unsubscribe URL builder');

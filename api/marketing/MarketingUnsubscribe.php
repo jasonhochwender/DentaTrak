@@ -75,12 +75,17 @@ final class MarketingUnsubscribe
         if (!is_array($p) || ($p['scheme'] ?? '') !== 'https' || empty($p['host'])) {
             throw new InvalidArgumentException('relative_or_invalid_url');
         }
+        // Transmission is stricter than preview construction: a real email
+        // must always use the exact canonical production endpoint. Local or
+        // test hosts may be previewed, but they are never valid destinations
+        // in delivered marketing mail.
+        if (isset($p['user']) || isset($p['pass']) || isset($p['port']) || isset($p['fragment']) || strtolower((string)$p['host']) !== 'dentatrak.com') {
+            throw new InvalidArgumentException('unapproved_domain');
+        }
         $path = (string)($p['path'] ?? '');
-        if (!str_ends_with($path, '/unsubscribe.php')) throw new InvalidArgumentException('invalid_unsubscribe_path');
-        $basePath = substr($path, 0, -strlen('/unsubscribe.php'));
-        self::validateBaseUrl('https://' . $p['host'] . $basePath);
+        if ($path !== '/unsubscribe.php') throw new InvalidArgumentException('invalid_unsubscribe_path');
         parse_str((string)($p['query'] ?? ''), $q);
-        if (($q['t'] ?? '') !== $token) throw new InvalidArgumentException('token_mismatch');
+        if (array_keys($q) !== ['t'] || ($q['t'] ?? '') !== $token) throw new InvalidArgumentException('token_mismatch');
         $escaped = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
         if (strpos($htmlFooter, 'href="' . $escaped . '"') === false) {
             throw new InvalidArgumentException('html_footer_mismatch');
