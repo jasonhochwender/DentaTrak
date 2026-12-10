@@ -49,34 +49,23 @@ function seasonalThemeCatalog(): array {
         'christmas' => [
             'name' => 'Christmas',
             'decorations' => [
-                // Five minimalist evergreen wreaths replacing the classic circles; each pairs
-                // with a dedicated bulb-only overlay that twinkles and shifts color independently.
-                ['asset' => 'wreath1.png',        'x' => 8,  'y' => 15, 's' => 242, 'dur' => 32, 'del' => -5,  'rot' => 2,  'op' => 0.78],
-                ['asset' => 'wreath1-lights.png', 'x' => 8,  'y' => 15, 's' => 242, 'dur' => 32, 'del' => -5,  'rot' => 2,  'op' => 0.92, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 94, 'y' => 52, 's' => 209, 'dur' => 36, 'del' => -14, 'rot' => -2, 'op' => 0.74],
-                ['asset' => 'wreath1-lights.png', 'x' => 94, 'y' => 52, 's' => 209, 'dur' => 36, 'del' => -14, 'rot' => -2, 'op' => 0.88, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 13, 'y' => 93, 's' => 185, 'dur' => 30, 'del' => -21, 'rot' => 3,  'op' => 0.72],
-                ['asset' => 'wreath1-lights.png', 'x' => 13, 'y' => 93, 's' => 185, 'dur' => 30, 'del' => -21, 'rot' => 3,  'op' => 0.86, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 86, 'y' => 11, 's' => 168, 'dur' => 28, 'del' => -9,  'rot' => -2, 'op' => 0.68],
-                ['asset' => 'wreath1-lights.png', 'x' => 86, 'y' => 11, 's' => 168, 'dur' => 28, 'del' => -9,  'rot' => -2, 'op' => 0.84, 'fx' => 'lights'],
-                ['asset' => 'wreath1.png',        'x' => 74, 'y' => 93, 's' => 176, 'dur' => 34, 'del' => -25, 'rot' => 2,  'op' => 0.70],
-                ['asset' => 'wreath1-lights.png', 'x' => 74, 'y' => 93, 's' => 176, 'dur' => 34, 'del' => -25, 'rot' => 2,  'op' => 0.85, 'fx' => 'lights'],
-                // Falling snowflakes in the outer margin lanes
-                ['asset' => 'snow1.png',          'x' => 4,  'y' => 46, 's' => 56,  'dur' => 26, 'del' => -6,  'rot' => 20, 'op' => 0.62, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 9,  'y' => 68, 's' => 45,  'dur' => 30, 'del' => -16, 'rot' => -18,'op' => 0.58, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 25, 'y' => 20, 's' => 50,  'dur' => 28, 'del' => -3,  'rot' => 16, 'op' => 0.60, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 48, 'y' => 16, 's' => 44,  'dur' => 25, 'del' => -2,  'rot' => -20,'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 68, 'y' => 20, 's' => 47,  'dur' => 31, 'del' => -4,  'rot' => 14, 'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 91, 'y' => 34, 's' => 53,  'dur' => 27, 'del' => -12, 'rot' => 18, 'op' => 0.60, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 96, 'y' => 76, 's' => 45,  'dur' => 29, 'del' => -21, 'rot' => -14,'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow2.png',          'x' => 38, 'y' => 86, 's' => 47,  'dur' => 32, 'del' => -15, 'rot' => 16, 'op' => 0.56, 'anim' => 'fall'],
-                ['asset' => 'snow1.png',          'x' => 58, 'y' => 88, 's' => 42,  'dur' => 34, 'del' => -19, 'rot' => -16,'op' => 0.54, 'anim' => 'fall'],
-                // One Santa in one sleigh pulled by one reindeer team: a single
-                // continuous flyby crossing lower-left -> upper-right behind
-                // the card. x/y anchor the trajectory's midpoint; the keyframes
-                // keep it off-screen at both ends so it never duplicates or
-                // rests over the form. Hidden under reduced motion / mobile.
-                ['asset' => 'santa-sleigh.png',   'x' => 50, 'y' => 50, 's' => 380, 'dur' => 90, 'del' => 0,  'rot' => 0,  'op' => 0.8,  'anim' => 'flyby'],
+                // Three detailed botanical wreaths of varying sizes framed cleanly
+                // in the outer background margins so all three (including bows and
+                // twinkling lights) remain unobstructed around the login card.
+                ['asset' => 'wreath1.svg',      'x' => 8.2,  'y' => 22, 's' => 224, 'dur' => 22, 'del' => -3,  'rot' => 2.4,  'op' => 0.94],
+                ['asset' => 'wreath2.svg',      'x' => 92.0, 'y' => 60, 's' => 192, 'dur' => 26, 'del' => -11, 'rot' => -2.2, 'op' => 0.92],
+                ['asset' => 'wreath3.svg',      'x' => 8.4,  'y' => 79, 's' => 158, 'dur' => 19, 'del' => -16, 'rot' => 2.6,  'op' => 0.90],
+                // Detailed Santa, gift-filled red & gold sleigh, and two harnessed
+                // reindeer flying slowly from beyond bottom-left to beyond upper-right
+                // behind the login card (~28-31s crossing, one every ~65-88s).
+                ['asset' => 'santa-scene.svg',  'x' => 50,   'y' => 32, 's' => 450, 'dur' => 29, 'del' => 0,   'rot' => 0,    'op' => 0.93, 'anim' => 'flyby'],
+            ],
+            // Procedural snowfall layer populated by js/seasonal.js: six detailed
+            // crystal designs in crisp white and soft icy-blue, drifting slowly.
+            'snow' => [
+                'count' => 42,
+                'assets' => ['snow1.svg', 'snow2.svg', 'snow3.svg', 'snow4.svg', 'snow5.svg', 'snow6.svg'],
+                'colors' => ['#ffffff', '#ffffff', '#93c5fd', '#7dd3fc', '#60a5fa', '#a5d8ff'],
             ],
         ],
         'new_year' => [
@@ -250,7 +239,11 @@ function seasonalAllThemes(array $cfg): array {
         if (isset($cfg['theme_decorations'][$tid]) && is_array($cfg['theme_decorations'][$tid])) {
             $decos = $cfg['theme_decorations'][$tid];
         }
-        $themes[$tid] = ['name' => $t['name'], 'custom' => false, 'decorations' => $decos];
+        // Preserve theme-level extras (e.g. the christmas 'snow' spec);
+        // only the decorations list itself is overrideable.
+        $t['custom'] = false;
+        $t['decorations'] = $decos;
+        $themes[$tid] = $t;
     }
     foreach ((array)($cfg['custom_themes'] ?? []) as $tid => $ct) {
         if (!is_array($ct)) continue;

@@ -22,6 +22,7 @@
   will-change: transform;
   user-select: none;
   -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 @keyframes seasonal-float {
@@ -39,7 +40,28 @@
   }
 }
 
-/* Gentle falling drift for small seasonal accents (leaves, snow, confetti) */
+/* Subtle, natural pendulum sway + gentle float for Christmas wreaths */
+[data-seasonal-theme="christmas"] .seasonal-deco:not(.seasonal-deco--flyby):not(.seasonal-deco--fall) {
+  filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.11));
+  animation: seasonal-wreath-sway var(--dur, 22s) ease-in-out var(--del, 0s) infinite;
+}
+
+@keyframes seasonal-wreath-sway {
+  0%, 100% {
+    transform: translate(-50%, -50%) translate(0px, 0px) rotate(calc(var(--rot, 2.4deg) * -0.85));
+  }
+  25% {
+    transform: translate(-50%, -50%) translate(4px, -6px) rotate(calc(var(--rot, 2.4deg) * 0.55));
+  }
+  50% {
+    transform: translate(-50%, -50%) translate(-3px, 4px) rotate(calc(var(--rot, 2.4deg) * 0.95));
+  }
+  75% {
+    transform: translate(-50%, -50%) translate(3px, -3px) rotate(calc(var(--rot, 2.4deg) * -0.35));
+  }
+}
+
+/* Gentle falling drift for small seasonal accents (leaves, confetti, minihearts) */
 .seasonal-deco--fall {
   animation-name: seasonal-fall;
   animation-timing-function: linear;
@@ -66,38 +88,109 @@
   }
 }
 
-/* Single continuous flyby: the decoration is anchored at its catalog x/y
-   (the trajectory midpoint) and the keyframes carry it from off-screen
-   lower-left to off-screen upper-right, so it never rests over the card
-   and never appears twice. */
+/* Flyby crossings scheduled by js/seasonal.js: starts completely beyond the
+   bottom-left edge, climbs smoothly behind the login card along a gentle arc,
+   and finishes completely beyond the upper-right edge before resetting. */
 .seasonal-deco--flyby {
-  animation-name: seasonal-flyby;
-  animation-timing-function: linear;
+  animation: none;
+  opacity: 0;
+  filter: drop-shadow(0 5px 12px rgba(15, 23, 42, 0.12));
+}
+
+.seasonal-deco--flyby.is-crossing {
+  animation: seasonal-flyby var(--fdur, 29s) linear 0s 1 both;
 }
 
 @keyframes seasonal-flyby {
   0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) translate(-62vw, 46vh);
+    opacity: var(--op, 0.92);
+    transform: translate(-50%, -50%) translate(calc(-50vw - 280px), calc(52vh + 80px)) rotate(-16deg);
   }
-  6% {
-    opacity: var(--op, 0.8);
-  }
-  50% {
-    transform: translate(-50%, -50%) translate(0vw, -3vh);
-  }
-  94% {
-    opacity: var(--op, 0.8);
+  58% {
+    opacity: var(--op, 0.92);
+    transform: translate(-50%, -50%) translate(8vw, -14vh) rotate(-17deg);
   }
   100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) translate(62vw, -52vh);
+    opacity: var(--op, 0.92);
+    transform: translate(-50%, -50%) translate(calc(50vw + 280px), calc(-36vh - 130px)) rotate(-19deg);
   }
 }
 
-/* Color-cycling twinkling effect for Christmas wreath light overlays:
-   pulses brightness/opacity and shifts bulb hues on an independent rhythm
-   while staying locked to the parent wreath's float trajectory. */
+/* Procedural snowfall layer (populated by js/seasonal.js). Each flake composes
+   slow vertical fall + gentle horizontal sway + slow crystalline rotation. */
+.seasonal-snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowflake {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--s, 22px);
+  height: var(--s, 22px);
+  display: block;
+  animation: seasonal-snow-fall var(--fd, 38s) linear var(--fdel, 0s) infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.snowflake-in {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: seasonal-snow-sway var(--sd, 10s) ease-in-out var(--sdel, 0s) infinite;
+  will-change: transform;
+}
+
+.snowflake svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2.2px rgba(37, 99, 235, 0.24));
+  animation: seasonal-snow-spin var(--sr, 42s) linear var(--sdel, 0s) infinite var(--sdir, normal);
+}
+
+@keyframes seasonal-snow-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(-10vh);
+  }
+  7% {
+    opacity: var(--op, 0.72);
+  }
+  92% {
+    opacity: var(--op, 0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(110vh);
+  }
+}
+
+@keyframes seasonal-snow-sway {
+  0%, 100% {
+    transform: translateX(calc(var(--sw, 22px) * -1));
+  }
+  50% {
+    transform: translateX(var(--sw, 22px));
+  }
+}
+
+@keyframes seasonal-snow-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Freeze every decoration and internal SVG animation while the tab is hidden */
+.login-bg-seasonal.seasonal-paused,
+.login-bg-seasonal.seasonal-paused * {
+  animation-play-state: paused !important;
+}
+
+/* Color-cycling twinkling effect for legacy wreath light overlays */
 .seasonal-deco--fx-lights {
   animation:
     seasonal-float var(--dur, 24s) ease-in-out var(--del, 0s) infinite,
@@ -123,17 +216,17 @@
   }
 }
 
-/* Keep decorations small on narrow screens and fully clear of the card */
+/* Keep decorations balanced on tablet and clear of the card */
 @media (max-width: 900px) {
   .seasonal-deco {
-    max-width: min(200px, 31vw);
-    opacity: calc(var(--op, 0.7) * 0.84);
+    max-width: min(190px, 28vw);
+    opacity: calc(var(--op, 0.7) * 0.88);
   }
   .seasonal-deco--fall {
     max-width: min(58px, 12vw);
   }
   .seasonal-deco--flyby {
-    max-width: min(240px, 36vw);
+    max-width: min(340px, 46vw);
   }
 }
 
@@ -147,11 +240,15 @@
 
 @media (max-width: 600px) {
   .seasonal-deco {
-    max-width: min(155px, 38vw);
-    opacity: calc(var(--op, 0.7) * 0.74);
+    max-width: min(140px, 34vw);
+    opacity: calc(var(--op, 0.7) * 0.80);
   }
   .seasonal-deco--fall {
     max-width: min(46px, 12vw);
+  }
+  .snowflake {
+    width: calc(var(--s, 22px) * 0.82);
+    height: calc(var(--s, 22px) * 0.82);
   }
   /* tuck decorations toward the edges so they never crowd the card */
   .login-bg-seasonal .seasonal-deco:nth-child(odd) {
@@ -162,11 +259,14 @@
 /* Static decorations when the user prefers reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .seasonal-deco,
-  .seasonal-deco--fx-lights {
-    animation: none;
+  .seasonal-deco--fx-lights,
+  .login-bg-seasonal * {
+    animation: none !important;
   }
-  /* the flyby has no meaningful static rest position - omit it entirely */
-  .seasonal-deco--flyby {
-    display: none;
+  /* the flyby has no meaningful static rest position - omit it entirely,
+     and skip the animated snowfall layer as well */
+  .seasonal-deco--flyby,
+  .seasonal-snow {
+    display: none !important;
   }
 }
