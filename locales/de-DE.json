@@ -7190,6 +7190,9 @@
             "a5": "Öffnen Sie Einstellungen und bearbeiten Sie die Workflow-Stages. Dort können Sie Stages umbenennen, neu anordnen, archivieren oder wiederherstellen.",
             "q6": "Welches Labor hat die schnellste Durchlaufzeit?",
             "a6": "Das finden Sie in Practice Insights. Öffnen Sie Insights und vergleichen Sie dort die Durchlaufzeiten pro Labor."
+        },
+        "testimonials": {
+            "heading": "Was Praxen über DentaTrak sagen"
         }
     },
     "shortcuts": {
@@ -7423,6 +7426,68 @@
         "marketing": "Marketing-Kontakt",
         "announcements": "Ankündigungen",
         "announcements_subtitle": "Geplante Mitteilungen an definierte Zielgruppen, die Benutzern unterhalb der App-Kopfzeile angezeigt werden."
+    },
+    "survey": {
+        "unavailable": "Diese Umfrage ist derzeit nicht verfügbar.",
+        "optout_done": "Sie wurden von DentaTrak-Umfragen abgemeldet.",
+        "optout_invalid": "Dieser Abmeldelink ist ungültig.",
+        "link_invalid": "Dieser Umfragelink ist ungültig.",
+        "link_invalid_revoked": "Dieser Umfragelink ist ungültig oder wurde widerrufen.",
+        "link_expired": "Dieser Umfragelink ist abgelaufen.",
+        "link_closed": "Diese Umfrage ist nicht mehr verfügbar.",
+        "not_found": "Umfrage nicht gefunden.",
+        "preview_requires_admin": "Die Vorschau erfordert Administratorzugriff.",
+        "confirmation": "Vielen Dank für Ihr Feedback. Wir schätzen Ihre Zeit und Ihre Hilfe, DentaTrak zu verbessern.",
+        "validation_required": "Bitte beantworten Sie die Pflichtfragen.",
+        "submit_error": "Beim Senden Ihrer Antwort ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+        "preview_banner": "Administratorvorschau — Antworten werden nicht gespeichert.",
+        "phi_notice": "Bitte geben Sie in Ihren Antworten keine Patientennamen, Patienteninformationen oder andere geschützte Gesundheitsdaten an.",
+        "required_aria": "erforderlich",
+        "optional": "(optional)",
+        "disclosure": "Ihre Antwort wird Ihnen und Ihrer Praxis zugeordnet, damit wir angemessen nachfassen können.",
+        "preview_submit": "Vorschau absenden (wird nicht gespeichert)",
+        "submit": "Feedback senden",
+        "email": {
+            "greeting": "Hallo {name},",
+            "greeting_fallback": "Hallo",
+            "closing": "Ihr Feedback hilft uns, DentaTrak weiter zu verbessern und Zahnarztpraxen wie Ihre besser zu unterstützen.",
+            "signoff": "Vielen Dank,",
+            "team": "Ihr DentaTrak-Team",
+            "footer": "Sie erhalten diese Umfrage, weil Sie DentaTrak nutzen.",
+            "optout_link": "Von zukünftigen Umfragen abmelden",
+            "cta": "Feedback geben",
+            "approve_cta": "Prüfen und genehmigen",
+            "invite_subject": "Wie läuft DentaTrak in Ihrer Praxis?",
+            "invite_body1": "Wir hoffen, dass DentaTrak Ihrer Praxis hilft, organisiert zu bleiben und das Zahnersatzmanagement zu vereinfachen.",
+            "invite_body2": "Wir würden gerne hören, was gut funktioniert und wo wir uns verbessern können.",
+            "invite_body3": "Wir haben eine kurze Umfrage vorbereitet, die etwa eine Minute dauert.",
+            "reminder_subject": "Wir würden uns weiterhin über Ihr Feedback freuen",
+            "reminder_body": "Wir haben Sie kürzlich eingeladen, Ihre Erfahrungen mit DentaTrak zu teilen. Falls Sie noch nicht dazu gekommen sind, würden wir uns über eine Minute Ihrer Zeit freuen.",
+            "testimonial_subject": "Bitte genehmigen Sie Ihre DentaTrak-Bewertung",
+            "testimonial_body": "Sie haben uns freundlicherweise erlaubt, Ihr Feedback zu DentaTrak zu teilen. Bevor wir etwas veröffentlichen, bitten wir um Ihre ausdrückliche Genehmigung des folgenden Wortlauts.",
+            "testimonial_review": "Bitte prüfen und genehmigen oder ablehnen:",
+            "attribution_label": "Zuschreibung:"
+        },
+        "testimonial": {
+            "page_title": "Bewertung prüfen",
+            "heading": "Bitte prüfen Sie Ihre Bewertung",
+            "intro": "Sie haben uns erlaubt, Ihr Feedback zu teilen. Dies ist der Wortlaut, den wir gerne verwenden würden:",
+            "attribution": "Wie sollen wir sie zuschreiben?",
+            "attr_name_practice": "Ihr Name und Ihre Praxis",
+            "attr_practice_only": "Nur Ihr Praxisname",
+            "attr_anonymous": "Anonym",
+            "approve": "Diese Bewertung genehmigen",
+            "decline": "Ablehnen",
+            "approved_msg": "Vielen Dank — Ihre Bewertung wurde zur Verwendung genehmigt.",
+            "declined_msg": "Verstanden — wir werden diese Bewertung nicht verwenden.",
+            "not_pending": "Diese Bewertung wartet nicht mehr auf Ihre Genehmigung.",
+            "link_invalid": "Dieser Genehmigungslink ist ungültig.",
+            "link_expired": "Dieser Genehmigungslink ist abgelaufen."
+        },
+        "preview_not_recorded": "Vorschau-Modus — Ihre Antworten wurden nicht gespeichert.",
+        "banner_text": "wir würden uns über 1 Minute Feedback freuen.",
+        "banner_cta": "Feedback geben",
+        "banner_dismiss": "Ausblenden"
     },
     "announcements": {
         "region_label": "Ankündigungen",

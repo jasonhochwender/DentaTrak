@@ -7198,6 +7198,9 @@
             "a5": "Open Settings and edit Workflow stages. You can rename, reorder, archive, or restore stages there.",
             "q6": "Which lab has the fastest turnaround?",
             "a6": "That lives in Practice Insights. Open Insights and compare turnaround by lab there."
+        },
+        "testimonials": {
+            "heading": "What practices say about DentaTrak"
         }
     },
     "legal": {
@@ -7474,6 +7477,68 @@
         "back_to_app": "Back to app",
         "menu_item": "Platform Administration",
         "marketing": "Marketing Outreach"
+    },
+    "survey": {
+        "unavailable": "This survey is not currently available.",
+        "optout_done": "You have been opted out of DentaTrak surveys.",
+        "optout_invalid": "This opt-out link is invalid.",
+        "link_invalid": "This survey link is invalid.",
+        "link_invalid_revoked": "This survey link is invalid or has been revoked.",
+        "link_expired": "This survey link has expired.",
+        "link_closed": "This survey is no longer available.",
+        "not_found": "Survey not found.",
+        "preview_requires_admin": "Preview requires administrator access.",
+        "confirmation": "Thank you for sharing your feedback. We appreciate your time and your help in making DentaTrak better.",
+        "validation_required": "Please complete the required questions.",
+        "submit_error": "Something went wrong submitting your response. Please try again.",
+        "preview_banner": "Administrator preview — submissions are not recorded.",
+        "phi_notice": "Please do not include patient names, patient information or other protected health information in your responses.",
+        "required_aria": "required",
+        "optional": "(optional)",
+        "disclosure": "Your response is associated with you and your practice so we can follow up appropriately.",
+        "preview_submit": "Preview submit (not recorded)",
+        "submit": "Submit feedback",
+        "email": {
+            "greeting": "Hi {name},",
+            "greeting_fallback": "there",
+            "closing": "Your feedback helps us continue improving DentaTrak and better supporting dental practices like yours.",
+            "signoff": "Thank you,",
+            "team": "The DentaTrak Team",
+            "footer": "You are receiving this survey because you use DentaTrak.",
+            "optout_link": "Opt out of future surveys",
+            "cta": "Share Your Feedback",
+            "approve_cta": "Review and Approve",
+            "invite_subject": "How is DentaTrak working for your practice?",
+            "invite_body1": "We hope DentaTrak has been helping your practice stay organized and simplify dental case management.",
+            "invite_body2": "As part of your experience with DentaTrak, we'd love to hear what's working well and where we could improve.",
+            "invite_body3": "We've put together a short survey that takes approximately one minute to complete.",
+            "reminder_subject": "We'd still love to hear your feedback",
+            "reminder_body": "We recently invited you to share your experience with DentaTrak. If you haven't had a chance, we'd appreciate a minute of your time.",
+            "testimonial_subject": "Please approve your DentaTrak testimonial",
+            "testimonial_body": "You kindly allowed us to share your feedback about DentaTrak. Before we publish anything, we'd like your explicit approval of the wording below.",
+            "testimonial_review": "Please review and approve or decline:",
+            "attribution_label": "Attribution:"
+        },
+        "testimonial": {
+            "page_title": "Testimonial Review",
+            "heading": "Please review your testimonial",
+            "intro": "You gave us permission to share your feedback. Here is the wording we would like to use:",
+            "attribution": "How should we attribute it?",
+            "attr_name_practice": "Your name and practice name",
+            "attr_practice_only": "Your practice name only",
+            "attr_anonymous": "Anonymous",
+            "approve": "Approve this testimonial",
+            "decline": "Decline",
+            "approved_msg": "Thank you — your testimonial has been approved for use.",
+            "declined_msg": "Understood — we will not use this testimonial.",
+            "not_pending": "This testimonial is no longer awaiting your approval.",
+            "link_invalid": "This approval link is invalid.",
+            "link_expired": "This approval link has expired."
+        },
+        "preview_not_recorded": "Preview mode — your answers were not recorded.",
+        "banner_text": "we'd love your 1-minute feedback.",
+        "banner_cta": "Share feedback",
+        "banner_dismiss": "Dismiss"
     },
     "announcements": {
         "region_label": "Announcements",

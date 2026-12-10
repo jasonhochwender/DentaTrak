@@ -153,6 +153,16 @@ Support and contact (approved public channels):
 - There is no separate support portal; the channels above are the way to reach DentaTrak.
 TXT;
 
+    if (isFeatureEnabled('CUSTOMER_FEEDBACK')) {
+        $help[] = <<<'TXT'
+Customer surveys (optional feedback invitations):
+- DentaTrak occasionally emails targeted survey invitations (for example near the end of a trial); eligible users may also see a dismissible survey banner in the app. Participation is always optional.
+- The invitation email link opens the survey page; links expire and each invitation accepts one response. Do not include patient health information in free-text answers.
+- Every invitation email includes an opt-out link; opting out stops all future survey invitations. The in-app banner can also be dismissed without answering.
+- A survey may ask to reuse a quote as a public testimonial; that only happens after the customer reviews the exact wording and attribution and gives explicit consent on the testimonial review page. Nothing is published without consent plus DentaTrak approval.
+TXT;
+    }
+
     /* --- Other public product facts --- */
     $localeNames = [];
     foreach (getSupportedLocales() as $code => $meta) {

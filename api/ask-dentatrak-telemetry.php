@@ -45,6 +45,7 @@ function askTelemetryTopics(): array {
     return [
         // product help / info
         'what_is_dentatrak', 'pricing_plans', 'trial', 'support_contact',
+        'feedback_survey',
         'security_contact', 'interface_languages', 'attachments_storage',
         'billing', 'security_hipaa', 'keyboard_shortcuts',
         'add_user', 'add_lab_user', 'create_case', 'edit_case',

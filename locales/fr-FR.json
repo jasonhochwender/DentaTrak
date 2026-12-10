@@ -7148,6 +7148,9 @@
             "a5": "Ouvrez Paramètres et modifiez les étapes du workflow. Vous pouvez les renommer, réordonner, archiver ou restaurer.",
             "q6": "Quel laboratoire a le délai le plus rapide ?",
             "a6": "C’est dans Practice Insights. Ouvrez Insights et comparez les délais par laboratoire."
+        },
+        "testimonials": {
+            "heading": "Ce que les cabinets disent de DentaTrak"
         }
     },
     "legal": {
@@ -7423,6 +7426,68 @@
         "marketing": "Prospection marketing",
         "announcements": "Annonces",
         "announcements_subtitle": "Avis planifiés ciblés par audience, affichés aux utilisateurs sous l’en-tête de l’application."
+    },
+    "survey": {
+        "unavailable": "Ce sondage n'est pas disponible actuellement.",
+        "optout_done": "Vous avez été désinscrit des sondages DentaTrak.",
+        "optout_invalid": "Ce lien de désinscription est invalide.",
+        "link_invalid": "Ce lien de sondage est invalide.",
+        "link_invalid_revoked": "Ce lien de sondage est invalide ou a été révoqué.",
+        "link_expired": "Ce lien de sondage a expiré.",
+        "link_closed": "Ce sondage n'est plus disponible.",
+        "not_found": "Sondage introuvable.",
+        "preview_requires_admin": "L'aperçu nécessite un accès administrateur.",
+        "confirmation": "Merci d'avoir partagé vos commentaires. Nous apprécions votre temps et votre aide pour améliorer DentaTrak.",
+        "validation_required": "Veuillez répondre aux questions obligatoires.",
+        "submit_error": "Une erreur s'est produite lors de l'envoi de votre réponse. Veuillez réessayer.",
+        "preview_banner": "Aperçu administrateur — les réponses ne sont pas enregistrées.",
+        "phi_notice": "Veuillez ne pas inclure de noms de patients, de renseignements sur les patients ou d'autres renseignements de santé protégées dans vos réponses.",
+        "required_aria": "obligatoire",
+        "optional": "(facultatif)",
+        "disclosure": "Votre réponse est associée à vous et à votre cabinet afin que nous puissions assurer un suivi approprié.",
+        "preview_submit": "Envoyer l'aperçu (non enregistré)",
+        "submit": "Envoyer mes commentaires",
+        "email": {
+            "greeting": "Bonjour {name},",
+            "greeting_fallback": "Bonjour",
+            "closing": "Vos commentaires nous aident à améliorer DentaTrak et à mieux accompagner les cabinets dentaires comme le vôtre.",
+            "signoff": "Merci,",
+            "team": "L'équipe DentaTrak",
+            "footer": "Vous recevez cette enquête parce que vous utilisez DentaTrak.",
+            "optout_link": "Se désinscrire des prochaines enquêtes",
+            "cta": "Donner votre avis",
+            "approve_cta": "Examiner et approuver",
+            "invite_subject": "Comment DentaTrak fonctionne-t-il pour votre cabinet ?",
+            "invite_body1": "Nous espérons que DentaTrak aide votre cabinet à rester organisé et à simplifier la gestion des cas dentaires.",
+            "invite_body2": "Nous aimerions savoir ce qui fonctionne bien et où nous pouvons nous améliorer.",
+            "invite_body3": "Nous avons préparé une courte enquête qui prend environ une minute.",
+            "reminder_subject": "Nous aimerions toujours connaître votre avis",
+            "reminder_body": "Nous vous avons récemment invité à partager votre expérience avec DentaTrak. Si vous n'avez pas encore eu l'occasion, une minute de votre temps serait appréciée.",
+            "testimonial_subject": "Veuillez approuver votre témoignage DentaTrak",
+            "testimonial_body": "Vous nous avez aimablement autorisés à partager votre avis sur DentaTrak. Avant toute publication, nous souhaitons votre approbation explicite du texte ci-dessous.",
+            "testimonial_review": "Veuillez examiner et approuver ou refuser :",
+            "attribution_label": "Attribution :"
+        },
+        "testimonial": {
+            "page_title": "Révision du témoignage",
+            "heading": "Veuillez réviser votre témoignage",
+            "intro": "Vous nous avez autorisés à partager votre avis. Voici le texte que nous aimerions utiliser :",
+            "attribution": "Comment devons-nous l'attribuer ?",
+            "attr_name_practice": "Votre nom et celui de votre cabinet",
+            "attr_practice_only": "Le nom de votre cabinet uniquement",
+            "attr_anonymous": "Anonyme",
+            "approve": "Approuver ce témoignage",
+            "decline": "Refuser",
+            "approved_msg": "Merci — votre témoignage a été approuvé pour utilisation.",
+            "declined_msg": "Compris — nous n'utiliserons pas ce témoignage.",
+            "not_pending": "Ce témoignage n'attend plus votre approbation.",
+            "link_invalid": "Ce lien d'approbation n'est pas valide.",
+            "link_expired": "Ce lien d'approbation a expiré."
+        },
+        "preview_not_recorded": "Mode aperçu — vos réponses n'ont pas été enregistrées.",
+        "banner_text": "nous aimerions votre avis en 1 minute.",
+        "banner_cta": "Donner votre avis",
+        "banner_dismiss": "Ignorer"
     },
     "announcements": {
         "region_label": "Annonces",

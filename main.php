@@ -1184,6 +1184,15 @@ endif;
         'i18n' => ['dismiss' => t('announcements.dismiss')],
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 
+    <?php
+    // Customer Feedback dashboard banner (feature-flagged, non-intrusive, dismissible)
+    if (function_exists('isFeatureEnabled') && isFeatureEnabled('CUSTOMER_FEEDBACK')
+        && file_exists(__DIR__ . '/api/survey-store.php')) {
+        require_once __DIR__ . '/api/survey-store.php';
+        require __DIR__ . '/survey-banner.php';
+    }
+    ?>
+
     <main class="dashboard">
       <!-- Main Tabs -->
       <div class="main-tabs">

@@ -131,6 +131,10 @@ $FEATURE_DEFAULTS = [
                                            // (Ask DentaTrak) section
     'LANDING_SHOW_PMS' => false,           // Integrations (PMS/scanner)
                                            // section
+    'LANDING_SHOW_TESTIMONIALS' => false,  // Customer testimonials sourced
+                                           // from approved+published survey
+                                           // testimonials (also requires
+                                           // CUSTOMER_FEEDBACK)
 ];
 
 /**

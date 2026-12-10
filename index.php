@@ -29,6 +29,7 @@ $showLandingCollaboration = isFeatureEnabled('LANDING_SHOW_COLLABORATION');
 $showLandingInsights = isFeatureEnabled('LANDING_SHOW_INSIGHTS');
 $showLandingAsk = isFeatureEnabled('LANDING_SHOW_ASK');
 $showLandingPms = isFeatureEnabled('LANDING_SHOW_PMS');
+$showLandingTestimonials = isFeatureEnabled('LANDING_SHOW_TESTIMONIALS') && isFeatureEnabled('CUSTOMER_FEEDBACK');
 $appName = $appConfig['appName'] ?? 'DentaTrak';
 $baseUrl = rtrim($appConfig['baseUrl'], '/') . '/';
 $signupUrl = $baseUrl . 'login.php' . ($marketCountry !== '' ? '?country=' . $marketCountry : '');
@@ -3173,6 +3174,11 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       </div>
     </div>
   </section>
+
+<?php if ($showLandingTestimonials):
+    require_once __DIR__ . '/api/survey-store.php';
+    include __DIR__ . '/landing-testimonials.php';
+endif; ?>
 
   <section class="section final-cta">
     <div class="container">
