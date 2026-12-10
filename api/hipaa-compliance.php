@@ -706,6 +706,7 @@ function getComplianceSummary($practiceId) {
             'last_activity_at' => $practice['last_activity_at'],
             'deactivated_at' => $practice['deactivated_at'],
             'data_deletion_eligible_at' => $practice['data_deletion_eligible_at'],
+            'can_delete' => !empty($practice['data_deletion_eligible_at']) && strtotime((string)$practice['data_deletion_eligible_at']) !== false && strtotime((string)$practice['data_deletion_eligible_at']) <= time(),
             'user_count' => (int)$userCount,
             'total_cases' => (int)($caseCounts['total'] ?? 0),
             'archived_cases' => (int)($caseCounts['archived'] ?? 0),

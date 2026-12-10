@@ -2404,6 +2404,8 @@
         "tabs_subscription": "Подписка",
         "tabs_phi_log": "Журнал доступа к PHI",
         "tabs_users": "Пользователи и доступ",
+        "tabs_summary": "Сводка",
+        "tabs_integrations": "Интеграции",
         "tabs_settings": "Настройки",
         "label_legal_name": "Юридическое название",
         "label_baa_status": "Статус BAA",

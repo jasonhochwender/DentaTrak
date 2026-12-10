@@ -3593,6 +3593,8 @@
         "tabs_subscription": "Abonnement",
         "tabs_phi_log": "Journal d'accès aux PHI",
         "tabs_users": "Utilisateurs et accès",
+        "tabs_summary": "Résumé",
+        "tabs_integrations": "Intégrations",
         "tabs_settings": "Paramètres",
         "label_legal_name": "Nom légal",
         "label_baa_status": "Statut du BAA",

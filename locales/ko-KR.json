@@ -3593,6 +3593,8 @@
         "tabs_subscription": "구독",
         "tabs_phi_log": "PHI 접근 로그",
         "tabs_users": "사용자 및 액세스",
+        "tabs_summary": "요약",
+        "tabs_integrations": "통합",
         "tabs_settings": "설정",
         "label_legal_name": "법적 명칭",
         "label_baa_status": "BAA 상태",
