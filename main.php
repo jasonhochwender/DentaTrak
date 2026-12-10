@@ -598,10 +598,11 @@ try {
     error_log('[insights] Unable to evaluate Control plan entitlement');
 }
 
-// Integrations entitlement (GA): open to every subscription plan - any
-// practice with full app access may connect and manage PMS integrations.
-// Kept separate from $userHasControlAccess (which still gates Control-tier
-// surfaces like Lab Insights). null = check could not be evaluated; the UI
+// Integrations entitlement (2027 plan structure): Control and Scale only,
+// except during eligible trials. Kept separate from $userHasControlAccess
+// (which gates Control-tier surfaces like Lab Insights) because the two
+// checks could diverge again in the future. null = check could not be
+// evaluated; the UI
 // then renders the normal card and the API enforces the gate independently.
 $userHasIntegrationAccess = null;
 try {

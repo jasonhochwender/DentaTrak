@@ -88,11 +88,11 @@ if (!isFeatureEnabled('SHOW_PMS_INTEGRATIONS')) {
     integrationsFail(403, t('api.integrations.disabled'));
 }
 
-// Plan entitlement (general availability): PMS integration management is
-// open to every subscription plan - Operate, Control, and Scale.
-// hasIntegrationAccess() only requires the practice's subscription to grant
-// full app access; it encodes BILLING_ENABLED, billing bypass accounts, and
-// active trials. Every action below (list, configure, generate_key,
+// Plan entitlement (2027 plan structure): PMS/scanner integration
+// management is exclusive to Control and Scale, except during eligible
+// trials. hasIntegrationAccess() delegates to the Control-tier
+// hasPlanTierAccess() gate; it encodes BILLING_ENABLED, billing bypass
+// accounts, and active trials. Every action below (list, configure, generate_key,
 // test_connection, subscribe, unsubscribe, import_existing, disconnect,
 // reenable, update_settings, outbound config) is gated here, so an
 // unsubscribed practice cannot bypass the restriction by calling endpoints

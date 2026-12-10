@@ -4,7 +4,7 @@ import { loginAsOwner, loginAndGoTo, getUrl, BASE_URL } from '../helpers/login';
 /**
  * Scale Plan - Stripe Configuration, Checkout, Billing UI, and Entitlement
  *
- * Scale is $999/month or $9,990/year and includes 5 practices.
+ * Scale is $799/month or $7,990/year and includes 5 practices.
  * Additional practices are $99/month or $990/year each.
  *
  * Plan identification is always derived from the configured Stripe Price ID
@@ -17,8 +17,8 @@ import { loginAsOwner, loginAndGoTo, getUrl, BASE_URL } from '../helpers/login';
 // The TEST-mode Scale Price IDs. Production Scale prices do not exist yet;
 // they are supplied per-environment via STRIPE_SCALE_MONTHLY_PRICE_ID /
 // STRIPE_SCALE_ANNUAL_PRICE_ID, so this test only asserts test-mode wiring.
-const SCALE_MONTHLY_PRICE_ID            = 'price_1U47zpQk34photKQl1fgTslf';
-const SCALE_ANNUAL_PRICE_ID             = 'price_1U480VQk34photKQpIpT1Kwy';
+const SCALE_MONTHLY_PRICE_ID            = 'price_1UWcq4Qk34photKQijGxpM4F';
+const SCALE_ANNUAL_PRICE_ID             = 'price_1UWcq5Qk34photKQZkPNTWt1';
 const SCALE_ADDITIONAL_MONTHLY_PRICE_ID = 'price_1U5WTLQk34photKQqjjQ9QbE';
 const SCALE_ADDITIONAL_ANNUAL_PRICE_ID  = 'price_1U5WVWQk34photKQOIOIKUYW';
 
@@ -83,7 +83,7 @@ test.describe('Scale - Stripe price configuration', () => {
     await ctx.dispose();
   });
 
-  test('Scale is configured for purchase alongside Operate and Control, with $999 / $9,990 display pricing', async () => {
+  test('Scale is configured for purchase alongside Operate and Control, with $799 / $7,990 display pricing', async () => {
     const ctx = await playwrightRequest.newContext();
     const config = await describePlanConfig(ctx);
 
@@ -93,12 +93,12 @@ test.describe('Scale - Stripe price configuration', () => {
     expect(config.plans.scale.price_ids.month).toBe(SCALE_MONTHLY_PRICE_ID);
     expect(config.plans.scale.price_ids.year).toBe(SCALE_ANNUAL_PRICE_ID);
 
-    // Display pricing in cents: $999/mo, $9,990/yr (2 months free).
-    expect(config.plans.scale.display_prices).toEqual({ month: 99900, year: 999000 });
+    // Display pricing in cents: $799/mo, $7,990/yr (2 months free).
+    expect(config.plans.scale.display_prices).toEqual({ month: 79900, year: 799000 });
 
     // Existing plans are untouched.
-    expect(config.plans.operate.display_prices).toEqual({ month: 24900, year: 249000 });
-    expect(config.plans.control.display_prices).toEqual({ month: 49900, year: 499000 });
+    expect(config.plans.operate.display_prices).toEqual({ month: 7900, year: 79000 });
+    expect(config.plans.control.display_prices).toEqual({ month: 19900, year: 199000 });
 
     await ctx.dispose();
   });
@@ -185,15 +185,15 @@ test.describe('Scale - Billing UI', () => {
     const scale   = modal.locator('[data-plan-card="scale"]');
 
     await expect(operate.locator('.bp-plan-title')).toHaveText('Operate');
-    await expect(operate.locator('.bp-plan-price')).toContainText('$2,490');
+    await expect(operate.locator('.bp-plan-price')).toContainText('$790');
     await expect(operate.locator('.bp-plan-practices')).toHaveText('1 practice');
 
     await expect(control.locator('.bp-plan-title')).toHaveText('Control');
-    await expect(control.locator('.bp-plan-price')).toContainText('$4,990');
+    await expect(control.locator('.bp-plan-price')).toContainText('$1,990');
     await expect(control.locator('.bp-plan-practices')).toHaveText('Up to 2 practices');
 
     await expect(scale.locator('.bp-plan-title')).toHaveText('Scale');
-    await expect(scale.locator('.bp-plan-price')).toContainText('$9,990');
+    await expect(scale.locator('.bp-plan-price')).toContainText('$7,990');
     await expect(scale.locator('.bp-plan-practices')).toHaveText('5 practices included');
 
     // Existing annual value-proposition treatment applies to every plan.
@@ -209,9 +209,9 @@ test.describe('Scale - Billing UI', () => {
     await modal.locator('.bp-interval-btn[data-interval="month"]').click();
     await expect(modal.locator('.bp-interval-btn.active')).toHaveText('Monthly');
 
-    await expect(modal.locator('[data-plan-card="operate"] .bp-plan-price')).toContainText('$249');
-    await expect(modal.locator('[data-plan-card="control"] .bp-plan-price')).toContainText('$499');
-    await expect(modal.locator('[data-plan-card="scale"] .bp-plan-price')).toContainText('$999');
+    await expect(modal.locator('[data-plan-card="operate"] .bp-plan-price')).toContainText('$79');
+    await expect(modal.locator('[data-plan-card="control"] .bp-plan-price')).toContainText('$199');
+    await expect(modal.locator('[data-plan-card="scale"] .bp-plan-price')).toContainText('$799');
 
     await expect(modal.locator('[data-plan-card="scale"] .bp-plan-additional')).toHaveText('Additional practices: $99/month each');
 

@@ -167,6 +167,15 @@
 - **Legal launch (2026-11-29)**: prod env sets `AGREEMENT_CA_ID=ca_package` / `AGREEMENT_CA_VERSION=v1.0-2026-11-29` / `AGREEMENT_CA_PARTIAL=ca-package` and `AGREEMENT_MX_ID=mx_package` / `AGREEMENT_MX_VERSION=v1.0-2026-11-29` / `AGREEMENT_MX_PARTIAL=mx-package`. Quebec is deliberately unconfigured (`AGREEMENT_CA_QC_*` unset) - a CA practice selecting province QC gets a not-available-yet notice + early-access/demo, never the English package. Owner-approved documents live in `legal/` (EN CA + ES MX published; `*.fr.md` and the QC addendum remain unpublished drafts). Acceptance evidence: `agreement_acceptances` table (`migrations/2026_11_29_agreement_acceptances.php`, applied to prod) - one row per presented document with rendered snapshot, signer, consent flags, IP/UA, UTC timestamp; admin retrieval via Practice Administration > Agreements tab (`api/admin-practices.php?action=agreement_acceptances` + `api/agreement-document.php?acceptance_id=`, super-user only). Consent gates server-side in `api/accept-baa.php`: `privacy_acknowledged` (all non-US), `sensitive_declared` (MX), `privacy_officer_name` (QC).
 - Build/deploy note: the `dentatrak-prod-deploy` trigger (2nd-gen, us-east1) builds on push to main; `gcloud builds list` needs `--region=us-east1` to see history.
 
+# 2027 pricing (feature/2027-pricing-update)
+
+- Approved structure (USD): Operate $79/mo / $790/yr (1 practice, 10 users); Control $199/mo / $1,990/yr (2 practices, unlimited users); Scale $799/mo / $7,990/yr (5 practices, unlimited users) + $99/mo ($990/yr) per additional practice. Annual = 2 months free. Scale was intentionally left unchanged from the prior generation.
+- Integrations (PMS + scanner) are Control-tier-and-above only: `hasIntegrationAccess()` in `api/subscription-access.php` delegates to `hasPlanTierAccess(..., 'control')`. Trials grant the tier gate; existing connections/credentials are preserved on downgrade — only ongoing activity is gated.
+- Stripe Price IDs are env-driven per environment (`STRIPE_{PLAN}_{MONTHLY,ANNUAL}_PRICE_ID`); `legacy_prices` + `fabg.legacy_annual_prices` keep webhook plan resolution working for subscriptions still billed on superseded Price IDs. `resolvePlanFromPriceId()` in `api/stripe-price-map.php` is the only plan-from-price resolver.
+- FABG benefit: dedicated annual Prices billed at 12x monthly + `FABG25` promo code (25% off forever) — never 75% of the two-months-free annual.
+- Display copy flows from `marketing.pricing.*` locale keys (all 11 locales) + `display_prices` in `api/appConfig.php` (billing portal); never hardcode amounts.
+- Tests: `php tests/pricing-2027-test.php`, `php tests/fabg-billing-test.php`, `php tests/billing-plan-features-test.php`, `php tests/subscription-practice-access-test.php`.
+
 # Customer Feedback (feature/customer-feedback worktree)
 
 - Lives in worktree `C:\MAMP\htdocs\DentaTrak-feedback`; isolated dev DB `dental_case_tracker_feedback` (3308) via worktree `.env` (`DB_NAME`); `vendor/` junctioned to the main checkout.

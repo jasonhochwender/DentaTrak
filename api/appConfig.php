@@ -178,8 +178,8 @@ Here is the workflow data to analyze:
                 'portal_configuration_id' => null,
                 'prices'                  => [],
                 'display_prices'          => [
-                    'operate' => ['month' => 9900, 'year' => 99000],
-                    'control' => ['month' => 29900, 'year' => 299000],
+                    'operate' => ['month' => 7900, 'year' => 79000],
+                    'control' => ['month' => 19900, 'year' => 199000],
                     'scale'   => ['month' => 79900, 'year' => 799000],
                 ],
                 'config_error' => 'STRIPE_ENVIRONMENT must be "test" or "live"',
@@ -248,6 +248,27 @@ Here is the workflow data to analyze:
                 ],
             ],
 
+            // Price IDs of PREVIOUS prices that existing subscriptions may
+            // still be billed on after a pricing change. Never selected for
+            // new checkout/portal plan changes; resolvePlanFromPriceId()
+            // maps them to the correct plan so customer.subscription.updated
+            // webhooks on legacy-priced subscriptions keep resolving.
+            // Populate alongside the new IDs at migration time (2027 pricing).
+            'legacy_prices' => [
+                'operate' => [
+                    'month' => getEnvVar('STRIPE_OPERATE_MONTHLY_LEGACY_PRICE_ID') ?: null,
+                    'year'  => getEnvVar('STRIPE_OPERATE_ANNUAL_LEGACY_PRICE_ID') ?: null,
+                ],
+                'control' => [
+                    'month' => getEnvVar('STRIPE_CONTROL_MONTHLY_LEGACY_PRICE_ID') ?: null,
+                    'year'  => getEnvVar('STRIPE_CONTROL_ANNUAL_LEGACY_PRICE_ID') ?: null,
+                ],
+                'scale' => [
+                    'month' => getEnvVar('STRIPE_SCALE_MONTHLY_LEGACY_PRICE_ID') ?: null,
+                    'year'  => getEnvVar('STRIPE_SCALE_ANNUAL_LEGACY_PRICE_ID') ?: null,
+                ],
+            ],
+
             // FABG pilot member benefit — 25% off every paid plan, indefinitely,
             // while the subscription remains active. Activated only when the
             // Stripe objects below exist in the CURRENT environment and the
@@ -287,6 +308,13 @@ Here is the workflow data to analyze:
                     'control' => getEnvVar('STRIPE_CONTROL_FABG_ANNUAL_PRICE_ID') ?: null,
                     'scale'   => getEnvVar('STRIPE_SCALE_FABG_ANNUAL_PRICE_ID')   ?: null,
                 ],
+                // FABG annual Prices from a previous pricing generation —
+                // existing FABG subscriptions may still bill on them.
+                'legacy_annual_prices' => [
+                    'operate' => getEnvVar('STRIPE_OPERATE_FABG_ANNUAL_LEGACY_PRICE_ID') ?: null,
+                    'control' => getEnvVar('STRIPE_CONTROL_FABG_ANNUAL_LEGACY_PRICE_ID') ?: null,
+                    'scale'   => getEnvVar('STRIPE_SCALE_FABG_ANNUAL_LEGACY_PRICE_ID')   ?: null,
+                ],
                 // FABG annual Price for the Scale additional-practice add-on
                 // (12x the $99/mo add-on).
                 'additional_annual_price' => getEnvVar('STRIPE_SCALE_FABG_ADDITIONAL_ANNUAL_PRICE_ID') ?: null,
@@ -294,8 +322,8 @@ Here is the workflow data to analyze:
 
             // Display prices in cents — for UI only; authoritative amount is on the Stripe Price object.
             'display_prices' => [
-                'operate' => ['month' => 9900, 'year' => 99000],  // $99/mo, $990/yr
-                'control' => ['month' => 29900, 'year' => 299000],  // $299/mo, $2,990/yr
+                'operate' => ['month' => 7900, 'year' => 79000],  // $79/mo, $790/yr
+                'control' => ['month' => 19900, 'year' => 199000],  // $199/mo, $1,990/yr
                 'scale'   => ['month' => 79900, 'year' => 799000],  // $799/mo, $7,990/yr
                 // Scale per-practice add-on beyond the included 5: $99/mo, $990/yr.
                 'scale_additional' => ['month' => 9900, 'year' => 99000],
@@ -407,7 +435,7 @@ Here is the workflow data to analyze:
             'operate' => [
                 'name' => 'Operate',
                 'max_cases' => 0, // Unlimited
-                'max_users' => 5,
+                'max_users' => 10,
                 'can_add_users' => true,
                 'has_analytics' => true
             ],
