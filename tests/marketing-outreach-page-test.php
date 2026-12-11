@@ -108,7 +108,8 @@ foreach (glob(__DIR__ . '/../locales/*.json') as $lf) {
 check(strpos($raw = (string)file_get_contents(__DIR__ . '/../locales/en-US.json'), 'Live sending is ON') === false
     && strpos($raw, 'Nothing was sent because sending is disabled') === false, 'en-US: removed notice text gone');
 foreach (['data-bulk="review"', 'data-bulk="suppress"', 'data-bulk="suppress_review"', "apiPost('reply_action'",
-          'data-ract="review"', 'data-ract="suppress"', 'data-ract="suppress_review"', 'mo-reply-sel'] as $needle) {
+          'data-ract="review"', 'data-ract="suppress"', 'data-ract="suppress_review"', 'mo-reply-sel',
+          'mo-reply-actions-col', 'mo-reply-actions { display: grid', 'grid-template-columns: repeat(2, minmax(0, 1fr))'] as $needle) {
     check(strpos($html, $needle) !== false, "replies UI has $needle");
 }
 $api = (string)file_get_contents(__DIR__ . '/../api/marketing-admin.php');

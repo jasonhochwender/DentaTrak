@@ -101,6 +101,86 @@ async function callHelper(page, action, extra = {}) {
     check(`tab ${tab}: API action '${expected.join("/")}' requested`, expected.some(a => apiCalls.includes(a)), apiCalls.join(','));
   }
 
+  // Replies row actions: fabricate one ordinary new reply and verify the
+  // action controls form a stable non-overlapping 2x2 grid at common widths.
+  const replyFixture = {
+    success: true,
+    sync: { initialized: true, last_success: '2026-01-01 00:00:00', last_error: null },
+    replies: [{
+      id: 912001,
+      gmail_internal_date: '2026-01-01 12:00:00',
+      contact_name: 'Layout Fixture',
+      org_name: 'Fixture Dental',
+      from_name: 'Layout Fixture',
+      from_email: 'fixture@example.com',
+      subject: 'Re: Campaign',
+      snippet: 'Reply snippet',
+      classification: 'human',
+      review_status: 'new',
+      reviewed_by: null,
+      campaign_name: 'Fixture Campaign',
+      contact_id: 123,
+      gmail_url: 'https://mail.google.com/mail/u/0/#inbox/fixture',
+      suppressed_email: null,
+      ambiguous: 0,
+      matched_via: 'contact_email',
+    }],
+  };
+  await page.route('**/api/marketing-admin.php?action=replies*', r => r.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(replyFixture),
+  }));
+  await page.click('.mo-tab[data-tab="replies"]');
+  await page.waitForSelector('.mo-reply-actions .mo-btn', { timeout: 8000 });
+  async function measureReplyActions(width) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    return page.evaluate(() => {
+      const host = document.querySelector('.mo-reply-actions');
+      if (!host) return { missing: true };
+      const items = Array.from(host.children).filter(el => el.classList && el.classList.contains('mo-btn'));
+      const boxes = items.map(el => {
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent.trim(), x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+      });
+      const cs = getComputedStyle(host);
+      const td = host.closest('td');
+      const table = host.closest('table');
+      const overlaps = [];
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom) overlaps.push([a.text, b.text]);
+      }
+      return {
+        missing: false,
+        display: cs.display,
+        columns: cs.gridTemplateColumns.split(' ').filter(Boolean).length,
+        gap: parseFloat(cs.columnGap),
+        count: boxes.length,
+        texts: boxes.map(b => b.text),
+        widths: boxes.map(b => b.width),
+        cellWidth: td ? td.getBoundingClientRect().width : 0,
+        tableOverflow: table ? table.scrollWidth - table.clientWidth : 0,
+        overlaps,
+        positionsOk: boxes.length >= 4 &&
+          Math.abs(boxes[0].x - boxes[2].x) < 1 &&
+          Math.abs(boxes[1].x - boxes[3].x) < 1 &&
+          Math.abs(boxes[0].y - boxes[1].y) < 1 &&
+          Math.abs(boxes[2].y - boxes[3].y) < 1 &&
+          boxes[1].x > boxes[0].x && boxes[2].y > boxes[0].y,
+      };
+    });
+  }
+  for (const width of [1440, 1024, 768, 640]) {
+    const m = await measureReplyActions(width);
+    const widthsConsistent = m.widths && m.widths.length >= 4 && Math.max(...m.widths) - Math.min(...m.widths) < 1;
+    check(`reply actions 2x2 grid at ${width}px`, !m.missing && m.display === 'grid' && m.columns === 2 &&
+      m.count === 4 && m.positionsOk && widthsConsistent && m.gap >= 5 && m.cellWidth >= 218 &&
+      m.overlaps.length === 0, JSON.stringify(m).slice(0, 300));
+    check(`reply actions expected controls at ${width}px`, m.texts && m.texts.join('|') === 'Prospect|Gmail|Mark reviewed|Dismiss', (m.texts || []).join('|'));
+  }
+  await page.unroute('**/api/marketing-admin.php?action=replies*');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // API failure surfaces a visible error.
   await page.route('**/api/marketing-admin.php*', r => r.fulfill({
     status: 500, contentType: 'application/json',

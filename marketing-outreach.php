@@ -108,6 +108,11 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
         .mo-btn.danger { background: #b91c1c; }
         .mo-btn.small { padding: 5px 10px; font-size: 0.78rem; }
         .mo-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .mo-reply-actions-col { width: 218px; min-width: 218px; }
+        .mo-reply-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; }
+        .mo-reply-actions .mo-btn { box-sizing: border-box; width: 100%; min-width: 0; min-height: 28px; margin: 0; padding: 5px 7px;
+                                    display: flex; align-items: center; justify-content: center; text-align: center;
+                                    line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
         .mo-msg-list { display: flex; flex-direction: column; gap: 10px; }
         .mo-msg { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; background: #fff; }
         .mo-msg-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
@@ -1470,7 +1475,7 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
                 esc(STR.reply.colDate) + '</th><th>' +
                 esc(STR.reply.colFrom) + '</th><th>' + esc(STR.reply.colSubject) + '</th><th>' +
                 esc(STR.reply.colClass) + '</th><th>' + esc(STR.reply.colCampaign) + '</th><th>' +
-                esc(STR.reply.colStatus) + '</th><th></th></tr></thead><tbody>';
+                esc(STR.reply.colStatus) + '</th><th class="mo-reply-actions-col"></th></tr></thead><tbody>';
             var tip = function (t) { return ' title="' + esc(t) + '"'; };
             rows.forEach(function (r) {
                 var isBounce = r.classification === 'delivery_failure';
@@ -1505,13 +1510,13 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
                     badges += '<br><span class="mo-flag missing_contact">' + esc(STR.reply.unsubReview) + '</span>';
                 var actions = '';
                 if (isNew) actions += '<button type="button" class="mo-btn small" data-ract="review" data-rid="' + r.id + '"' +
-                    tip(STR.reply.tipReview) + '>' + esc(STR.reply.markReviewed) + '</button> ';
+                    tip(STR.reply.tipReview) + '>' + esc(STR.reply.markReviewed) + '</button>';
                 if (r.hold_source === 'bounce_review') actions += '<button type="button" class="mo-btn secondary small" data-ract="release_hold" data-rid="' + r.id + '"' +
-                    tip(STR.reply.tipReleaseHold) + '>' + esc(STR.reply.actReleaseHold) + '</button> ';
+                    tip(STR.reply.tipReleaseHold) + '>' + esc(STR.reply.actReleaseHold) + '</button>';
                 if (canSuppress) actions += '<button type="button" class="mo-btn secondary small" data-ract="suppress" data-rid="' + r.id + '"' +
-                    tip(STR.reply.tipSuppress) + '>' + esc(STR.reply.actSuppress) + '</button> ';
+                    tip(STR.reply.tipSuppress) + '>' + esc(STR.reply.actSuppress) + '</button>';
                 if (canSuppress && isNew) actions += '<button type="button" class="mo-btn secondary small" data-ract="suppress_review" data-rid="' + r.id + '"' +
-                    tip(STR.reply.tipSuppressReview) + '>' + esc(STR.reply.actSuppressReview) + '</button> ';
+                    tip(STR.reply.tipSuppressReview) + '>' + esc(STR.reply.actSuppressReview) + '</button>';
                 if (isNew) actions += '<button type="button" class="mo-btn secondary small" data-dismiss="' + r.id + '">' + esc(STR.reply.dismiss) + '</button>';
                 html += '<tr><td>' + (isNew || canSuppress ? '<input type="checkbox" class="mo-reply-sel" value="' + r.id + '">' : '') + '</td>' +
                     '<td class="mo-sub">' + esc(fmtDT(r.gmail_internal_date)) + '</td>' +
@@ -1524,10 +1529,10 @@ $crmReads = isFeatureEnabled('MARKETING_CRM_READS');
                     '<td><span class="' + clsPill + '">' + esc(replyClassLabel(r)) + '</span></td>' +
                     '<td class="mo-sub">' + esc(r.campaign_name || '—') + '</td>' +
                     '<td>' + stPill + '<br><span class="mo-sub">' + esc(auto ? STR.reply.autoResolved : (r.reviewed_by || '')) + '</span></td>' +
-                    '<td>' +
-                    (r.contact_id && window.MOCrm && MOCrm.openDrawer ? '<button type="button" class="mo-btn secondary small" data-prospect="' + r.contact_id + '">' + esc(<?php echo json_encode(ma('reply_view_prospect')); ?>) + '</button> ' : '') +
-                    '<a class="mo-btn secondary small" href="' + esc(r.gmail_url) + '" target="_blank" rel="noopener">Gmail</a> ' +
-                    actions + '</td></tr>';
+                    '<td class="mo-reply-actions-col"><div class="mo-reply-actions">' +
+                    (r.contact_id && window.MOCrm && MOCrm.openDrawer ? '<button type="button" class="mo-btn secondary small" data-prospect="' + r.contact_id + '">' + esc(<?php echo json_encode(ma('reply_view_prospect')); ?>) + '</button>' : '') +
+                    '<a class="mo-btn secondary small" href="' + esc(r.gmail_url) + '" target="_blank" rel="noopener">Gmail</a>' +
+                    actions + '</div></td></tr>';
             });
             $('moReplyList').innerHTML = html + '</tbody></table>';
             $('moReplyBulk').classList.remove('mo-hidden');
