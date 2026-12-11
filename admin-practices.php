@@ -603,6 +603,21 @@ $userEmail = $_SESSION['user_email'] ?? '';
             color: #6b7280;
         }
 
+        .perm-ref-table {
+            table-layout: auto;
+        }
+        .perm-ref-table th,
+        .perm-ref-table td {
+            width: auto !important;
+            white-space: nowrap;
+            padding: 4px 8px;
+            line-height: 1.3;
+        }
+        .perm-ref-table th:nth-child(1), .perm-ref-table td:nth-child(1),
+        .perm-ref-table th:nth-child(2), .perm-ref-table td:nth-child(2) {
+            white-space: normal;
+        }
+
         .form-group {
             margin-bottom: 16px;
         }
@@ -1048,8 +1063,9 @@ $userEmail = $_SESSION['user_email'] ?? '';
         .phi-log-table td,
         .users-table th,
         .users-table td {
-            padding: 6px 8px;
+            padding: 4px 7px;
             font-size: 0.75rem;
+            line-height: 1.3;
         }
         .loading, .empty-state {
             padding: 24px;
@@ -1217,14 +1233,14 @@ $userEmail = $_SESSION['user_email'] ?? '';
         .summary-metric-strip {
             display:grid;
             grid-template-columns:repeat(4,minmax(0,1fr));
-            gap:10px;
-            margin-bottom:14px;
+            gap:8px;
+            margin-bottom:10px;
         }
         .summary-metric {
             border:1px solid #e5e7eb;
             border-radius:8px;
             background:#fff;
-            padding:10px 12px;
+            padding:8px 10px;
             min-width:0;
         }
         .summary-metric .metric-label {
@@ -1245,7 +1261,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
             overflow:hidden;
             text-overflow:ellipsis;
         }
-        .summary-metric .metric-note { color:#9ca3af; font-size:.72rem; margin-top:1px; white-space:nowrap; }
+        .summary-metric .metric-note { color:#9ca3af; font-size:.72rem; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .summary-layout {
             display:grid;
             grid-template-columns:repeat(2,minmax(0,1fr));
@@ -1261,37 +1277,40 @@ $userEmail = $_SESSION['user_email'] ?? '';
             min-width:0;
         }
         .summary-section h4, .settings-card h4 {
-            margin:0 0 9px; color:#111827; font-size:.92rem; font-weight:650;
+            margin:0 0 6px; color:#111827; font-size:.92rem; font-weight:650;
         }
         .summary-grid { display:grid; grid-template-columns:1fr; }
         .summary-item {
             display:grid; grid-template-columns:minmax(132px,42%) minmax(0,1fr); gap:12px;
-            padding:6px 0; border-bottom:1px solid #f3f4f6; font-size:.84rem;
+            padding:4px 0; border-bottom:1px solid #f3f4f6; font-size:.84rem;
         }
         .summary-item:last-child { border-bottom:0; }
         .summary-item .label { color:#6b7280; line-height:1.35; }
         .summary-item .value { color:#111827; font-weight:500; min-width:0; overflow-wrap:break-word; line-height:1.35; }
-        .summary-section-note { color:#6b7280; font-size:.76rem; margin-top:7px; line-height:1.4; }
+        .summary-section-note { color:#6b7280; font-size:.76rem; margin-top:5px; line-height:1.4; }
         .settings-section-grid {
-            display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start;
+            display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:start;
         }
         .settings-card {
-            background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:12px 14px; margin:0;
+            background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:9px 12px; margin:0;
             min-width:0;
         }
         .settings-card.settings-wide { grid-column:1 / -1; }
         .settings-subsection {
-            margin-top:12px; padding-top:10px; border-top:1px solid #f3f4f6;
+            margin-top:8px; padding-top:8px; border-top:1px solid #f3f4f6;
         }
         .settings-subsection-title { font-size:.78rem; font-weight:650; color:#6b7280; text-transform:uppercase; letter-spacing:.035em; margin-bottom:4px; }
         .settings-row {
             display:grid; grid-template-columns:minmax(155px,42%) minmax(0,1fr); gap:12px; align-items:center;
-            padding:7px 0; border-bottom:1px solid #f8fafc;
+            padding:4px 0; border-bottom:1px solid #f8fafc;
         }
         .settings-row:last-child { border-bottom:0; }
         .settings-row .settings-label { color:#4b5563; font-size:.82rem; line-height:1.35; }
         .settings-row .settings-value { text-align:left; min-width:0; color:#111827; font-size:.84rem; overflow-wrap:break-word; }
         .settings-row .settings-value input[type="checkbox"] { margin:0; vertical-align:middle; }
+        .settings-row-inline { display:flex; justify-content:flex-start; gap:8px; align-items:center; }
+        .settings-row-inline .settings-label { flex:0 0 auto; }
+        .settings-row-inline .settings-value { display:inline-flex; align-items:center; gap:6px; font-weight:500; }
         .settings-row input[type="text"], .settings-row select { width:min(220px,100%); box-sizing:border-box; }
         .settings-row input[type="number"] { width:72px; box-sizing:border-box; }
         .settings-sublabel { color:#6b7280; font-size:.78rem; margin:0 3px 0 8px; }
@@ -1450,6 +1469,45 @@ $userEmail = $_SESSION['user_email'] ?? '';
     </div>
     
     <!-- Deactivate Practice Modal -->
+    <div class="modal" id="classifyModal">
+        <div class="modal-content" style="max-width: 460px;">
+            <div class="modal-header">
+                <h3>Account type</h3>
+                <button class="modal-close" onclick="closeModal('classifyModal')">&times;</button>
+            </div>
+            <div>
+                <p style="font-size: 0.85rem; color: #6b7280; margin: 0 0 14px;">
+                    Account-wide organization classification for <strong id="classifyUserName"></strong>.
+                    It does not change practice-level roles or analytics.
+                </p>
+                <div class="form-group">
+                    <label for="classifyType">Organization type</label>
+                    <select id="classifyType" onchange="syncClassifyOtherVisibility()" style="width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit;">
+                        <option value="dental_practice">Dental practice</option>
+                        <option value="dso">DSO / group</option>
+                        <option value="lab">Dental laboratory</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group" id="classifyOtherWrap" style="display: none;">
+                    <label for="classifyOther">Other organization type</label>
+                    <input type="text" id="classifyOther" maxlength="255" style="width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; box-sizing: border-box;">
+                </div>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; color: #374151; cursor: pointer;">
+                        <input type="checkbox" id="classifyApproved" style="margin: 0;">
+                        Approve this user to create lab practices
+                    </label>
+                </div>
+                <div id="classifyError" style="color: #dc2626; font-size: 0.85rem; min-height: 1.1em;"></div>
+                <div class="modal-actions">
+                    <button class="action-btn" onclick="closeModal('classifyModal')">Cancel</button>
+                    <button class="action-btn primary" id="classifySaveBtn" onclick="saveUserClassification()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal" id="deactivateModal">
         <div class="modal-content">
             <div class="modal-header">
@@ -2522,10 +2580,13 @@ $userEmail = $_SESSION['user_email'] ?? '';
             if (sub.owner_user_id) actions.push('<button class="action-btn" onclick="openPlanOverrideModal()">' + t('admin_practices.plan_override_button') + '</button>');
 
             const totalCases = cm.total_cases ?? practice.adoption?.total_cases ?? 0;
+            const activeCases = practice.active_cases ?? cm.active_cases ?? 0;
+            const deliveredCases = practice.delivered_cases ?? cm.delivered_cases ?? 0;
+            const archivedCases = practice.archived_cases ?? cm.archived_cases ?? 0;
             const lastLogin = practice.adoption && practice.adoption.last_login ? formatDate(practice.adoption.last_login) : 'Never';
             let html = '<div class="summary-metric-strip">' +
                 summaryMetric('Users', practice.user_count || 0, 'practice members', 'summaryMetricUsersValue') +
-                summaryMetric('Total cases', totalCases, 'active + delivered + archived') +
+                summaryMetric('Total cases', totalCases, activeCases + ' active · ' + deliveredCases + ' delivered · ' + archivedCases + ' archived') +
                 summaryMetric('Trial remaining', sub.trial_time_remaining || sub.trial_display || '—', sub.status_display || 'No subscription') +
                 summaryMetric('Last login', lastLogin, 'account-wide', 'summaryMetricLoginValue') +
                 '</div>';
@@ -3614,13 +3675,13 @@ Review candidates: ` + (p.candidate_count || 0));
                 const labApproval = (user.lab_practice_creation_approved === true || user.lab_practice_creation_approved === 1 || user.lab_practice_creation_approved === '1') ? ' · lab creation approved' : '';
                 html += '<tr>' +
                     '<td data-name="' + escapeHtml(name.toLowerCase()) + '" data-created-at="' + (user.user_created_at || '') + '" data-status="' + escapeHtml(status) + '"><strong>' + escapeHtml(name) + '</strong><br><small class="text-muted">' + escapeHtml(user.email) + '</small><br><small class="text-muted"' + statusClass + '>' + escapeHtml(status) + ' · Created ' + escapeHtml(formatDate(user.user_created_at)) + '</small></td>' +
-                    '<td data-role="' + escapeHtml(role) + '">' + escapeHtml(role) + '<br><small class="text-muted">' + escapeHtml(permissions || 'Standard access') + '</small><br><small class="text-muted" title="Account-wide organization classification. It does not change practice-level roles or analytics.">Type: ' + escapeHtml(classificationLabel + labApproval) + '</small></td>' +
+                    '<td data-role="' + escapeHtml(role) + '">' + escapeHtml(role) + '<br><small class="text-muted">' + escapeHtml(permissions || 'Standard access') + '</small><br><small class="text-muted" title="Account-wide organization classification. It does not change practice-level roles or analytics.">Type: ' + '<a href="#" class="integration-link" onclick="classifyPracticeUser(' + user.id + '); return false;">' + escapeHtml(classificationLabel + labApproval) + '</a></small></td>' +
                     '<td data-last-login="' + (user.last_login || '') + '" title="Account-wide sign-in. ' + escapeHtml(login.title) + '"' + loginClass + '>' + escapeHtml(login.text) + '</td>' +
                     '<td>' + (user.last_practice_activity_at ? escapeHtml(formatDateTime(user.last_practice_activity_at)) : '<span class="text-muted">No practice activity</span>') + '</td>' +
                     '<td>' + (user.totp_enabled ? '<span class="status-badge active">2FA enabled</span>' : '<span class="text-muted">2FA off</span>') + '<br><small class="text-muted">Preference ' + escapeHtml(formatTimeoutSeconds(user.session_timeout_pref)) + ' · Effective <strong>' + escapeHtml(formatTimeoutSeconds(user.effective_session_timeout)) + '</strong></small></td>' +
                     '<td>' + envHtml + '</td>' +
                     '<td><small><strong>Practice:</strong> ' + practiceInsightsHtml + '<br><strong>Lab:</strong> ' + labInsightsHtml + '</small></td>' +
-                    '<td><div class="user-actions"><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button><button class="action-btn" title="Edit account-wide organization type and lab-practice creation approval" onclick="classifyPracticeUser(' + user.id + ')">Edit account type</button></div></td>' +
+                    '<td><div class="user-actions"><button class="action-btn primary" onclick="openEmailModal(event, ' + selectedPracticeId + ', ' + user.id + ')">Email</button></div></td>' +
                     '</tr>';
             });
 
@@ -3644,23 +3705,54 @@ Review candidates: ` + (p.candidate_count || 0));
             return Math.round(seconds / 60) + 'm';
         }
 
+        let classifyUserId = null;
+
         function classifyPracticeUser(userId) {
             const user = (currentPracticeUsers || []).find(u => parseInt(u.id,10) === parseInt(userId,10));
             if (!user) return;
-            const type = prompt('Organization type (dental_practice, lab, other):', user.organization_type || 'dental_practice');
-            if (type === null) return;
-            const other = type === 'other' ? prompt('Other organization type:', user.organization_type_other || '') : (user.organization_type_other || '');
-            if (type === 'other' && other === null) return;
-            const approve = confirm('Approve this user to create lab practices?\nOK = approved, Cancel = not approved');
+            classifyUserId = userId;
+            const type = user.organization_type || 'dental_practice';
+            const typeSelect = document.getElementById('classifyType');
+            typeSelect.value = type;
+            if (typeSelect.value !== type) typeSelect.value = 'dental_practice';
+            document.getElementById('classifyOther').value = user.organization_type_other || '';
+            document.getElementById('classifyApproved').checked = (user.lab_practice_creation_approved === true || user.lab_practice_creation_approved === 1 || user.lab_practice_creation_approved === '1');
+            const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email || '';
+            document.getElementById('classifyUserName').textContent = displayName + (user.email && displayName !== user.email ? ' (' + user.email + ')' : '');
+            document.getElementById('classifyError').textContent = '';
+            syncClassifyOtherVisibility();
+            document.getElementById('classifyModal').classList.add('active');
+        }
+
+        function syncClassifyOtherVisibility() {
+            const isOther = document.getElementById('classifyType').value === 'other';
+            document.getElementById('classifyOtherWrap').style.display = isOther ? '' : 'none';
+        }
+
+        function saveUserClassification() {
+            const type = document.getElementById('classifyType').value;
+            const other = type === 'other' ? document.getElementById('classifyOther').value.trim() : '';
+            const approved = document.getElementById('classifyApproved').checked ? 1 : 0;
+            const errEl = document.getElementById('classifyError');
+            if (!type) { errEl.textContent = 'Select an organization type.'; return; }
+            if (type === 'other' && other === '') { errEl.textContent = 'Describe the organization type.'; return; }
+            errEl.textContent = '';
+            const btn = document.getElementById('classifySaveBtn');
+            btn.disabled = true;
             postJson('api/admin-practices.php?action=set_user_classification', {
-                user_id: userId,
+                user_id: classifyUserId,
                 organization_type: type,
-                organization_type_other: other || '',
-                lab_practice_creation_approved: approve ? 1 : 0
+                organization_type_other: other,
+                lab_practice_creation_approved: approved
             }).then(r => r.json()).then(data => {
-                if (!data.success) { alert(data.message || 'Classification update failed'); return; }
+                btn.disabled = false;
+                if (!data.success) { errEl.textContent = data.message || 'Classification update failed'; return; }
+                closeModal('classifyModal');
                 showTab('users', selectedPracticeId);
-            }).catch(() => alert('Classification update failed'));
+            }).catch(() => {
+                btn.disabled = false;
+                errEl.textContent = 'Classification update failed';
+            });
         }
 
         let currentUsersSort = { column: 'name', direction: 'asc' };
@@ -4114,7 +4206,7 @@ Review candidates: ` + (p.candidate_count || 0));
 
             let usersInner = '';
             if (settings.users && settings.users.length > 0) {
-                usersInner += '<div class="table-scroll"><table class="users-table"><thead><tr>' +
+                usersInner += '<div class="table-scroll"><table class="users-table perm-ref-table"><thead><tr>' +
                     '<th>Name</th><th>Email</th><th>Role</th><th class="permission">Admin</th>' +
                     '<th class="permission">Assigned Only</th><th class="permission">Insights</th>' +
                     '<th class="permission">Edit Cases</th><th class="permission">Incoming Scans</th>' +

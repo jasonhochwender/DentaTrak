@@ -47,19 +47,20 @@ function h($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Customer Feedback — DentaTrak Admin</title>
-<link rel="stylesheet" href="<?php echo appAssetUrl('/css/admin.css'); ?>">
+<link rel="stylesheet" href="<?php echo appAssetUrl('css/admin.css'); ?>">
 <style>
-.fb-tabs{display:flex;gap:6px;margin:18px 0;border-bottom:1px solid #e5e7eb;flex-wrap:wrap}
-.fb-tabs a{padding:8px 14px;text-decoration:none;color:#4b5563;border-radius:6px 6px 0 0;font-size:14px}
-.fb-tabs a.active{background:#0d7a8c;color:#fff}
-.fb-card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:18px;margin-bottom:16px}
-.fb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
-.fb-kpi{background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:14px}
-.fb-kpi .n{font-size:24px;font-weight:700;color:#0d7a8c}
+.fb-tabs{display:flex;gap:0;margin:12px 0 14px;border-bottom:1px solid #e5e7eb;flex-wrap:wrap;overflow-x:auto}
+.fb-tabs a{padding:9px 16px;text-decoration:none;color:#6b7280;font-size:0.9rem;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.fb-tabs a:hover{color:#374151}
+.fb-tabs a.active{color:#3b82f6;border-bottom-color:#3b82f6;font-weight:500;background:none}
+.fb-card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;margin-bottom:10px}
+.fb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.fb-kpi{background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px}
+.fb-kpi .n{font-size:19px;font-weight:700;color:#0d7a8c;line-height:1.2}
 .fb-kpi .l{font-size:12px;color:#6b7280}
 table.fb{width:100%;border-collapse:collapse;font-size:14px}
-table.fb th{text-align:left;padding:8px;border-bottom:2px solid #e5e7eb;color:#6b7280;font-size:12px;text-transform:uppercase}
-table.fb td{padding:8px;border-bottom:1px solid #f3f4f6;vertical-align:top}
+table.fb th{text-align:left;padding:5px 8px;border-bottom:2px solid #e5e7eb;color:#6b7280;font-size:12px;text-transform:uppercase}
+table.fb td{padding:5px 8px;border-bottom:1px solid #f3f4f6;vertical-align:top}
 .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:#e5e7eb}
 .badge.active,.badge.sent{background:#d1fae5;color:#065f46}
 .badge.draft{background:#fef3c7;color:#92400e}
@@ -109,7 +110,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     $invites = (int)$pdo->query("SELECT COUNT(*) FROM survey_invitations WHERE is_test = 0 AND status IN ('sent','opened','completed')")->fetchColumn();
     $completed = (int)$pdo->query("SELECT COUNT(*) FROM survey_responses")->fetchColumn();
     ?>
-    <div class="fb-card"><h3 style="margin-top:0">Feedback activity</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Feedback activity</h3>
     <div class="fb-grid">
         <div class="fb-kpi"><div class="n"><?= $activeSurveys ?></div><div class="l">Active surveys</div></div>
         <div class="fb-kpi"><div class="n"><?= $activeCamps ?></div><div class="l">Active campaigns</div></div>
@@ -120,7 +121,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         <div class="fb-kpi"><div class="n"><?= $pendingT ?></div><div class="l">Testimonials in pipeline</div></div>
         <div class="fb-kpi"><div class="n"><?= $approvedT ?></div><div class="l">Approved testimonials</div></div>
     </div></div>
-    <div class="fb-card"><h3 style="margin-top:0">Ratings (all campaigns)</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Ratings (all campaigns)</h3>
     <?php if ($stats['responses'] === 0): ?>
         <p>Not enough response data to show averages yet.</p>
     <?php else: ?>
@@ -136,7 +137,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     $maxN = 1;
     foreach ($tr['satisfaction_series'] as $row) $maxN = max($maxN, (int)$row['responses']);
     ?>
-    <div class="fb-card"><h3 style="margin-top:0">Satisfaction trend</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Satisfaction trend</h3>
     <?php if (!$tr['satisfaction_series']): ?><p>No responses yet.</p><?php else: ?>
     <div style="display:flex;align-items:flex-end;gap:8px;min-height:90px;padding-top:8px">
     <?php foreach ($tr['satisfaction_series'] as $row): $hpx = 20 + (int)round(60 * $row['responses'] / $maxN); ?>
@@ -150,7 +151,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <p style="font-size:12px;color:#6b7280">Monthly average rating with response counts (n). Averages exclude N/A answers.</p>
     <?php endif; ?></div>
 
-    <div class="fb-card"><h3 style="margin-top:0">Campaign performance</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Campaign performance</h3>
     <table class="fb"><tr><th>Campaign</th><th>Status</th><th>Sent</th><th>Completed</th><th>Response rate</th><th>Practices</th></tr>
     <?php foreach ($tr['per_campaign'] as $c): $rate = (int)$c['sent'] ? round(100 * $c['completed'] / $c['sent']) : 0; ?>
         <tr><td><?= h($c['name']) ?></td><td><span class="badge <?= h($c['status']) ?>"><?= h($c['status']) ?></span></td>
@@ -160,7 +161,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <?php endforeach; ?>
     </table></div>
 
-    <div class="fb-card"><h3 style="margin-top:0">Response segments</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Response segments</h3>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
     <div><h4 style="margin:0 0 6px">Owner vs staff</h4>
         <table class="fb"><tr><th>Segment</th><th>Responses</th></tr>
@@ -178,7 +179,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     $qd = [];
     foreach ($tr['question_dist'] as $row) $qd[$row['question_key']][] = $row;
     if ($qd): ?>
-    <div class="fb-card"><h3 style="margin-top:0">Structured answer distribution</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Structured answer distribution</h3>
     <p style="font-size:12px;color:#6b7280">Frequency of fixed-option answers (e.g. reported concerns). Free-text answers are never interpreted here.</p>
     <?php foreach ($qd as $qk => $rows): ?>
         <h4 style="margin:12px 0 4px"><?= h($qk) ?></h4>
@@ -188,7 +189,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <?php endforeach; ?></div>
     <?php endif; ?>
 
-    <div class="fb-card"><h3 style="margin-top:0">Follow-up status</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Follow-up status</h3>
     <table class="fb"><tr><th>Status</th><th>Responses</th><th>Overdue</th></tr>
     <?php foreach ($tr['followups'] as $r): ?>
         <tr><td><?= h($r['st']) ?></td><td><?= (int)$r['n'] ?></td><td><?= (int)$r['overdue'] ?: '—' ?></td></tr>
@@ -197,7 +198,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
 <?php endif; ?>
 
 <?php if ($tab === 'surveys'): ?>
-    <div class="fb-card"><h3 style="margin-top:0">Surveys</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Surveys</h3>
     <table class="fb"><tr><th>Title</th><th>Status</th><th>Version</th><th>Actions</th></tr>
     <?php foreach ($surveys as $s): ?>
     <tr><td><strong><?= h($s['title']) ?></strong><br><span style="color:#6b7280;font-size:12px"><?= h($s['description']) ?></span></td>
@@ -214,7 +215,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <?php endforeach; ?>
     </table></div>
 
-    <div class="fb-card"><h3 style="margin-top:0">Create / edit survey</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Create / edit survey</h3>
     <div class="fb-form">
         <input type="hidden" id="sv_id">
         <label>Title</label><input type="text" id="sv_title" style="width:100%">
@@ -231,7 +232,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
 <?php endif; ?>
 
 <?php if ($tab === 'campaigns'): ?>
-    <div class="fb-card"><h3 style="margin-top:0">Campaigns</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Campaigns</h3>
     <table class="fb"><tr><th>Name</th><th>Survey</th><th>Status</th><th>Invites</th><th>Done</th><th>Actions</th></tr>
     <?php foreach ($campaigns as $c): ?>
     <tr><td><?= h($c['name']) ?></td><td><?= h($c['survey_title']) ?></td>
@@ -250,7 +251,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <?php endforeach; ?>
     </table></div>
 
-    <div class="fb-card"><h3 style="margin-top:0">Create / edit campaign</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Create / edit campaign</h3>
     <div class="fb-form">
         <input type="hidden" id="c_id">
         <label>Name</label><input type="text" id="c_name" style="width:100%">
@@ -288,7 +289,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
             <button class="small" type="button" onclick="saveCampaign()">Save campaign</button>
         </div>
     </div></div>
-    <div class="fb-card" id="audience-panel" style="display:none"><h3 style="margin-top:0">Audience preview</h3><div id="audience-out"></div></div>
+    <div class="fb-card" id="audience-panel" style="display:none"><h3 style="margin:0 0 8px;font-size:0.95rem">Audience preview</h3><div id="audience-out"></div></div>
 <?php endif; ?>
 
 <?php if ($tab === 'responses'):
@@ -350,14 +351,14 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         ORDER BY r.submitted_at DESC LIMIT 50")->fetchAll(PDO::FETCH_ASSOC);
     $statusFlow = ['candidate','draft','pending_approval','approved','published','rejected','withdrawn'];
     ?>
-    <div class="fb-card"><h3 style="margin-top:0">Testimonial candidates</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Testimonial candidates</h3>
     <p style="font-size:12px;color:#6b7280;margin-top:0">Responses with active non-private marketing consent and no flagged content.</p>
     <?php if (!$cands): ?><p>No eligible responses.</p><?php endif; ?>
     <table class="fb"><?php foreach ($cands as $c): ?>
     <tr><td><?= h($c['practice_name']) ?></td><td><?= h($c['email']) ?></td><td><?= h($c['choice']) ?></td>
         <td><button class="small" onclick="mkTestimonial(<?= (int)$c['id'] ?>)">Create testimonial</button></td></tr>
     <?php endforeach; ?></table></div>
-    <div class="fb-card"><h3 style="margin-top:0">Testimonials</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Testimonials</h3>
     <p style="font-size:12px;color:#6b7280;margin-top:0">Editing wording or attribution after customer approval revokes the approval and returns the testimonial to draft. Publishing requires the exact customer-approved wording and active consent.</p>
     <table class="fb"><tr><th>Practice</th><th>Status</th><th>Wording (original → proposed → approved)</th><th>Actions</th></tr>
     <?php foreach ($ts as $t): $allowed = dtSurveyAttributionAllowed((string)$t['consent_choice']); ?>
@@ -403,7 +404,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         LEFT JOIN surveys sv ON sv.id = s.survey_id
         ORDER BY s.computed_at DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
     ?>
-    <div class="fb-card"><h3 style="margin-top:0">Record a marketing statistic</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Record a marketing statistic</h3>
     <p style="font-size:12px;color:#6b7280;margin-top:0">Computed statistics preserve full provenance and require explicit approval before any marketing use. Test responses and flagged content are excluded. Nothing is published automatically.</p>
     <div class="fb-form" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
         <span><label>Campaign</label><select id="ms_campaign"><?php foreach ($campaigns as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select></span>
@@ -411,7 +412,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         <span><label>Proposed claim</label><input type="text" id="ms_claim" style="width:300px" placeholder="e.g. Practices rate DentaTrak 4.6/5 on average"></span>
         <button class="small" onclick="recordStat()">Compute & record</button>
     </div></div>
-    <div class="fb-card"><h3 style="margin-top:0">Recorded statistics</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Recorded statistics</h3>
     <?php if (!$mstats): ?><p>No statistics recorded yet.</p><?php endif; ?>
     <table class="fb"><tr><th>Claim / metric</th><th>Provenance</th><th>Sample</th><th>Value</th><th>Status</th><th>Actions</th></tr>
     <?php foreach ($mstats as $s): $small = (int)$s['eligible_count'] < 30; ?>
@@ -440,7 +441,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
 <?php if ($tab === 'settings'):
     $optouts = $pdo->query("SELECT o.*, u.email AS user_email FROM survey_opt_outs o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
     ?>
-    <div class="fb-card"><h3 style="margin-top:0">Survey opt-outs</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Survey opt-outs</h3>
     <div class="fb-form" style="display:flex;gap:8px;align-items:end">
         <span><label>Email</label><input type="email" id="oo_email"></span>
         <span><label>Scope</label><select id="oo_scope"><option value="surveys">surveys</option><option value="all_feedback">all_feedback</option></select></span>
@@ -451,7 +452,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
     <tr><td><?= h($o['email'] ?? $o['user_email'] ?? ('user #' . $o['user_id'])) ?></td><td><?= h($o['scope']) ?></td><td><?= h($o['created_at']) ?></td>
         <td><button class="small red" onclick="delOptout(<?= (int)$o['id'] ?>)">Remove</button></td></tr>
     <?php endforeach; ?></table></div>
-    <div class="fb-card"><h3 style="margin-top:0">Communication previews</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Communication previews</h3>
     <p style="font-size:12px;color:#6b7280;margin-top:0">Rendered templates with sample personalization. Previews never send email or create invitations.</p>
     <div class="fb-form" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
         <span><label>Type</label><select id="ep_type"><option value="invite">Invitation</option><option value="reminder">Reminder</option><option value="testimonial">Testimonial approval</option></select></span>
@@ -463,7 +464,7 @@ $versions = $pdo->query("SELECT v.id, v.version_no, s.title FROM survey_versions
         <p style="margin:0 0 8px"><strong id="ep_subject"></strong></p>
         <iframe id="ep_frame" style="width:100%;height:380px;border:1px solid #e5e7eb;border-radius:8px;background:#fff"></iframe>
     </div></div>
-    <div class="fb-card"><h3 style="margin-top:0">Environment</h3>
+    <div class="fb-card"><h3 style="margin:0 0 8px;font-size:0.95rem">Environment</h3>
     <p>Email capture (local): <strong><?= !empty($appConfig['test_record_emails']) ? 'ON — emails recorded to testResults/last-email.json, nothing sent' : 'off' ?></strong></p>
     <p>Outbound email disabled: <strong><?= !empty($appConfig['email_outbound_disabled']) ? 'yes' : 'no' ?></strong></p>
     <p>Base URL for survey links: <code><?= h($appConfig['app_base_url'] ?? '') ?></code></p>
@@ -647,7 +648,7 @@ async function viewResponse(id) {
     const d = j.response, def = j.definition;
     const qlabel = {}; (def.questions || []).forEach(q => qlabel[q.key] = q.label);
     document.getElementById('resp-detail').style.display = 'block';
-    document.getElementById('resp-detail').innerHTML = `<h3 style="margin-top:0">Response #${d.id} — ${d.practice_name} (${d.email})</h3>` +
+    document.getElementById('resp-detail').innerHTML = `<h3 style="margin:0 0 8px;font-size:0.95rem">Response #${d.id} — ${d.practice_name} (${d.email})</h3>` +
         j.answers.map(a => `<div style="margin-bottom:8px"><strong>${qlabel[a.question_key] || a.question_key}</strong><br>` +
             (a.phi_flag ? `<span class="badge flagged">flagged${a.reviewed_at ? ' (reviewed)' : ''}</span> ` : '') +
             (a.na_flag ? '<em>Not applicable</em>' :
