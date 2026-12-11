@@ -1633,8 +1633,10 @@ function handlePostRequest($action) {
                 echo json_encode(['success' => true, 'preview' => $scan, 'review' => $reviewOut,
                     'message' => $scan['complete'] ? 'Initial discovery inventory complete; review candidates before authorizing import' : 'Preview checkpoint saved; continue scanning to complete the inventory']);
             } catch (Throwable $e) {
+                error_log('[admin-practices] initial discovery preview failed for connection ' . $connectionId . ': ' . substr($e->getMessage(), 0, 240));
+                $detail = $e instanceof OpenDentalApiException ? $e->category : 'unexpected_error';
                 http_response_code(500);
-                echo json_encode(['success' => false, 'message' => 'Discovery preview failed without changing cases or discovery checkpoints']);
+                echo json_encode(['success' => false, 'message' => 'Discovery preview failed without changing cases or discovery checkpoints', 'detail' => $detail]);
             } finally {
                 try { $pdo->prepare('SELECT RELEASE_LOCK(:n)')->execute([':n' => $lockName]); } catch (Throwable $ignored) {}
             }
