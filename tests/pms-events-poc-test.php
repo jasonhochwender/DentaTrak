@@ -611,6 +611,161 @@ assertEquals('update: provenance last event', $ufc4['id'], (int)($prov['last_eve
 $mapRow = $pdo->query("SELECT source_deleted_at FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetch(PDO::FETCH_ASSOC);
 assertTrue('update: stale source_deleted_at cleared on re-seen source', empty($mapRow['source_deleted_at']));
 
+// -- Creation-time entry protection --------------------------------------------
+// A case manually created in DentaTrak carries user-entered values with no
+// case_updated history - the entry happened at creation. When such a case is
+// later linked to an upstream LabCase, those creation-time entries are
+// user-authored intentional data: blank or differing upstream values must
+// never silently erase them, exactly as if the user had typed them in a
+// later edit. Blank local fields, by contrast, fill legitimately.
+echo "--- creation-time manual entry protection ---\n";
+
+require_once __DIR__ . '/../api/CaseService.php';
+$ctResult = CaseService::create([
+    'patientFirstName' => 'CT', 'patientLastName' => 'Manual',
+    'patientDOB' => '1985-05-05', 'patientGender' => 'Male',
+    'dentistName' => 'Dr Creator', 'caseType' => 'Crown',
+    'status' => getFirstActiveWorkflowColumnId($practiceId),
+    'dueDate' => '2026-03-10',
+    'notes' => 'entered at creation',
+    'patientAppointmentDate' => '',
+    'assignedTo' => '', 'carrier' => '', 'trackingNumber' => '', 'customCarrier' => '',
+], [
+    'practice_id'        => $practiceId,
+    'created_by_user_id' => $anyUser,
+    'actor_user_id'      => $anyUser,
+    'source'             => 'create-case.php',
+    'notify'             => false,
+    'validate'           => true,
+    'defer_drive_backup' => true,
+]);
+assertTrue('creation-time: manual case created', !empty($ctResult['success']), $ctResult['message'] ?? null);
+$ctCaseId = (string)($ctResult['caseData']['id'] ?? '');
+$ctCreatedAct = $pdo->query("SELECT user_id FROM case_activity_log WHERE case_id=" . $pdo->quote($ctCaseId) . " AND event_type='case_created'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: case_created credited to user', $anyUser, (int)($ctCreatedAct['user_id'] ?? 0));
+
+// Link the case to upstream LabCase 950 the way reconciliation would.
+SyncEngine::reserveMapping($pdo, $connId, SyncEngine::ENTITY_CASE, '950', null, null, '44');
+$ctMap = SyncEngine::findMapping($pdo, $connId, 'case', '950');
+assertTrue('creation-time: link mapping reserved', $ctMap !== null);
+SyncEngine::attachInternalId($pdo, (int)$ctMap['id'], 'case', $ctCaseId);
+
+$ctRowBefore = $pdo->query("SELECT due_date, notes FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
+$ctDueBefore = $ctRowBefore['due_date'];
+assertTrue('creation-time: creation due date stored', !empty($ctDueBefore));
+
+// Upstream record 950: NO due date and EMPTY instructions - the exact
+// blank-upstream shape that must not erase creation-time entries. It does
+// carry a linked appointment, which the blank local field may adopt.
+$savedProvider = $mockProvider;
+$savedAppointment = $mockAppointment;
+$mockProvider = null;
+$mockAppointment = ['AptNum' => 19, 'AptDateTime' => '2026-03-12 09:00:00'];
+$mockLabCaseByNum[950] = [
+    'LabCaseNum' => 950, 'PatNum' => 44, 'ProvNum' => 0,
+    'DateTimeCreated' => '2026-03-01 00:00:00',
+    'DateTimeDue' => '0001-01-01 00:00:00',
+    'Instructions' => '',
+    'AptNum' => 19, 'PlannedAptNum' => 0,
+    'DateTStamp' => '2026-03-01 00:00:00',
+];
+$ct1 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-1', '2026-03-01 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $ct1['id']);
+assertEquals('creation-time: first linked sync processed', 'processed', $res['outcome']);
+$ctCase = $pdo->query("SELECT due_date, notes, patient_appointment_date FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: blank upstream instructions cannot erase creation notes', 'entered at creation', PIIEncryption::decrypt($ctCase['notes']));
+assertEquals('creation-time: absent upstream due cannot erase creation due date', $ctDueBefore, $ctCase['due_date']);
+assertEquals('creation-time: blank local appointment fills from upstream', '2026-03-12 09:00:00', $ctCase['patient_appointment_date']);
+$ctFcNotes = $pdo->query("SELECT status, local_last_manual_edit_at FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: notes conflict opened', 'open', $ctFcNotes['status'] ?? null);
+assertTrue('creation-time: creation time recorded as manual edit time', !empty($ctFcNotes['local_last_manual_edit_at']));
+$ctFcDue = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='due_date'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: due-date conflict opened', 'open', $ctFcDue['status'] ?? null);
+$ctFcAppt = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('creation-time: blank-fill appointment creates no conflict', $ctFcAppt === false);
+
+// A differing non-empty upstream value is equally unable to overwrite the
+// creation-time entry - the protection is not limited to blanks.
+$mockLabCaseByNum[950]['DateTimeDue'] = '2026-03-20 00:00:00';
+$mockLabCaseByNum[950]['DateTStamp'] = '2026-03-02 00:00:00';
+$ct2 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-2', '2026-03-02 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $ct2['id']);
+$ctCase = $pdo->query("SELECT due_date FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: differing upstream due does not overwrite creation entry', $ctDueBefore, $ctCase['due_date']);
+
+// Once the integration itself has written a field (the appointment fill
+// above), that field is upstream-owned state, not a creation-time entry:
+// subsequent upstream changes synchronize normally with no conflict.
+$mockAppointment['AptDateTime'] = '2026-03-15 10:00:00';
+$mockLabCaseByNum[950]['DateTStamp'] = '2026-03-03 00:00:00';
+$ct3 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-3', '2026-03-03 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $ct3['id']);
+$ctCase = $pdo->query("SELECT patient_appointment_date FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: integration-written appointment keeps syncing', '2026-03-15 10:00:00', $ctCase['patient_appointment_date']);
+$ctFcAppt = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('creation-time: appointment sync still conflict-free', $ctFcAppt === false);
+
+// Convergence resolves a creation-time conflict exactly like an edit-based
+// one, and protection resumes if upstream diverges again afterwards.
+$mockLabCaseByNum[950]['Instructions'] = 'entered at creation';
+$mockLabCaseByNum[950]['DateTStamp'] = '2026-03-04 00:00:00';
+$ct4 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-4', '2026-03-04 00:00:00');
+IntegrationEvents::processEvent($pdo, $ct4['id']);
+$ctFcNotes = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: convergence resolves conflict', 'resolved', $ctFcNotes['status'] ?? null);
+assertEquals('creation-time: convergence resolution recorded', 'values_converged', $ctFcNotes['resolution'] ?? null);
+$mockLabCaseByNum[950]['Instructions'] = '';
+$mockLabCaseByNum[950]['DateTStamp'] = '2026-03-05 00:00:00';
+$ct5 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-5', '2026-03-05 00:00:00');
+IntegrationEvents::processEvent($pdo, $ct5['id']);
+$ctCase = $pdo->query("SELECT notes FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: post-convergence blank still cannot erase', 'entered at creation', PIIEncryption::decrypt($ctCase['notes']));
+$ctFcNotes = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: post-convergence divergence reopens conflict', 'open', $ctFcNotes['status'] ?? null);
+
+// A manually created case whose creation-time fields were left EMPTY is not
+// over-protected: upstream values fill the blanks with no conflict at all.
+$ctEmpty = CaseService::create([
+    'patientFirstName' => 'CT', 'patientLastName' => 'Blank',
+    'patientDOB' => '1985-05-05', 'patientGender' => 'Male',
+    'dentistName' => 'Dr Creator', 'caseType' => 'Crown',
+    'status' => getFirstActiveWorkflowColumnId($practiceId),
+    'dueDate' => '', 'notes' => '', 'patientAppointmentDate' => '',
+    'assignedTo' => '', 'carrier' => '', 'trackingNumber' => '', 'customCarrier' => '',
+], [
+    'practice_id'        => $practiceId,
+    'created_by_user_id' => $anyUser,
+    'actor_user_id'      => $anyUser,
+    'source'             => 'create-case.php',
+    'notify'             => false,
+    'validate'           => true,
+    'defer_drive_backup' => true,
+]);
+assertTrue('creation-time: blank manual case created', !empty($ctEmpty['success']), $ctEmpty['message'] ?? null);
+$ctEmptyId = (string)($ctEmpty['caseData']['id'] ?? '');
+SyncEngine::reserveMapping($pdo, $connId, SyncEngine::ENTITY_CASE, '951', null, null, '44');
+$ctMapE = SyncEngine::findMapping($pdo, $connId, 'case', '951');
+SyncEngine::attachInternalId($pdo, (int)$ctMapE['id'], 'case', $ctEmptyId);
+$mockLabCaseByNum[951] = [
+    'LabCaseNum' => 951, 'PatNum' => 44, 'ProvNum' => 0,
+    'DateTimeCreated' => '2026-03-01 00:00:00',
+    'DateTimeDue' => '2026-04-01 00:00:00',
+    'Instructions' => 'upstream instructions fill',
+    'AptNum' => 0, 'PlannedAptNum' => 0,
+    'DateTStamp' => '2026-03-01 00:00:00',
+];
+$ctE1 = IntegrationEvents::record($pdo, $connId, 'labcase', '951', 'dedupkey-ct-951-1', '2026-03-01 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $ctE1['id']);
+assertEquals('creation-time: blank-fill sync processed', 'processed', $res['outcome']);
+$ctEmptyCase = $pdo->query("SELECT due_date, notes FROM cases_cache WHERE case_id=" . $pdo->quote($ctEmptyId))->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: blank creation due fills from upstream', '2026-04-01 00:00:00', $ctEmptyCase['due_date']);
+assertEquals('creation-time: blank creation notes fill from upstream', 'upstream instructions fill', PIIEncryption::decrypt($ctEmptyCase['notes']));
+$ctFcE = (int)$pdo->query("SELECT COUNT(*) FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctEmptyId))->fetchColumn();
+assertEquals('creation-time: blank fills create no conflicts', 0, $ctFcE);
+
+$mockProvider = $savedProvider;
+$mockAppointment = $savedAppointment;
+
 // -- LabCase deletion: re-notify, replay, unmapped, 404-fetch, isolation --------
 // A fresh delete notification after the record was re-seen is only first
 // evidence; it cannot re-mark the mapping or log a deletion by itself.

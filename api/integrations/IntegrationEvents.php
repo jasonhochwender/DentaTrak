@@ -422,6 +422,85 @@ class IntegrationEvents {
         return null;
     }
 
+    /**
+     * Creation-time authorship for one synchronized field, or null.
+     *
+     * Values entered when a case is manually created are user-authored
+     * intentional data exactly like later edits, but they produce no
+     * case_updated entry - the entry happened at creation. A manually
+     * created case later linked to an upstream record would otherwise see
+     * those values silently overwritten (or erased by blank upstream data)
+     * on the first sync.
+     *
+     * The inference is deliberately narrow:
+     *   - the case was created by a user (created_by_user_id, or a
+     *     user-credited case_created activity for rows predating the
+     *     column) - integration imports are system-created and never
+     *     match;
+     *   - the integration has never written this field since creation
+     *     (no system-actor case_updated covering it). Once the integration
+     *     has written a field, the stored value is upstream-owned state
+     *     rather than a creation-time entry, and normal synchronization
+     *     resumes.
+     *
+     * The caller additionally requires a non-empty current value: a field
+     * left blank at creation carries no intentional content, and filling
+     * it from upstream is the legitimate purpose of linking.
+     */
+    private static function creationTimeFieldEditInfo(PDO $pdo, string $caseId, string $fieldName): ?array {
+        try {
+            // The earliest case_created activity supplies the creation
+            // timestamp in database time. A user-credited row is direct
+            // proof of manual creation; created_by_user_id covers rows
+            // whose activity predates consistent actor logging.
+            $creatorUserId = null;
+            $createdAt = null;
+            $stmt = $pdo->prepare("
+                SELECT user_id, created_at FROM case_activity_log
+                WHERE case_id = :case AND event_type = 'case_created'
+                ORDER BY id ASC LIMIT 1
+            ");
+            $stmt->execute([':case' => $caseId]);
+            $created = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($created) {
+                $createdAt = $created['created_at'];
+                if ($created['user_id'] !== null) {
+                    $creatorUserId = (int)$created['user_id'];
+                }
+            }
+            if ($creatorUserId === null) {
+                $stmt = $pdo->prepare("SELECT created_by_user_id FROM cases_cache WHERE case_id = :case LIMIT 1");
+                $stmt->execute([':case' => $caseId]);
+                $colCreator = $stmt->fetchColumn();
+                if (!empty($colCreator)) {
+                    $creatorUserId = (int)$colCreator;
+                }
+            }
+            if ($creatorUserId === null) {
+                return null; // system/integration-created
+            }
+            $manualCreator = ['user_id' => $creatorUserId, 'created_at' => $createdAt];
+
+            $stmt = $pdo->prepare("
+                SELECT meta_json FROM case_activity_log
+                WHERE case_id = :case AND event_type = 'case_updated' AND user_id IS NULL
+                ORDER BY id DESC LIMIT 100
+            ");
+            $stmt->execute([':case' => $caseId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $meta = json_decode((string)($row['meta_json'] ?? ''), true);
+                if (is_array($meta) && in_array($fieldName, $meta['changed_fields'] ?? [], true)) {
+                    return null; // integration-written since creation
+                }
+            }
+            return $manualCreator;
+        } catch (Throwable $e) {
+            // Same fail-closed rule as manualFieldEditInfo: uncertain
+            // authorship must never silently overwrite customer data.
+            return ['user_id' => null, 'created_at' => null];
+        }
+    }
+
     /** Record or refresh a field-ownership conflict without storing values. */
     private static function recordFieldConflict(PDO $pdo, array $connection, string $caseId, string $externalId,
                                                 string $column, int $eventId, CanonicalCase $canonical, array $manual): void {
@@ -615,6 +694,14 @@ class IntegrationEvents {
                 // overwrite it silently; record a durable conflict and
                 // continue synchronizing the remaining fields.
                 $manual = self::manualFieldEditInfo($pdo, $caseId, $activityFieldMap[$column] ?? $column);
+                if ($manual === null && $currentVal !== null) {
+                    // Creation-time entries on manually created cases carry
+                    // the same authorship as later edits. The non-empty
+                    // requirement matters: a field left blank at creation
+                    // holds no intentional content, and filling it from
+                    // upstream is the legitimate purpose of linking.
+                    $manual = self::creationTimeFieldEditInfo($pdo, $caseId, $activityFieldMap[$column] ?? $column);
+                }
                 if ($manual !== null) {
                     self::recordFieldConflict($pdo, $connection, $caseId,
                         (string)($mapping['external_id'] ?? $canonical->externalCaseId),

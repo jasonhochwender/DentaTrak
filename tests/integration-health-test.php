@@ -625,12 +625,16 @@ try {
     // case/mapping/event fixtures. Fixture helper creates all three rows.
     $ucfc = new ReflectionMethod('IntegrationEvents', 'updateCaseFromCanonical');
     $ucfc->setAccessible(true);
-    $makeSyncFixture = function (?string $priorMeta, string $caseId) use ($pdo, $cid, $practiceId, &$fixtureIds) {
+    $makeSyncFixture = function (?string $priorMeta, string $caseId, ?int $creatorUserId = null) use ($pdo, $cid, $practiceId, &$fixtureIds) {
+        // $creatorUserId NULL = integration-imported/system case (the normal
+        // shape for upstream-owned appointment data). A non-null creator
+        // simulates a manually created case whose stored date was typed by
+        // the office at creation time.
         $pdo->prepare("
             INSERT INTO cases_cache (case_id, practice_id, patient_appointment_date,
                 status, case_type, created_by_user_id, created_at, updated_at)
-            VALUES (:id, :p, '2026-12-20 09:00', 'Originated', 'Crown', 99999, NOW(), NOW())
-        ")->execute([':id' => $caseId, ':p' => $practiceId]);
+            VALUES (:id, :p, '2026-12-20 09:00', 'Originated', 'Crown', :creator, NOW(), NOW())
+        ")->execute([':id' => $caseId, ':p' => $practiceId, ':creator' => $creatorUserId]);
         $fixtureIds['cases'][] = $caseId;
         $pdo->prepare("
             INSERT INTO integration_entity_mappings
@@ -687,6 +691,24 @@ try {
         'externalAppointmentId' => '77']), $cidCase4, $mapping]);
     ok('valid upstream appt date syncs',
         strpos((string)$caseAppt($cidCase4), '2027-01-05') === 0);
+
+    // 5. Same N -> 0 transition on a MANUALLY created case: the stored date
+    // is a creation-time user entry, never upstream-owned state. Explicit
+    // upstream removal must not erase it silently - it becomes a reviewable
+    // field conflict exactly like a later manual edit would.
+    $cidCase5 = 'apttest' . substr(bin2hex(random_bytes(6)), 0, 8);
+    $fixtureUser = (int)$pdo->query("SELECT id FROM users ORDER BY id LIMIT 1")->fetchColumn();
+    [$evId, $mapping] = $makeSyncFixture('{"apt_num":"55","pat_num":"1"}', $cidCase5, $fixtureUser);
+    $pdo->prepare("INSERT INTO case_activity_log (case_id, event_type, user_id, created_at) VALUES (:c, 'case_created', :u, NOW())")
+        ->execute([':c' => $cidCase5, ':u' => $fixtureUser]);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase5, $mapping]);
+    ok('manual creation-time appt date survives N->0 removal',
+        $caseAppt($cidCase5) !== null);
+    $apptConflict = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$cid} AND case_id='{$cidCase5}' AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+    ok('manual creation-time appt divergence recorded as conflict',
+        ($apptConflict['status'] ?? '') === 'open');
 
     // --- B8: health check failure escalation ---
     $GLOBALS['__test_remote_subs'] = null; // simulate unreadable remote
