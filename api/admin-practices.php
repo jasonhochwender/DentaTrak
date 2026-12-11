@@ -32,6 +32,7 @@ require_once __DIR__ . '/practice-storage-usage.php';
 require_once __DIR__ . '/admin-practice-scope.php';
 require_once __DIR__ . '/integrations/IntegrationManager.php';
 require_once __DIR__ . '/integrations/IntegrationEvents.php';
+require_once __DIR__ . '/integrations/register-adapters.php';
 require_once __DIR__ . '/email-sender.php';
 require_once __DIR__ . '/admin-emails.php';
 require_once __DIR__ . '/admin-practice-metrics.php';
