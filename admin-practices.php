@@ -2404,12 +2404,19 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     html += row('Automatic recovery attempts (7d)', String((rec.automatic_recovery && rec.automatic_recovery.attempts_7d) || 0));
                     html += row('Queued/processing events', String((rec.queue && rec.queue.pending) || 0) + ' / ' + String((rec.queue && rec.queue.processing) || 0));
                     html += row('Open field conflicts', String((rec.field_conflicts && rec.field_conflicts.open) || 0));
+                    if (rec.initial_discovery_review) {
+                        const idr = rec.initial_discovery_review;
+                        html += row('Initial discovery review', (idr.complete ? 'Inventory complete - pending review' : (idr.status || 'review required')) + (idr.suspended ? ' (automatic scan suspended)' : ''));
+                        html += row('Discovery preview rows/candidates', String(idr.preview_rows || 0) + ' / ' + String(idr.candidate_count || 0));
+                        if (idr.candidate_external_ids && idr.candidate_external_ids.length) html += row('Discovery review candidate IDs', idr.candidate_external_ids.join(', '));
+                    }
                 }
                 html += '</div>';
                 if (conn.id && rec) {
                     html += '<div class="compliance-detail" style="margin-top:12px;"><div class="label">Recovery controls</div><div class="value">' +
                         '<button type="button" class="action-btn" onclick="retryIntegrationFailures(' + conn.id + ')">Retry eligible failures</button> ' +
                         '<button type="button" class="action-btn" style="margin-left:6px;" onclick="scheduleIntegrationReconciliation(' + conn.id + ', \'both\')">Run reconciliation</button>' +
+                        '<button type="button" class="action-btn" style="margin-left:6px;" onclick="previewInitialDiscovery(' + conn.id + ')">Preview initial discovery</button>' +
                         '<div style="margin-top:6px;color:#6b7280;font-size:12px;">Actions are audited, tenant-scoped and non-destructive; reconciliation runs in the normal worker pipeline.</div>' +
                         '</div></div>';
                     if (rec.recommended_actions && rec.recommended_actions.length) {
@@ -2789,6 +2796,29 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 refreshIntegrationDetailAfterAction();
             })
             .catch(() => alert('Failed to schedule reconciliation'));
+        }
+
+        function previewInitialDiscovery(connectionId) {
+            if (!confirm(`Run a read-only initial discovery preview?
+
+This scans upstream inventory for review only. It does not import cases, write upstream, or resume automatic discovery.`)) return;
+            postJson('api/admin-practices.php?action=preview_integration_discovery', {
+                connection_id: connectionId,
+                max_pages: 3
+            })
+            .then(response => response.json().then(data => ({ response, data })))
+            .then(({ response, data }) => {
+                if (!response.ok || !data.success) {
+                    alert(data.message || 'Discovery preview failed');
+                    return;
+                }
+                const p = data.preview || {};
+                alert((data.message || 'Discovery preview completed') + `
+Rows: ` + (p.rows || 0) + `
+Review candidates: ` + (p.candidate_count || 0));
+                refreshIntegrationDetailAfterAction();
+            })
+            .catch(() => alert('Discovery preview failed'));
         }
 
         // Ops-notification channel toggle for an integration connection.

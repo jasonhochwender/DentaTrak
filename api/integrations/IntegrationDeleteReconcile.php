@@ -119,6 +119,99 @@ class IntegrationDeleteReconcile {
         'bad_request', 'gone', 'unexpected_response',
     ];
 
+
+    /**
+     * Shared missing-observation ledger for every automatic deletion path.
+     * One observation never marks a mapping; confirmation requires the
+     * configured independent count and spacing. Returns evidence state for
+     * callers without exposing PHI or upstream payloads.
+     */
+    private static function recordMissingObservation(PDO $pdo, int $connectionId, array $connection,
+                                                     array $mapping, int $eventId = 0): array {
+        $confirmReq   = max(1, self::intEnv('OD_DELETE_RECONCILE_CONFIRMATIONS', self::CONFIRMATIONS_REQUIRED));
+        $reconfirmGap = self::intEnv('OD_DELETE_RECONCILE_RECONFIRM_GAP', self::RECONFIRM_GAP_SECONDS);
+        $mappingId    = (int)$mapping['id'];
+        $checkedAt    = strtotime((string)($mapping['upstream_missing_checked_at'] ?? '')) ?: 0;
+        $priorCount   = (int)($mapping['upstream_missing_count'] ?? 0);
+
+        if ($priorCount > 0 && $checkedAt > 0 && (time() - $checkedAt) < $reconfirmGap) {
+            return ['status' => 'awaiting_independent_confirmation', 'counted' => false,
+                    'confirmed' => false, 'count' => $priorCount];
+        }
+
+        $newCount = $priorCount + 1;
+        if ($newCount >= $confirmReq) {
+            $confirmed = IntegrationEvents::markSourceDeleted($pdo, $connectionId,
+                $connection, (string)$mapping['external_id'], $eventId, 'delete_reconcile_verified');
+            if ($confirmed) {
+                IntegrationAlerts::recovered($pdo, $connectionId, (int)$connection['practice_id'],
+                    self::ALERT_CONFIRMED, 'Upstream LabCase deletion verified',
+                    'Repeated upstream checks confirmed mapped LabCase #'
+                    . (int)$mapping['external_id'] . ' no longer exists;'
+                    . ' the case mapping is marked source-deleted.',
+                    ['category' => 'missing_confirmed', 'consecutive' => $newCount]);
+            }
+            return ['status' => 'confirmed', 'counted' => true,
+                    'confirmed' => $confirmed, 'count' => $newCount];
+        }
+
+        $pdo->prepare("
+            UPDATE integration_entity_mappings
+            SET upstream_missing_count = :n, upstream_missing_checked_at = NOW()
+            WHERE id = :id
+        ")->execute([':n' => $newCount, ':id' => $mappingId]);
+        return ['status' => 'evidence_recorded', 'counted' => true,
+                'confirmed' => false, 'count' => $newCount];
+    }
+
+    /**
+     * Evaluate an event-driven deletion signal (an ordinary fetch 404 or a
+     * LabCaseDeleted notification) through the same safeguards as the
+     * periodic sweep. The signal itself is never deletion evidence: the API
+     * positive control must be readable and a strict current-record GET must
+     * independently return not_found before the shared missing counter is
+     * advanced. Exists clears stale evidence; transient/malformed responses
+     * count as nothing.
+     */
+    public static function observeDeletionSignal(PDO $pdo, array $connection, object $adapter,
+                                                 array $credentials, string $externalId, int $eventId = 0): array {
+        $connectionId = (int)$connection['id'];
+        $mapping = SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId);
+        if (!$mapping || empty($mapping['internal_id'])) {
+            return ['status' => 'unmapped', 'counted' => false, 'confirmed' => false, 'count' => 0];
+        }
+        if (!empty($mapping['source_deleted_at'])) {
+            return ['status' => 'already_confirmed', 'counted' => false, 'confirmed' => true,
+                    'count' => (int)($mapping['upstream_missing_count'] ?? 0)];
+        }
+        if (!method_exists($adapter, 'verifyApiReadable') || !method_exists($adapter, 'verifyLabCaseExists')) {
+            return ['status' => 'verification_unsupported', 'counted' => false, 'confirmed' => false, 'count' => 0];
+        }
+
+        try {
+            $adapter->verifyApiReadable($credentials);
+        } catch (Throwable $e) {
+            return ['status' => 'positive_control_failed', 'counted' => false, 'confirmed' => false, 'count' => 0];
+        }
+
+        try {
+            if ($adapter->verifyLabCaseExists($credentials, (int)$externalId) === true) {
+                IntegrationEvents::clearDeletionEvidence($pdo, (int)$mapping['id']);
+                return ['status' => 'exists', 'counted' => false, 'confirmed' => false, 'count' => 0];
+            }
+        } catch (OpenDentalApiException $e) {
+            if ($e->category !== 'not_found') {
+                return ['status' => 'inconclusive', 'category' => $e->category,
+                        'counted' => false, 'confirmed' => false, 'count' => 0];
+            }
+        } catch (Throwable $e) {
+            return ['status' => 'inconclusive', 'category' => 'unexpected_response',
+                    'counted' => false, 'confirmed' => false, 'count' => 0];
+        }
+
+        return self::recordMissingObservation($pdo, $connectionId, $connection, $mapping, $eventId);
+    }
+
     private static function intEnv(string $name, int $default): int {
         $v = getenv($name);
         return ($v !== false && is_numeric($v)) ? max(0, (int)$v) : $default;
@@ -379,32 +472,9 @@ class IntegrationDeleteReconcile {
                     $out['aborted'] = true;
                     break 2;
                 }
-                $checkedAt = strtotime((string)($mapping['upstream_missing_checked_at'] ?? '')) ?: 0;
-                $priorCount = (int)($mapping['upstream_missing_count'] ?? 0);
-                if ($priorCount > 0 && $checkedAt > 0 && (time() - $checkedAt) < $reconfirmGap) {
-                    continue; // too soon to count as an independent check
-                }
-                $newCount = $priorCount + 1;
-                if ($newCount >= $confirmReq) {
-                    // Conclusive: stamp source_deleted_at through the
-                    // existing mechanism (idempotent; case untouched).
-                    if (IntegrationEvents::markSourceDeleted($pdo, $connectionId,
-                            $connection, (string)$mapping['external_id'], 0,
-                            'delete_reconcile_verified')) {
-                        $out['confirmed']++;
-                        IntegrationAlerts::recovered($pdo, $connectionId, $practiceId,
-                            self::ALERT_CONFIRMED, 'Upstream LabCase deletion verified',
-                            'Repeated upstream checks confirmed mapped LabCase #'
-                            . (int)$mapping['external_id'] . ' no longer exists;'
-                            . ' the case mapping is marked source-deleted.',
-                            ['category' => 'missing_confirmed', 'consecutive' => $newCount]);
-                    }
-                } else {
-                    $pdo->prepare("
-                        UPDATE integration_entity_mappings
-                        SET upstream_missing_count = :n, upstream_missing_checked_at = NOW()
-                        WHERE id = :id
-                    ")->execute([':n' => $newCount, ':id' => $mappingId]);
+                $evidence = self::recordMissingObservation($pdo, $connectionId, $connection, $mapping, 0);
+                if (!empty($evidence['confirmed'])) {
+                    $out['confirmed']++;
                 }
             }
         }

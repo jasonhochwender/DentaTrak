@@ -189,17 +189,18 @@ class IntegrationEvents {
         $credentials = IntegrationManager::getConnectionCredentials($pdo, (int)$connection['id']);
         $externalId  = (int)$event['external_entity_id'];
 
-        // A delete-watch event has nothing to fetch - the record is gone.
-        // Never delete the DentaTrak case: it is its own operational record
-        // after import. The mapping gains a source_deleted_at marker (which
-        // doubles as the idempotency guard for the activity entry).
+        // A delete-watch event is only a signal, never sufficient deletion
+        // evidence. Verify the current upstream state through the shared
+        // positive-control + independently spaced confirmation mechanism.
+        // The DentaTrak case itself is always left intact.
         if ($event['external_entity_type'] === self::EVENT_ENTITY_LABCASE_DELETED) {
             $existing = SyncEngine::findMapping($pdo, (int)$connection['id'], SyncEngine::ENTITY_CASE, (string)$externalId);
-            $marked = self::markSourceDeleted($pdo, (int)$connection['id'], $connection, (string)$externalId, $eventId);
+            $verification = IntegrationDeleteReconcile::observeDeletionSignal(
+                $pdo, $connection, $adapter, $credentials, (string)$externalId, $eventId);
             return self::finalize($pdo, $eventId, self::STATUS_ENTITY_GONE,
                 'External record reported deleted.' .
                 ($existing && $existing['internal_id'] ? ' Linked DentaTrak case left intact.' : '') .
-                ($marked ? ' Source deletion recorded.' : ''));
+                self::deletionVerificationNote($verification));
         }
 
         // A backfill scan event enumerates one page of historical LabCases
@@ -224,11 +225,13 @@ class IntegrationEvents {
         }
 
         if (!is_array($row)) {
-            // 404 on fetch = the source record is gone upstream; mark the
-            // mapping exactly like a LabCaseDeleted watch event would.
-            self::markSourceDeleted($pdo, (int)$connection['id'], $connection, (string)$externalId, $eventId);
+            // A single 404 is only a deletion signal. Count it solely after
+            // the same strict verification and independent-confirmation
+            // evidence rules used by the periodic deletion sweep.
+            $verification = IntegrationDeleteReconcile::observeDeletionSignal(
+                $pdo, $connection, $adapter, $credentials, (string)$externalId, $eventId);
             return self::finalize($pdo, $eventId, self::STATUS_ENTITY_GONE,
-                'External record no longer exists.');
+                'External record no longer exists.' . self::deletionVerificationNote($verification));
         }
 
         // Hydrate supporting resources (patient/provider/lab/appointment).
@@ -738,6 +741,25 @@ class IntegrationEvents {
 
         return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
             'Case updated: ' . count($changedFields) . ' field(s).');
+    }
+
+    /** Safe operator-facing note about deletion verification state. */
+    private static function deletionVerificationNote(array $verification): string {
+        switch ((string)($verification['status'] ?? '')) {
+            case 'confirmed':
+                return ' Source deletion confirmed by independent verification.';
+            case 'already_confirmed':
+                return ' Source deletion was already confirmed.';
+            case 'evidence_recorded':
+            case 'awaiting_independent_confirmation':
+                return ' Deletion evidence is pending independent confirmation.';
+            case 'exists':
+                return ' Current upstream verification shows the record exists; no deletion evidence was retained.';
+            case 'unmapped':
+                return '';
+            default:
+                return ' Deletion evidence could not be verified and was not counted.';
+        }
     }
 
     /**

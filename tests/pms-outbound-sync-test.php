@@ -352,6 +352,13 @@ IntegrationManager::registerAdapterFactory('open_dental', function ($conn) {
             }
             return $obRemote;
         }
+        public function verifyApiReadable(array $credentials): bool { return true; }
+        public function verifyLabCaseExists(array $credentials, int $labCaseNum): bool {
+            global $obBehavior;
+            if ($obBehavior === 'gone') throw new OpenDentalApiException('not_found', 404, '/labcases/' . $labCaseNum, 'mock');
+            if ($obBehavior !== 'ok') throw new OpenDentalApiException($obBehavior === 'rate_limited' ? 'rate_limited' : $obBehavior, $obBehavior === 'auth' ? 401 : 500, '/labcases/' . $labCaseNum, 'mock');
+            return true;
+        }
         public function updateLabCase(array $credentials, int $labCaseNum, array $fields): array {
             global $obBehavior, $obRemote, $obWrites;
             if ($obBehavior !== 'ok') {
@@ -471,9 +478,10 @@ $r = IntegrationOutbound::enqueueStatusTransition($pdo, $practiceId, $caseId, 'R
 $res = IntegrationOutbound::processEvent($pdo, (int)$r['id']);
 assertEquals('worker: remote 404 -> skipped', 'skipped', $res['outcome']);
 $m = SyncEngine::findMapping($pdo, $connId, 'case', '226');
-assertTrue('worker: source_deleted_at stamped', !empty($m['source_deleted_at']));
+assertTrue('worker: single outbound 404 does not stamp source_deleted_at', empty($m['source_deleted_at']));
+assertEquals('worker: outbound 404 records first missing evidence', 1, (int)$m['upstream_missing_count']);
 $obBehavior = 'ok';
-$pdo->exec("UPDATE integration_entity_mappings SET source_deleted_at = NULL WHERE id=" . (int)$m['id']);
+$pdo->exec("UPDATE integration_entity_mappings SET source_deleted_at = NULL, upstream_missing_count = 0, upstream_missing_checked_at = NULL WHERE id=" . (int)$m['id']);
 
 // 429 -> retry honoring Retry-After
 $obBehavior = 'rate_limited';

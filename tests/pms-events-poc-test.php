@@ -290,6 +290,28 @@ IntegrationManager::registerAdapterFactory('open_dental', function ($conn) use (
             if ($mockBehavior === 'rate_limited') { $e->retryAfterSeconds = 7; }
             throw $e;
         }
+        public function verifyApiReadable(array $credentials): bool {
+            global $mockListBehavior;
+            if ($mockListBehavior !== 'ok') {
+                throw new OpenDentalApiException($mockListBehavior, $mockListBehavior === 'auth' ? 401 : 500, '/labcases', 'mock');
+            }
+            return true;
+        }
+        public function verifyLabCaseExists(array $credentials, int $labCaseNum): bool {
+            global $mockBehavior, $mockLabCaseByNum, $mockGoneNums;
+            if (in_array($labCaseNum, $mockGoneNums, true) || $mockBehavior === 'gone') {
+                throw new OpenDentalApiException('not_found', 404, '/labcases/' . $labCaseNum, 'mock');
+            }
+            if ($mockBehavior !== 'ok') {
+                $e = new OpenDentalApiException($mockBehavior === 'rate_limited' ? 'rate_limited' : $mockBehavior, $mockBehavior === 'rate_limited' ? 429 : 0, '/labcases/' . $labCaseNum, 'mock');
+                if ($mockBehavior === 'rate_limited') { $e->retryAfterSeconds = 7; }
+                throw $e;
+            }
+            if (isset($mockLabCaseByNum[$labCaseNum]) || $labCaseNum === 226) {
+                return true;
+            }
+            throw new OpenDentalApiException('not_found', 404, '/labcases/' . $labCaseNum, 'mock');
+        }
         public function getPatient(array $credentials, int $patNum): ?array {
             global $mockPatient;
             return $mockPatient;
@@ -329,35 +351,40 @@ assertTrue('processEvent: processed_at set', !empty($ev['processed_at']));
 $res = IntegrationEvents::processEvent($pdo, $r1['id']);
 assertEquals('processEvent: finalized event not re-processed', 'duplicate', $res['outcome']);
 
-// entity gone (404 path -> getLabCase null)
+// entity gone (404 path -> getLabCase null): the single 404 is only the
+// first missing observation. It must NOT stamp source_deleted_at.
 $mockBehavior = 'gone';
 $res = IntegrationEvents::processEvent($pdo, $r3['id']);
 $ev = IntegrationEvents::findEvent($pdo, $r3['id']);
 assertEquals('processEvent: missing labcase -> entity_gone', 'entity_gone', $res['outcome']);
 assertEquals('processEvent: entity_gone status', 'entity_gone', $ev['status']);
 assertTrue('processEvent: entity_gone is terminal', !empty($ev['processed_at']));
+$delMapping = SyncEngine::findMapping($pdo, $connId, 'case', '226');
+assertTrue('single 404: case mapping still resolved', $delMapping !== null && !empty($delMapping['internal_id']));
+$delCaseId = (string)$delMapping['internal_id'];
+assertTrue('single 404: source_deleted_at not stamped', empty($delMapping['source_deleted_at']));
+assertEquals('single 404: first missing observation counted', 1, (int)$delMapping['upstream_missing_count']);
 
-// deleted-watch event: no fetch, straight to entity_gone
-$mockBehavior = 'ok';
+// A LabCaseDeleted notification is likewise only a signal. Once the first
+// missing observation is independently spaced (>12h), its strict verified
+// 404 becomes the second observation and the shared mechanism confirms.
+$pdo->exec("UPDATE integration_entity_mappings SET upstream_missing_checked_at = DATE_SUB(NOW(), INTERVAL 13 HOUR)
+            WHERE connection_id={$connId} AND external_id='226'");
 $del = IntegrationEvents::record($pdo, $connId, 'labcase_deleted', '226', 'dedupkey-del', null);
 $res = IntegrationEvents::processEvent($pdo, $del['id']);
 assertEquals('processEvent: deleted event -> entity_gone without fetch', 'entity_gone', $res['outcome']);
-
-// Deletion side effects on the mapped LabCase 226 (its case was created by
-// the first processed event above): mapping gains source_deleted_at, ONE
-// system-actor activity entry is logged, and the case itself is untouched.
 $delMapping = SyncEngine::findMapping($pdo, $connId, 'case', '226');
-assertTrue('delete: case mapping still resolved', $delMapping !== null && !empty($delMapping['internal_id']));
-$delCaseId = (string)$delMapping['internal_id'];
-assertTrue('delete: source_deleted_at stamped', !empty($delMapping['source_deleted_at']));
+assertTrue('second spaced observation: source_deleted_at stamped', !empty($delMapping['source_deleted_at']));
 $delCaseRow = $pdo->query("SELECT case_id FROM cases_cache WHERE case_id=" . $pdo->quote($delCaseId))->fetch(PDO::FETCH_ASSOC);
 assertTrue('delete: DentaTrak case preserved', $delCaseRow !== false);
 $delActs = $pdo->query("SELECT user_id, meta_json FROM case_activity_log WHERE case_id=" . $pdo->quote($delCaseId) . " AND event_type='source_deleted'")->fetchAll(PDO::FETCH_ASSOC);
 assertEquals('delete: exactly one activity entry', 1, count($delActs));
 assertTrue('delete: system actor (user_id null)', $delActs[0]['user_id'] === null);
 $delMeta = json_decode((string)$delActs[0]['meta_json'], true);
+assertEquals('delete: activity reason is verified reconcile', 'delete_reconcile_verified', $delMeta['reason'] ?? null);
 assertEquals('delete: activity source tag', 'integration:open_dental', $delMeta['source'] ?? null);
 assertTrue('delete: activity is PHI-free', strpos((string)$delActs[0]['meta_json'], 'POCFirst') === false);
+$mockBehavior = 'ok';
 
 // rate limited -> back to received with next_retry_at ~ +7s
 $mockBehavior = 'rate_limited';
@@ -585,24 +612,30 @@ $mapRow = $pdo->query("SELECT source_deleted_at FROM integration_entity_mappings
 assertTrue('update: stale source_deleted_at cleared on re-seen source', empty($mapRow['source_deleted_at']));
 
 // -- LabCase deletion: re-notify, replay, unmapped, 404-fetch, isolation --------
-// A fresh delete notification after the updates re-marks the mapping and
-// logs exactly one more activity entry.
+// A fresh delete notification after the record was re-seen is only first
+// evidence; it cannot re-mark the mapping or log a deletion by itself.
+$mockBehavior = 'gone';
 $del2 = IntegrationEvents::record($pdo, $connId, 'labcase_deleted', '226', 'dedupkey-del-226-b', null);
 $res = IntegrationEvents::processEvent($pdo, $del2['id']);
 assertEquals('delete re-notify: entity_gone', 'entity_gone', $res['outcome']);
-$delStamp = $pdo->query("SELECT source_deleted_at FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetchColumn();
-assertTrue('delete re-notify: marker re-stamped', !empty($delStamp));
+$delRow = $pdo->query("SELECT source_deleted_at, upstream_missing_count FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('delete re-notify: single signal does not re-mark', empty($delRow['source_deleted_at']));
+assertEquals('delete re-notify: first missing evidence only', 1, (int)$delRow['upstream_missing_count']);
 $delActCount = (int)$pdo->query("SELECT COUNT(*) FROM case_activity_log WHERE case_id=" . $pdo->quote($updCaseId) . " AND event_type='source_deleted'")->fetchColumn();
-assertEquals('delete re-notify: second distinct deletion logged', 2, $delActCount);
+assertEquals('delete re-notify: no new activity before confirmation', 1, $delActCount);
 
-// Replay/redelivery while already marked: no second write, no new entry.
+// Once independently spaced, a second verified missing observation confirms
+// through the shared mechanism and writes exactly one new activity entry.
+$pdo->exec("UPDATE integration_entity_mappings SET upstream_missing_checked_at = DATE_SUB(NOW(), INTERVAL 13 HOUR)
+            WHERE connection_id={$connId} AND external_id='226'");
 $del3 = IntegrationEvents::record($pdo, $connId, 'labcase_deleted', '226', 'dedupkey-del-226-c', null);
 $res = IntegrationEvents::processEvent($pdo, $del3['id']);
 assertEquals('delete replay: still entity_gone', 'entity_gone', $res['outcome']);
+$delStamp = $pdo->query("SELECT source_deleted_at FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetchColumn();
+assertTrue('delete second spaced observation: marker stamped', !empty($delStamp));
 $delActCount = (int)$pdo->query("SELECT COUNT(*) FROM case_activity_log WHERE case_id=" . $pdo->quote($updCaseId) . " AND event_type='source_deleted'")->fetchColumn();
-assertEquals('delete replay: no repeated activity entry', 2, $delActCount);
-$delStamp2 = $pdo->query("SELECT source_deleted_at FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetchColumn();
-assertEquals('delete replay: marker timestamp unchanged', $delStamp, $delStamp2);
+assertEquals('delete second spaced observation: second deletion logged', 2, $delActCount);
+$mockBehavior = 'ok';
 
 // Unmapped LabCase delete: resolves nothing, creates nothing, logs nothing.
 $delUnmapped = IntegrationEvents::record($pdo, $connId, 'labcase_deleted', '9999', 'dedupkey-del-unmapped', null);
@@ -611,8 +644,9 @@ assertEquals('delete unmapped: entity_gone', 'entity_gone', $res['outcome']);
 $unmappedRows = (int)$pdo->query("SELECT COUNT(*) FROM integration_entity_mappings WHERE connection_id={$connId} AND external_id='9999'")->fetchColumn();
 assertEquals('delete unmapped: no mapping created', 0, $unmappedRows);
 
-// A normal labcase event whose fetch 404s gets identical source-deleted
-// treatment: mark once, log once, leave the DentaTrak case intact.
+// Ordinary webhook 404s use the same evidence rules. A failed positive
+// control counts nothing; a later verified 404 records only first evidence;
+// immediate replays do not stack inside the 12-hour independence window.
 $mockLabCaseByNum[900] = array_merge($labcaseRow, [
     'LabCaseNum' => 900, 'PatNum' => 44, 'Instructions' => 'labcase nine hundred',
     'DateTimeCreated' => '2026-01-10 00:00:00', 'DateTStamp' => '2026-01-10 00:00:00',
@@ -623,17 +657,27 @@ assertEquals('delete-404: labcase imported first', 'processed', $res['outcome'])
 $case900 = (string)(SyncEngine::findMapping($pdo, $connId, 'case', '900')['internal_id'] ?? '');
 assertTrue('delete-404: case exists pre-delete', $case900 !== '');
 $mockGoneNums[] = 900;
+$mockListBehavior = 'auth';
+$e900ctl = IntegrationEvents::record($pdo, $connId, 'labcase', '900', 'dedupkey-900-control', null);
+$res = IntegrationEvents::processEvent($pdo, $e900ctl['id']);
+assertEquals('delete-404 control failure: event still terminal', 'entity_gone', $res['outcome']);
+$map900 = SyncEngine::findMapping($pdo, $connId, 'case', '900');
+assertEquals('delete-404 control failure: no deletion evidence counted', 0, (int)$map900['upstream_missing_count']);
+assertTrue('delete-404 control failure: source_deleted_at not stamped', empty($map900['source_deleted_at']));
+$mockListBehavior = 'ok';
 $e900b = IntegrationEvents::record($pdo, $connId, 'labcase', '900', 'dedupkey-900-b', null);
 $res = IntegrationEvents::processEvent($pdo, $e900b['id']);
 assertEquals('delete-404: missing fetch -> entity_gone', 'entity_gone', $res['outcome']);
 $map900 = SyncEngine::findMapping($pdo, $connId, 'case', '900');
-assertTrue('delete-404: source_deleted_at stamped', !empty($map900['source_deleted_at']));
+assertEquals('delete-404: first missing evidence counted', 1, (int)$map900['upstream_missing_count']);
+assertTrue('delete-404: single 404 does not stamp source_deleted_at', empty($map900['source_deleted_at']));
 $act900 = (int)$pdo->query("SELECT COUNT(*) FROM case_activity_log WHERE case_id=" . $pdo->quote($case900) . " AND event_type='source_deleted'")->fetchColumn();
-assertEquals('delete-404: one activity entry', 1, $act900);
+assertEquals('delete-404: no activity before confirmation', 0, $act900);
 $e900c = IntegrationEvents::record($pdo, $connId, 'labcase', '900', 'dedupkey-900-c', null);
 IntegrationEvents::processEvent($pdo, $e900c['id']);
-$act900b = (int)$pdo->query("SELECT COUNT(*) FROM case_activity_log WHERE case_id=" . $pdo->quote($case900) . " AND event_type='source_deleted'")->fetchColumn();
-assertEquals('delete-404 replay: still one entry', 1, $act900b);
+$map900 = SyncEngine::findMapping($pdo, $connId, 'case', '900');
+assertEquals('delete-404 replay: immediate re-observation does not stack', 1, (int)$map900['upstream_missing_count']);
+assertTrue('delete-404 replay: still unconfirmed', empty($map900['source_deleted_at']));
 $case900Row = $pdo->query("SELECT case_id FROM cases_cache WHERE case_id=" . $pdo->quote($case900))->fetch(PDO::FETCH_ASSOC);
 assertTrue('delete-404: case row preserved', $case900Row !== false);
 $mockGoneNums = [];
@@ -1029,6 +1073,31 @@ $newEvt = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHE
 assertEquals('discovery: tail scan queues newly created case', 1, $newEvt);
 $dup5001 = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND external_entity_type='labcase' AND external_entity_id='5001'")->fetchColumn();
 assertEquals('discovery: existing event suppresses duplicate queue', 1, $dup5001);
+
+// Read-only initial-inventory preview classifies review candidates without
+// queueing events, advancing checkpoints, or writing cases/mappings.
+$eventsBeforePreview = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId}")->fetchColumn();
+$casesBeforePreview = (int)$pdo->query("SELECT COUNT(*) FROM cases_cache WHERE practice_id={$practiceId}")->fetchColumn();
+$cfgBeforePreview = (string)IntegrationManager::findConnection($pdo, $connId)['config_json'];
+$mockListPages = [[
+    ['LabCaseNum' => 5000, 'PatNum' => 44, 'DateTimeCreated' => '2025-12-31 23:59:59', 'DateTStamp' => '2025-12-31 23:59:59'],
+    ['LabCaseNum' => 5003, 'PatNum' => 44, 'DateTimeCreated' => '2026-01-03 00:00:00', 'DateTStamp' => '2026-01-03 00:00:00'],
+]];
+$previewAdapter = new class extends OpenDentalAdapter {
+    public function listLabCases(array $credentials, array $filters = [], int $offset = 0): array {
+        global $mockListPages;
+        return array_shift($mockListPages) ?: [];
+    }
+};
+$preview = IntegrationCaseDiscovery::previewInitialInventory($pdo, IntegrationManager::findConnection($pdo, $connId), $previewAdapter, [], 0, 3);
+assertEquals('discovery preview: scan completes read-only', true, $preview['complete']);
+assertEquals('discovery preview: rows scanned', 2, (int)$preview['rows']);
+assertEquals('discovery preview: pre-activation row excluded', 1, (int)$preview['pre_activation']);
+assertEquals('discovery preview: one review candidate', 1, (int)$preview['candidate_count']);
+assertEquals('discovery preview: candidate external id', '5003', (string)($preview['candidate_external_ids'][0] ?? ''));
+assertEquals('discovery preview: no event queued', $eventsBeforePreview, (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId}")->fetchColumn());
+assertEquals('discovery preview: no case written', $casesBeforePreview, (int)$pdo->query("SELECT COUNT(*) FROM cases_cache WHERE practice_id={$practiceId}")->fetchColumn());
+assertEquals('discovery preview: automatic checkpoint unchanged', $cfgBeforePreview, (string)IntegrationManager::findConnection($pdo, $connId)['config_json']);
 // Existing-mapping reconciliation is cursor-based. When the mapping count is
 // an exact multiple of the batch size, the pass after the final full batch
 // must close the sweep rather than wrapping and re-queueing the first batch.
@@ -1283,12 +1352,16 @@ assertEquals('drain: recovered after 429', 'processed', IntegrationEvents::findE
 putenv('OPEN_DENTAL_BASE_URL');
 putenv('OPEN_DENTAL_DEVELOPER_KEY');
 
-// -- e2e: LabCaseDeleted webhook -> source-deleted marker ------------------------
-// The subscribed LabCaseDeleted watch delivers a deletion for mapped
-// LabCase 226: the DentaTrak case is preserved, the mapping is marked, and
-// exactly one system activity entry is written.
+// -- e2e: LabCaseDeleted webhook -> verified deletion evidence -------------------
+// The subscribed LabCaseDeleted watch delivers a deletion signal for mapped
+// LabCase 226. After removing the upstream stub row, the strict verification
+// path records only the first missing observation: no single notification
+// can stamp source_deleted_at or write deletion activity.
 $delHeaders = ['Content-Type: application/json', 'Authorization: E2E-CUST', 'Event-Type: WatchTable: LabCaseDeleted'];
 $delRow = ['LabCaseNum' => 226, 'DateTStamp' => '2026-01-25 10:00:00'];
+$stubState = json_decode(file_get_contents($stubStatePath), true);
+unset($stubState['labcases']['226']);
+file_put_contents($stubStatePath, json_encode($stubState));
 $r = httpJson('POST', $webhookUrl, json_encode([$delRow]), $delHeaders);
 $d = json_decode($r['body'], true);
 assertEquals('e2e delete: delivery accepted', 200, $r['code']);
@@ -1299,19 +1372,28 @@ putenv('OPEN_DENTAL_DEVELOPER_KEY=E2E-DEV');
 $summary = IntegrationEvents::processDue($pdo, 25);
 assertEquals('e2e delete: event -> entity_gone', 1, $summary['entity_gone'], json_encode($summary));
 $e2eMapDel = SyncEngine::findMapping($pdo, $e2eConn, 'case', '226');
-assertTrue('e2e delete: source_deleted_at stamped', !empty($e2eMapDel['source_deleted_at']));
+assertTrue('e2e delete: single notification does not stamp source_deleted_at', empty($e2eMapDel['source_deleted_at']));
+assertEquals('e2e delete: first verified missing observation counted', 1, (int)$e2eMapDel['upstream_missing_count']);
 assertEquals('e2e delete: mapping keeps case link', $e2eCaseId, (string)$e2eMapDel['internal_id']);
 $e2eCaseRow = $pdo->query("SELECT case_id, status FROM cases_cache WHERE case_id=" . $pdo->quote($e2eCaseId))->fetch(PDO::FETCH_ASSOC);
 assertTrue('e2e delete: DentaTrak case preserved', $e2eCaseRow !== false);
 $e2eDelActs = (int)$pdo->query("SELECT COUNT(*) FROM case_activity_log WHERE case_id=" . $pdo->quote($e2eCaseId) . " AND event_type='source_deleted'")->fetchColumn();
-assertEquals('e2e delete: one activity entry', 1, $e2eDelActs);
+assertEquals('e2e delete: no activity before independent confirmation', 0, $e2eDelActs);
 
-// Redelivery of the same deletion is deduped at ingest AND idempotent.
+// Redelivery of the same deletion is deduped at ingest AND cannot stack
+// evidence inside the independent-confirmation window.
 $r = httpJson('POST', $webhookUrl, json_encode([$delRow]), $delHeaders);
 $d = json_decode($r['body'], true);
 assertEquals('e2e delete: redelivery deduped', 1, $d['duplicates'] ?? null);
+$e2eMapDel = SyncEngine::findMapping($pdo, $e2eConn, 'case', '226');
+assertEquals('e2e delete: evidence remains a single observation', 1, (int)$e2eMapDel['upstream_missing_count']);
 $e2eDelActs = (int)$pdo->query("SELECT COUNT(*) FROM case_activity_log WHERE case_id=" . $pdo->quote($e2eCaseId) . " AND event_type='source_deleted'")->fetchColumn();
-assertEquals('e2e delete: still one activity entry', 1, $e2eDelActs);
+assertEquals('e2e delete: still no deletion activity', 0, $e2eDelActs);
+
+// Restore the upstream row for the subsequent historical-import assertions.
+$stubState = json_decode(file_get_contents($stubStatePath), true);
+$stubState['labcases']['226'] = $labcaseRow;
+file_put_contents($stubStatePath, json_encode($stubState));
 
 // -- e2e: import_existing (historical import) ------------------------------------
 // Seed the stub list: 226 (already imported via webhook), 301 (new, in

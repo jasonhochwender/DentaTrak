@@ -591,6 +591,7 @@ function buildAdminIntegrationRecoveryDetail($pdo, int $connectionId, int $pract
         'automatic_recovery' => ['attempts_7d' => 0, 'requeued_7d' => 0],
         'field_conflicts' => ['open' => 0, 'resolved' => 0, 'recent' => []],
         'recovery_history' => [],
+        'initial_discovery_review' => null,
         'recommended_actions' => [],
     ];
     try {
@@ -680,6 +681,38 @@ function buildAdminIntegrationRecoveryDetail($pdo, int $connectionId, int $pract
             ");
             $stmt->execute([':c' => $connectionId]);
             $out['field_conflicts']['recent'] = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        // A deliberately suspended initial discovery scan is an actionable
+        // pending review, not a silent indefinite pause. Review metadata is
+        // count/id-only and the automatic checkpoint itself is not altered.
+        try {
+            $connRow = IntegrationManager::findConnection($pdo, $connectionId) ?: [];
+            $cfg = json_decode((string)($connRow['config_json'] ?? ''), true);
+            $disc = is_array($cfg['case_discovery'] ?? null) ? $cfg['case_discovery'] : [];
+            $review = is_array($cfg['initial_discovery_review'] ?? null) ? $cfg['initial_discovery_review'] : [];
+            $retryAt = strtotime((string)($disc['next_retry_at'] ?? '')) ?: 0;
+            $suspended = !empty($disc['scan_in_progress']) && empty($disc['initial_complete']) && $retryAt >= strtotime('2099-01-01 00:00:00');
+            if ($suspended || $review) {
+                $out['initial_discovery_review'] = [
+                    'suspended' => $suspended,
+                    'status' => $review['status'] ?? ($suspended ? 'review_required' : null),
+                    'scan_offset' => (int)($disc['scan_offset'] ?? 0),
+                    'scan_rows' => (int)($disc['scan_rows'] ?? 0),
+                    'scan_pages' => (int)($disc['scan_pages'] ?? 0),
+                    'preview_rows' => (int)($review['scanned_rows'] ?? 0),
+                    'preview_pages' => (int)($review['scanned_pages'] ?? 0),
+                    'candidate_count' => (int)($review['candidate_count'] ?? 0),
+                    'candidate_external_ids' => is_array($review['candidate_external_ids'] ?? null) ? array_values($review['candidate_external_ids']) : [],
+                    'complete' => !empty($review['complete']),
+                    'updated_at' => $review['updated_at'] ?? null,
+                ];
+            }
+            if ($suspended || in_array((string)($review['status'] ?? ''), ['in_progress', 'pending_review'], true)) {
+                $out['recommended_actions'][] = 'review_initial_discovery';
+            }
+        } catch (Throwable $e) {
+            // Discovery review metadata must never break the admin projection.
         }
 
         if ($out['failed_events']['total'] > 0) {
@@ -1532,6 +1565,79 @@ function handlePostRequest($action) {
                 'max' => $max,
             ]);
             echo json_encode(['success' => true, 'message' => 'Eligible failed events requeued', 'requeued' => (int)$result['requeued']]);
+            break;
+
+        case 'preview_integration_discovery':
+            // Read-only initial-discovery inventory review. It scans upstream
+            // pages and records only non-PHI review metadata; it never queues
+            // events, writes cases, advances the suspended checkpoint, or
+            // writes upstream. The separate case_discovery checkpoint remains
+            // exactly as the automatic worker left it.
+            $connectionId = (int)($input['connection_id'] ?? 0);
+            $maxPages = max(1, min(5, (int)($input['max_pages'] ?? 3)));
+            if ($connectionId <= 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'connection_id is required']);
+                return;
+            }
+            $conn = IntegrationManager::findConnection($pdo, $connectionId);
+            if (!$conn || ($conn['provider'] ?? '') !== 'open_dental') {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Open Dental connection not found']);
+                return;
+            }
+            $cfg = json_decode((string)($conn['config_json'] ?? ''), true);
+            $disc = is_array($cfg['case_discovery'] ?? null) ? $cfg['case_discovery'] : [];
+            $review = is_array($cfg['initial_discovery_review'] ?? null) ? $cfg['initial_discovery_review'] : [];
+            $offset = array_key_exists('offset', $input)
+                ? max(0, (int)$input['offset'])
+                : (int)($review['next_offset'] ?? ($disc['scan_offset'] ?? 0));
+            $lockName = 'integration_case_discovery_preview_' . $connectionId;
+            $lock = $pdo->prepare('SELECT GET_LOCK(:n, 0)');
+            $lock->execute([':n' => $lockName]);
+            if ((int)$lock->fetchColumn() !== 1) {
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'A discovery preview is already running']);
+                return;
+            }
+            try {
+                $adapter = IntegrationManager::getAdapter($conn);
+                $credentials = IntegrationManager::getConnectionCredentials($pdo, $connectionId);
+                $scan = IntegrationCaseDiscovery::previewInitialInventory($pdo, $conn, $adapter, $credentials, $offset, $maxPages);
+                $priorIds = is_array($review['candidate_external_ids'] ?? null) ? $review['candidate_external_ids'] : [];
+                $ids = array_values(array_unique(array_merge($priorIds, $scan['candidate_external_ids'])));
+                if (count($ids) > 200) $ids = array_slice($ids, 0, 200);
+                $reviewOut = [
+                    'status' => $scan['complete'] ? 'pending_review' : 'in_progress',
+                    'started_at' => $review['started_at'] ?? gmdate('Y-m-d H:i:s'),
+                    'updated_at' => gmdate('Y-m-d H:i:s'),
+                    'next_offset' => (int)$scan['next_offset'],
+                    'scanned_rows' => (int)($review['scanned_rows'] ?? 0) + (int)$scan['rows'],
+                    'scanned_pages' => (int)($review['scanned_pages'] ?? 0) + (int)$scan['pages'],
+                    'candidate_count' => (int)($review['candidate_count'] ?? 0) + (int)$scan['candidate_count'],
+                    'candidate_external_ids' => $ids,
+                    'complete' => (bool)$scan['complete'],
+                ];
+                IntegrationManager::patchConfigFields($pdo, $connectionId, 'initial_discovery_review', $reviewOut);
+                IntegrationEvents::recordRecoveryAction($pdo, $connectionId, (int)$conn['practice_id'],
+                    'initial_discovery_review_scanned', 'connection', (string)$connectionId,
+                    $scan['complete'] ? 'pending_review' : 'in_progress', 'admin',
+                    (int)($_SESSION['db_user_id'] ?? 0), ['count' => (int)$scan['rows']]);
+                logAdminAction('integration_initial_discovery_previewed', [
+                    'connection_id' => $connectionId,
+                    'practice_id' => (int)$conn['practice_id'],
+                    'rows' => (int)$scan['rows'],
+                    'candidate_count' => (int)$scan['candidate_count'],
+                    'complete' => (bool)$scan['complete'],
+                ]);
+                echo json_encode(['success' => true, 'preview' => $scan, 'review' => $reviewOut,
+                    'message' => $scan['complete'] ? 'Initial discovery inventory complete; review candidates before authorizing import' : 'Preview checkpoint saved; continue scanning to complete the inventory']);
+            } catch (Throwable $e) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'Discovery preview failed without changing cases or discovery checkpoints']);
+            } finally {
+                try { $pdo->prepare('SELECT RELEASE_LOCK(:n)')->execute([':n' => $lockName]); } catch (Throwable $ignored) {}
+            }
             break;
 
         case 'schedule_integration_reconciliation':

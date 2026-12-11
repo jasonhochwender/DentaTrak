@@ -283,6 +283,60 @@ class IntegrationCaseDiscovery {
         return $summary;
     }
 
+    /**
+     * Read-only initial-inventory preview. This enumerates upstream pages and
+     * classifies missing post-activation rows for human review, but writes no
+     * events, cases, mappings, or upstream data and does not advance the
+     * automatic discovery checkpoint.
+     */
+    public static function previewInitialInventory(PDO $pdo, array $connection, object $adapter,
+                                                   array $credentials, int $offset = 0, int $maxPages = 3): array {
+        $connectionId = (int)$connection['id'];
+        $boundary = self::activationBoundary($connection);
+        if ($boundary === null || !method_exists($adapter, 'listLabCases') || !method_exists($adapter, 'normalizeCase')) {
+            throw new RuntimeException('Connection or adapter cannot support discovery preview.');
+        }
+        $maxPages = max(1, min(5, $maxPages));
+        $offset = max(0, $offset);
+        $out = [
+            'complete' => false, 'offset_start' => $offset, 'next_offset' => $offset,
+            'pages' => 0, 'rows' => 0, 'pre_activation' => 0, 'already_present' => 0,
+            'malformed' => 0, 'candidate_count' => 0, 'candidate_external_ids' => [],
+        ];
+        while ($out['pages'] < $maxPages && !$out['complete']) {
+            $page = $adapter->listLabCases($credentials, [], $out['next_offset']);
+            if (!is_array($page)) {
+                throw new RuntimeException('Upstream discovery page was malformed.');
+            }
+            $out['pages']++;
+            $out['rows'] += count($page);
+            foreach ($page as $raw) {
+                if (!is_array($raw)) { $out['malformed']++; continue; }
+                try { $canonical = $adapter->normalizeCase($raw); }
+                catch (Throwable $e) { $out['malformed']++; continue; }
+                $externalId = trim((string)($canonical->externalCaseId ?? ''));
+                if ($externalId === '') { $out['malformed']++; continue; }
+                $created = $canonical->metadata['date_time_created'] ?? null;
+                if ($created === null || strcmp((string)$created, $boundary) < 0) {
+                    $out['pre_activation']++;
+                    continue;
+                }
+                if (SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId)
+                    || self::caseEventExists($pdo, $connectionId, $externalId)) {
+                    $out['already_present']++;
+                    continue;
+                }
+                $out['candidate_count']++;
+                if (count($out['candidate_external_ids']) < 200) {
+                    $out['candidate_external_ids'][] = $externalId;
+                }
+            }
+            $out['next_offset'] += count($page);
+            $out['complete'] = count($page) < self::PAGE_LIMIT;
+        }
+        return $out;
+    }
+
     /** Operator-safe progress projection (counts/timestamps only). */
     public static function statusProjection(array $connection): array {
         $cfg = self::config($connection);

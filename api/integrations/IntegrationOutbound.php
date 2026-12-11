@@ -63,6 +63,7 @@
 
 require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/SyncEngine.php';
+require_once __DIR__ . '/IntegrationDeleteReconcile.php';
 require_once __DIR__ . '/../feature-flags.php';
 require_once __DIR__ . '/../encryption.php';
 require_once __DIR__ . '/../case-activity-log.php';
@@ -1179,11 +1180,12 @@ class IntegrationOutbound {
             return self::handleFailure($pdo, $eventId, $event, $e);
         }
         if (!is_array($remote)) {
-            // 404 - the source record is gone. Mark the mapping exactly
-            // like an inbound delete event would.
-            self::markSourceDeleted($pdo, $connectionId, $connection, $externalId, $eventId);
+            // A single outbound-read 404 is deletion evidence only after
+            // strict verification; it cannot mark the mapping by itself.
+            IntegrationDeleteReconcile::observeDeletionSignal(
+                $pdo, $connection, $adapter, $credentials, $externalId, $eventId);
             return self::finalize($pdo, $eventId, self::STATUS_SKIPPED,
-                'External record no longer exists.');
+                'External record no longer exists; deletion confirmation remains independently gated.');
         }
 
         [$toWrite, $conflictField] = self::planWrite($payload, $expected, $remote);
@@ -1416,26 +1418,6 @@ class IntegrationOutbound {
                 ->execute([':m' => json_encode($meta), ':id' => $mappingId]);
         } catch (Throwable $e) {
             error_log('[IntegrationOutbound] provenance update skipped: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Mark the case mapping's upstream source as deleted (same conditional
-     * UPDATE as the inbound path; the DentaTrak case is never touched).
-     */
-    private static function markSourceDeleted(PDO $pdo, int $connectionId, array $connection, string $externalId, int $eventId): void {
-        $mapping = SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId);
-        if (!$mapping) {
-            return;
-        }
-        try {
-            $pdo->prepare("
-                UPDATE integration_entity_mappings
-                SET source_deleted_at = NOW()
-                WHERE id = :id AND source_deleted_at IS NULL
-            ")->execute([':id' => (int)$mapping['id']]);
-        } catch (Throwable $e) {
-            // Pre-migration schema - the event still finalizes as skipped.
         }
     }
 
