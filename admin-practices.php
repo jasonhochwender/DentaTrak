@@ -580,14 +580,14 @@ $userEmail = $_SESSION['user_email'] ?? '';
             vertical-align: middle;
             line-height: 1.25;
         }
-        .users-table th:nth-child(1), .users-table td:nth-child(1) { width: 16%; }
-        .users-table th:nth-child(2), .users-table td:nth-child(2) { width: 13%; }
+        .users-table th:nth-child(1), .users-table td:nth-child(1) { width: 13%; }
+        .users-table th:nth-child(2), .users-table td:nth-child(2) { width: 12%; }
         .users-table th:nth-child(3), .users-table td:nth-child(3) { width: 9%; }
         .users-table th:nth-child(4), .users-table td:nth-child(4) { width: 13%; }
         .users-table th:nth-child(5), .users-table td:nth-child(5) { width: 13%; }
         .users-table th:nth-child(6), .users-table td:nth-child(6) { width: 14%; }
         .users-table th:nth-child(7), .users-table td:nth-child(7) { width: 12%; }
-        .users-table th:nth-child(8), .users-table td:nth-child(8) { width: 10%; }
+        .users-table th:nth-child(8), .users-table td:nth-child(8) { width: 13%; }
 
         .users-table th {
             background: #f3f4f6;
@@ -1314,10 +1314,10 @@ $userEmail = $_SESSION['user_email'] ?? '';
             border:1px solid #e5e7eb; border-radius:7px; padding:8px 10px; margin-top:8px; background:#fff;
         }
         details.summary-details summary { cursor:pointer; font-weight:600; color:#374151; }
-        #usersTable th, #usersTable td { padding:8px 9px; font-size:.8rem; }
+        #usersTable th, #usersTable td { padding:7px 8px; font-size:.8rem; }
         #usersTable th:nth-child(6), #usersTable td:nth-child(6) { width:13%; }
         #usersTable th:nth-child(7), #usersTable td:nth-child(7) { width:11%; }
-        #usersTable th:nth-child(8), #usersTable td:nth-child(8) { width:12%; }
+        #usersTable th:nth-child(8), #usersTable td:nth-child(8) { width:15%; }
         .user-actions { display:flex; align-items:center; gap:6px; flex-wrap:nowrap; white-space:nowrap; }
         .user-actions .action-btn { padding:5px 8px; font-size:.76rem; }
         @media (max-width: 1100px) {
