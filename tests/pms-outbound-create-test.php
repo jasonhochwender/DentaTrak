@@ -251,6 +251,32 @@ assertEquals('resolve: sibling uses confirmed lab not default', 5, $r['payload']
 // unmapped status -> no lifecycle field stamped
 assertTrue('resolve: unmapped status -> no lifecycle field', !isset($r['payload']['DateTimeRecd']));
 
+// duplicate upstream patient rows sharing one local identity key must not
+// be resolved by LIMIT-1 ordering: automatic resolution fails closed, while
+// an explicitly verified picker selection can still disambiguate this one
+// create. The duplicate rows themselves are preserved.
+$localPatKey = (string)$patMap['internal_id'];
+SyncEngine::reserveMapping($pdo, $connId, 'patient', '43', null, null, null);
+$dupPatMap = SyncEngine::findMapping($pdo, $connId, 'patient', '43');
+SyncEngine::attachInternalId($pdo, (int)$dupPatMap['id'], 'local_key', $localPatKey);
+$r = IntegrationOutbound::resolveCaseCreate($pdo, $practiceId, 'CR-CASE-2');
+assertTrue('ambiguity: patient falls back to picker', in_array('patient', $r['needs'], true));
+assertTrue('ambiguity: patient marked ambiguous', in_array('patient', $r['identity_ambiguous'] ?? [], true));
+assertEquals('ambiguity: distinct upstream count', 2, $r['identity_ambiguity_counts']['patient'] ?? null);
+assertTrue('ambiguity: no automatic PatNum', !isset($r['resolved']['pat_num']));
+$r = IntegrationOutbound::resolveCaseCreate($pdo, $practiceId, 'CR-CASE-2', 5, 43, 7);
+assertTrue('ambiguity: confirmed patient resolves this create', $r['ok'] === true);
+assertEquals('ambiguity: confirmed PatNum wins', 43, $r['payload']['PatNum'] ?? null);
+// persisting a different selection must not widen the ambiguous key
+$mkCase('CR-CASE-AMB', $practiceId);
+IntegrationOutbound::persistCreateSelections($pdo, $connId, 'CR-CASE-AMB', $practiceId, [
+    'pat_num' => 44, 'prov_num' => 7, 'laboratory_num' => 3,
+]);
+$thirdPatMap = SyncEngine::findMapping($pdo, $connId, 'patient', '44');
+assertTrue('ambiguity: persist reserves selected row', $thirdPatMap !== null);
+assertTrue('ambiguity: persist does not widen duplicate key', empty($thirdPatMap['internal_id']));
+$pdo->exec("DELETE FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='patient' AND external_id IN ('43','44')");
+
 // timezone gate still applies to an otherwise-complete resolution
 $pdo->exec("UPDATE integration_connections SET config_json = '{\"outbound\":{\"enabled\":true,\"create_enabled\":true,\"laboratory_num\":3}}' WHERE id={$connId}");
 $r = IntegrationOutbound::resolveCaseCreate($pdo, $practiceId, 'CR-CASE-1', 3);
@@ -421,20 +447,19 @@ assertEquals('ga: default map = approved lifecycle fields',
 assertTrue('ga: default map never targets Checked',
     !in_array('DateTimeChecked', IntegrationOutbound::DEFAULT_FIELD_MAP, true));
 
-// hasIntegrationAccess (GA): any practice with full app access - NOT the
-// Control tier. Billing off means everyone; billing on needs a working
-// subscription row on the owner.
+// hasIntegrationAccess implements the approved Control/Scale pricing
+// model. Billing off means everyone; eligible trials and billing bypasses
+// retain access; Operate alone is not integration-entitled.
 putenv('BILLING_ENABLED=false');
 assertTrue('ga: billing off -> access for all', hasIntegrationAccess($pdo, $practiceId));
 putenv('BILLING_ENABLED=true');
 assertTrue('ga: active/trial subscription -> access', hasIntegrationAccess($pdo, $practiceId));
-// an Operate-tier plan is included (GA removed the Control gate) - the
-// check only looks at full_access, not the plan name, so simulate by
-// marking the subscription operate + active.
-// an Operate-tier plan is included (GA removed the Control gate). Simulate
-// by giving the owner a live Stripe 'operate' subscription row.
+// Operate alone is outside the approved integration tier; Control is the
+// first entitled paid tier.
 $pdo->exec("UPDATE subscriptions SET plan='operate', status='active', stripe_subscription_id='sub_cr_test' WHERE owner_user_id={$ownerId}");
-assertTrue('ga: operate plan included', hasIntegrationAccess($pdo, $practiceId));
+assertTrue('ga: operate plan excluded', !hasIntegrationAccess($pdo, $practiceId));
+$pdo->exec("UPDATE subscriptions SET plan='control' WHERE owner_user_id={$ownerId}");
+assertTrue('ga: control plan included', hasIntegrationAccess($pdo, $practiceId));
 // expired trial / lapsed subscription -> no access: UI + enqueue close
 $pdo->exec("UPDATE subscriptions SET status='canceled', trial_ends_at='2020-01-01 00:00:00', stripe_subscription_id=NULL WHERE owner_user_id={$ownerId}");
 assertTrue('ga: canceled subscription -> no access', !hasIntegrationAccess($pdo, $practiceId));

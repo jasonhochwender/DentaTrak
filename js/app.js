@@ -16881,7 +16881,15 @@ document.addEventListener('DOMContentLoaded', function () {
             var bf = conn.backfill || null;
             if (bf && bf.status) {
                 var bfText;
-                if (bf.status === 'running') {
+                if (bf.status === 'preview_running') {
+                    bfText = t('settings.integrations.import.preview_running');
+                } else if (bf.status === 'preview_ready') {
+                    bfText = t('settings.integrations.import.preview_ready', {
+                        total: bf.total_eligible || 0, existing: bf.already_present || 0,
+                        new: bf.new_cases || 0, completed: bf.completed_upstream || 0,
+                        duplicates: bf.potential_duplicates || 0
+                    });
+                } else if (bf.status === 'import_running' || bf.status === 'running') {
                     bfText = t('settings.integrations.import.in_progress');
                 } else if (bf.status === 'failed') {
                     bfText = t('settings.integrations.import.failed');
@@ -16961,11 +16969,17 @@ document.addEventListener('DOMContentLoaded', function () {
         var importBlock = document.getElementById('integrationImport-' + provider);
         if (importBlock) {
             importBlock.style.display = (status === 'active') ? '' : 'none';
-            var running = !!(conn && conn.backfill && conn.backfill.status === 'running');
+            var bfStatus = conn && conn.backfill ? conn.backfill.status : null;
+            var running = bfStatus === 'running' || bfStatus === 'preview_running' || bfStatus === 'import_running';
             var importBtn = card.querySelector('.integration-action-import');
             var scopeSel = document.getElementById('integrationImportScope-' + provider);
-            if (importBtn) importBtn.disabled = running;
-            if (scopeSel) scopeSel.disabled = running;
+            if (importBtn) {
+                importBtn.disabled = running;
+                importBtn.textContent = bfStatus === 'preview_ready'
+                    ? t('settings.integrations.import.confirm_import_action')
+                    : t('settings.integrations.import.button');
+            }
+            if (scopeSel) scopeSel.disabled = running || bfStatus === 'preview_ready';
         }
     }
 
@@ -17859,11 +17873,26 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!conn) return;
         var scopeSel = document.getElementById('integrationImportScope-' + provider);
         var days = scopeSel ? parseInt(scopeSel.value, 10) : 90;
+        var bf = conn.backfill || null;
+        var confirmingCompletedPreview = !!(bf && bf.status === 'preview_ready');
+        var action = confirmingCompletedPreview ? 'confirm_import' : 'import_existing';
+        var message = confirmingCompletedPreview
+            ? t('settings.integrations.import.confirm_import_message', {
+                total: bf.total_eligible || 0,
+                existing: bf.already_present || 0,
+                new: bf.new_cases || 0,
+                completed: bf.completed_upstream || 0,
+                duplicates: bf.potential_duplicates || 0
+            })
+            : (t('settings.integrations.import.confirm_message') + ' '
+                + t('settings.integrations.import.confirming'));
         showConfirmModal(
             t('settings.integrations.import.confirm_title'),
-            t('settings.integrations.import.confirm_message'),
+            message,
             function () {
-                integrationsPost({ action: 'import_existing', connection_id: conn.id, days: days })
+                var payload = { action: action, connection_id: conn.id };
+                if (!confirmingCompletedPreview) payload.days = days;
+                integrationsPost(payload)
                     .then(function (data) {
                         if (data.success) {
                             if (data.connection) {
@@ -17901,7 +17930,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     renderProvider(provider);
                     var bf = integrationsState.connectionsByProvider[provider]
                         && integrationsState.connectionsByProvider[provider].backfill;
-                    if (bf && bf.status === 'running' && tries < 24) {
+                    if (bf && (bf.status === 'running' || bf.status === 'preview_running' || bf.status === 'import_running') && tries < 24) {
                         integrationsState.importPollTimer = setTimeout(tick, 5000);
                     }
                 })

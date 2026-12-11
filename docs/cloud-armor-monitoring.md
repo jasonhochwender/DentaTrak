@@ -229,6 +229,72 @@ Auto-resolves on the next clean pass. Confirmed deletions emit
 history, not alert-worthy. Provision only after `OD_DELETE_RECONCILE`
 is enabled.
 
+### 2l. Recovery reliability alerts (recommended policies — provision with the remediation rollout)
+
+Automatic recovery exhaustion:
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=automatic_recovery_exhausted"
+```
+
+Raised when transient event failures reach the bounded automatic-recovery
+limit and need an authorized retry after the upstream cause is fixed.
+Auto-resolves when no exhausted transient failures remain.
+
+Historical import failure:
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=historical_import_failed"
+```
+
+Raised when a preview scan fails permanently, hits the explicit resource
+ceiling, or a confirmed import finishes with terminal event failures. A
+subsequent complete preview/import resolves it. The import is never
+represented as successful while terminal failures remain.
+
+Incremental creation-discovery interruption:
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=case_discovery_failing"
+```
+
+Raised after repeated interruption of the durable post-activation
+discovery scan; the scan backs off and resumes automatically. Resolves on
+the next completed scan. Discovery never scans pre-activation rows into
+automatic import eligibility.
+
+Field-ownership conflicts:
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=field_conflicts_pending"
+```
+
+Raised while provider-owned upstream fields diverge from intentional local
+edits. Local values are preserved; the alert is a review signal, not a
+sync failure. Resolves when no open conflicts remain.
+
+Patient/provider identity ambiguity:
+
+```
+resource.type="cloud_run_revision"
+textPayload=~"\[IntegrationAlert\] type=patient_identity_ambiguity"
+```
+
+Raised when outbound creation cannot determine a unique upstream identity
+and must fail closed to explicit review. Markers include connection,
+practice, provider and category metadata only — never patient names,
+patient numbers, case notes or other PHI.
+
+All five use the existing `(connection_id, alert_type)` dedup row and the
+six-hour marker cooldown. They route to the same
+`dtk-integrations-alerts` notification channel (`support@dentatrak.com`);
+internal/test connections remain suppressed through
+`[IntegrationSuppressedAlert]`.
+
 ### 2j. Worker budget check (verified)
 
 Health polling runs inside the per-minute worker AFTER the event drain

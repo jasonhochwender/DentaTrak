@@ -526,11 +526,58 @@ assertTrue('update: sentinel due date cleared', $case['due_date'] === null);
 assertTrue('update: empty instructions cleared notes', $case['notes'] === null || $case['notes'] === '');
 assertEquals('update: dentist_name preserved on missing provider', 'Greg House', PIIEncryption::decrypt($case['dentist_name']));
 
+// Field ownership: a user-authored local edit to a provider-owned field is
+// never silently overwritten. The conflict is durable, repeated upstream
+// observations increment it, and convergence resolves it.
+$pdo->exec("UPDATE cases_cache SET notes=" . $pdo->quote(PIIEncryption::encrypt('intentional local note')) . " WHERE case_id='{$updCaseId}'");
+if (function_exists('logCaseActivity')) {
+    logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['notes']], null, false, $anyUser, 'manual@test.local');
+} else {
+    $pdo->prepare("INSERT INTO case_activity_log (case_id,event_type,user_id,user_email,meta_json,created_at) VALUES (:c,'case_updated',:u,'manual@test.local',:m,NOW())")
+        ->execute([':c' => $updCaseId, ':u' => $anyUser, ':m' => json_encode(['changed_fields' => ['notes']])]);
+}
+$mockLabCase['Instructions'] = 'upstream replacement note';
+$mockLabCase['DateTStamp'] = '2026-02-05 00:00:00';
+$ufc1 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-1', '2026-02-05 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $ufc1['id']);
+assertEquals('field conflict: event processed without overwrite', 'processed', $res['outcome']);
+$case = $pdo->query("SELECT notes FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('field conflict: intentional local note preserved', 'intentional local note', PIIEncryption::decrypt($case['notes']));
+$fc = $pdo->query("SELECT status, occurrence_count, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('field conflict: durable row open', 'open', $fc['status'] ?? null);
+assertEquals('field conflict: first observation counted', 1, (int)($fc['occurrence_count'] ?? 0));
+
+$mockLabCase['DateTStamp'] = '2026-02-06 00:00:00';
+$ufc2 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-2', '2026-02-06 00:00:00');
+IntegrationEvents::processEvent($pdo, $ufc2['id']);
+$fc = $pdo->query("SELECT status, occurrence_count FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('field conflict: repeated observation increments', 2, (int)($fc['occurrence_count'] ?? 0));
+assertEquals('field conflict: repeated observation remains open', 'open', $fc['status'] ?? null);
+
+$mockLabCase['Instructions'] = 'intentional local note';
+$mockLabCase['DateTStamp'] = '2026-02-07 00:00:00';
+$ufc3 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-3', '2026-02-07 00:00:00');
+IntegrationEvents::processEvent($pdo, $ufc3['id']);
+$fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('field conflict: convergence resolves', 'resolved', $fc['status'] ?? null);
+assertEquals('field conflict: convergence resolution recorded', 'values_converged', $fc['resolution'] ?? null);
+
+// Integration-generated activity has no user actor and therefore must not
+// masquerade as a manual edit. With authorship cleared, upstream ownership
+// resumes and the next differing value synchronizes normally.
+$pdo->exec("DELETE FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='case_updated' AND user_id IS NOT NULL");
+$mockLabCase['Instructions'] = 'upstream authoritative note';
+$mockLabCase['DateTStamp'] = '2026-02-08 00:00:00';
+$ufc4 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-4', '2026-02-08 00:00:00');
+IntegrationEvents::processEvent($pdo, $ufc4['id']);
+$case = $pdo->query("SELECT notes FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('field conflict: non-manual divergence syncs upstream', 'upstream authoritative note', PIIEncryption::decrypt($case['notes']));
+
 // Provenance metadata refreshed on the mapping.
 $mapRow = $pdo->query("SELECT metadata_json FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetch(PDO::FETCH_ASSOC);
 $prov = json_decode($mapRow['metadata_json'] ?? '{}', true);
 assertEquals('update: provenance apt_num', '18', (string)($prov['apt_num'] ?? ''));
-assertEquals('update: provenance last event', $u5['id'], (int)($prov['last_event_id'] ?? 0));
+assertEquals('update: provenance last event', $ufc4['id'], (int)($prov['last_event_id'] ?? 0));
 
 // A source_deleted_at marker set earlier is cleared once the source record
 // is seen again (the update events above prove it exists upstream).
@@ -615,8 +662,9 @@ assertEquals('delete isolation: nothing created in practice 2', 0, $isoCases);
 // A practice that loses full app access (e.g. a canceled subscription) must
 // stop integration writes without losing data: the next processed event
 // suspends the connection, drains queued events as failed, and keeps every
-// credential, mapping, case, and event row intact. Under GA all plan tiers
-// (Operate/Control/Scale) are entitled - only a lapsed/no subscription is not.
+// credential, mapping, case, and event row intact. The approved pricing
+// model entitles Control and Scale; Operate alone is not entitled, while
+// eligible trials and billing-bypassed owners retain access.
 echo "--- subscription lapse suspension ---\n";
 
 $owner3 = $mkOwner('pms-poc-owner3@test.local');
@@ -636,10 +684,13 @@ IntegrationEvents::updateSubscriptionConfig($pdo, $connId3, [
 $evEnt = IntegrationEvents::record($pdo, $connId3, 'labcase', '777', 'dedupkey-ent-777', null);
 $evQueued = IntegrationEvents::record($pdo, $connId3, 'labcase', '778', 'dedupkey-ent-778', null);
 
-// GA note: a plan-tier downgrade to Operate alone must NOT suspend - every
-// plan is entitled now.
+// Approved pricing: Operate alone is not integration-entitled; Control is.
+// Verify both sides before using a canceled Control subscription to test
+// suspension for loss of access.
 $pdo->exec("UPDATE subscriptions SET status='active', plan='operate', stripe_subscription_id='sub_test_operate', trial_ends_at=NULL WHERE owner_user_id={$owner3}");
-assertTrue('downgrade: hasIntegrationAccess true on Operate (GA)', hasIntegrationAccess($pdo, $practiceId3, ''));
+assertTrue('downgrade: Operate is not integration-entitled', !hasIntegrationAccess($pdo, $practiceId3, ''));
+$pdo->exec("UPDATE subscriptions SET plan='control', stripe_subscription_id='sub_test_control' WHERE owner_user_id={$owner3}");
+assertTrue('control: hasIntegrationAccess true', hasIntegrationAccess($pdo, $practiceId3, ''));
 
 // Lapse: owner subscription -> canceled (paid sub, no trial fallback).
 $pdo->exec("UPDATE subscriptions SET status='canceled' WHERE owner_user_id={$owner3}");
@@ -715,12 +766,16 @@ $mockListPages = [[
 $res = IntegrationEvents::processEvent($pdo, (int)$scanEv['id']);
 assertEquals('backfill scan: processed', 'processed', $res['outcome']);
 $bfRows = $pdo->query("SELECT id, external_entity_id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'bf:{$runId}:%'")->fetchAll(PDO::FETCH_ASSOC);
+assertEquals('backfill scan: nothing queued before confirmation', 0, count($bfRows));
+$confirm = IntegrationEvents::confirmBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), null);
+assertTrue('backfill scan: completed preview confirms', !empty($confirm['success']));
+$bfRows = $pdo->query("SELECT id, external_entity_id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'bf:{$runId}:%'")->fetchAll(PDO::FETCH_ASSOC);
 assertEquals('backfill scan: only in-scope rows queued', 1, count($bfRows));
 assertEquals('backfill scan: LabCase 501 queued', '501', (string)$bfRows[0]['external_entity_id']);
 $runRow = $pdo->query("SELECT * FROM integration_sync_runs WHERE id={$runId}")->fetch(PDO::FETCH_ASSOC);
 assertEquals('backfill scan: whole page counted', 5, (int)$runRow['cases_seen']);
 assertEquals('backfill scan: out-of-scope counted skipped', 4, (int)$runRow['cases_skipped']);
-assertEquals('backfill scan: short page completes run', 'completed', $runRow['status']);
+assertEquals('backfill scan: confirmation resumes run', 'running', $runRow['status']);
 
 // The queued event imports through the SAME canonical path as live events.
 $mockLabCaseByNum[501] = ['LabCaseNum' => 501, 'PatNum' => 44, 'ProvNum' => 0, 'DateTimeCreated' => $recent, 'DateTimeDue' => '2026-07-01 00:00:00', 'Instructions' => 'backfill one', 'DateTStamp' => $recent];
@@ -764,6 +819,9 @@ $mockListPages = [$fullPage, [['LabCaseNum' => 7101, 'PatNum' => 44, 'DateTimeCr
 $scanC1 = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdChain}:30:0'")->fetchColumn();
 $res = IntegrationEvents::processEvent($pdo, (int)$scanC1);
 assertEquals('backfill chain: page 1 processed', 'processed', $res['outcome']);
+$checkpointAfterPage1 = IntegrationEvents::getBackfillConfig(IntegrationManager::findConnection($pdo, $connId))['checkpoint'] ?? [];
+assertEquals('backfill interruption: durable next offset after page 1', 100, (int)($checkpointAfterPage1['next_offset'] ?? -1));
+assertEquals('backfill interruption: durable row count after page 1', 100, (int)($checkpointAfterPage1['rows_scanned'] ?? -1));
 $scanC2 = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdChain}:30:100'")->fetchColumn();
 assertTrue('backfill chain: next page event enqueued', $scanC2 !== false && (int)$scanC2 > 0);
 $res = IntegrationEvents::processEvent($pdo, (int)$scanC2);
@@ -771,9 +829,67 @@ assertEquals('backfill chain: page 2 processed', 'processed', $res['outcome']);
 $scanC3 = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdChain}:30:101'")->fetchColumn();
 assertTrue('backfill chain: short page ends scan', $scanC3 === false || $scanC3 === 0);
 $runRowC = $pdo->query("SELECT status, cases_seen, cases_skipped FROM integration_sync_runs WHERE id={$runIdChain}")->fetch(PDO::FETCH_ASSOC);
-assertEquals('backfill chain: run completed', 'completed', $runRowC['status']);
+assertEquals('backfill chain: scan awaits confirmation', 'awaiting_confirmation', $runRowC['status']);
 assertEquals('backfill chain: all 101 rows seen', 101, (int)$runRowC['cases_seen']);
 assertEquals('backfill chain: all out-of-window skipped', 101, (int)$runRowC['cases_skipped']);
+$connChain = IntegrationManager::findConnection($pdo, $connId);
+$checkpointC = IntegrationEvents::getBackfillConfig($connChain)['checkpoint'] ?? [];
+assertEquals('backfill interruption: final durable next offset', 101, (int)($checkpointC['next_offset'] ?? -1));
+assertEquals('backfill interruption: final durable row count', 101, (int)($checkpointC['rows_scanned'] ?? -1));
+
+// Concurrent start protection: while a scan event is pending, a second
+// import request is refused rather than racing the checkpoint.
+$runIdBusy = IntegrationEvents::startBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), 30);
+$threwBusy = null;
+try {
+    IntegrationEvents::startBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), 30);
+} catch (Throwable $e) { $threwBusy = $e; }
+assertTrue('backfill concurrency: second start refused', $threwBusy instanceof RuntimeException);
+$scanBusy = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdBusy}:30:0'")->fetchColumn();
+$mockListPages = [[]];
+IntegrationEvents::processEvent($pdo, (int)$scanBusy);
+IntegrationEvents::confirmBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), null);
+
+// Every supported rolling-window option starts, scans to a verified short
+// page, and reaches a confirmable preview without inventing eligibility.
+foreach ([180, 365] as $scope) {
+    $runIdScope = IntegrationEvents::startBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), $scope);
+    $scanScope = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdScope}:{$scope}:0'")->fetchColumn();
+    assertTrue('backfill scope ' . $scope . ': scan event queued', $scanScope !== false && (int)$scanScope > 0);
+    $mockListPages = [[]];
+    $res = IntegrationEvents::processEvent($pdo, (int)$scanScope);
+    assertEquals('backfill scope ' . $scope . ': scan processed', 'processed', $res['outcome']);
+    $projScope = IntegrationEvents::backfillProjection($pdo, IntegrationManager::findConnection($pdo, $connId));
+    assertEquals('backfill scope ' . $scope . ': preview ready', 'preview_ready', $projScope['status']);
+    assertEquals('backfill scope ' . $scope . ': scope retained', $scope, (int)$projScope['scope_days']);
+    $confirmScope = IntegrationEvents::confirmBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), null);
+    assertTrue('backfill scope ' . $scope . ': confirmation succeeds', !empty($confirmScope['success']));
+}
+
+// Stale previews are not execution authorization: once beyond the bounded
+// freshness window, confirmation is rejected and a new scan is required.
+$runIdStale = IntegrationEvents::startBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), 30);
+$scanStale = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdStale}:30:0'")->fetchColumn();
+$mockListPages = [[]];
+IntegrationEvents::processEvent($pdo, (int)$scanStale);
+IntegrationManager::patchConfigFields($pdo, $connId, 'backfill', [
+    'scan_finished_at' => gmdate('Y-m-d H:i:s', time() - 90000),
+]);
+$confirmStale = IntegrationEvents::confirmBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), null);
+assertTrue('backfill stale preview: confirmation rejected', empty($confirmStale['success']));
+
+// Resource ceiling: a full page at the configured ceiling is an explicit
+// failure, never a silently truncated "complete" preview.
+putenv('INTEGRATION_BACKFILL_MAX_ROWS=100');
+$runIdLimit = IntegrationEvents::startBackfill($pdo, IntegrationManager::findConnection($pdo, $connId), 30);
+$scanLimit = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id='bfscan:{$runIdLimit}:30:0'")->fetchColumn();
+$mockListPages = [$fullPage];
+$res = IntegrationEvents::processEvent($pdo, (int)$scanLimit);
+assertEquals('backfill resource ceiling: terminal failure', 'failed', $res['outcome']);
+$projLimit = IntegrationEvents::backfillProjection($pdo, IntegrationManager::findConnection($pdo, $connId));
+assertEquals('backfill resource ceiling: failed status', 'failed', $projLimit['status']);
+assertTrue('backfill resource ceiling: not scan complete', empty($projLimit['scan_complete']));
+putenv('INTEGRATION_BACKFILL_MAX_ROWS');
 
 // List endpoint failure: transient -> event retried; permanent -> event and
 // run both fail, and the error lands in the backfill config for the UI.
@@ -812,6 +928,7 @@ $runIdIso = IntegrationEvents::startBackfill($pdo, IntegrationManager::findConne
 $scanIso = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId2} AND provider_event_id='bfscan:{$runIdIso}:30:0'")->fetchColumn();
 $res = IntegrationEvents::processEvent($pdo, (int)$scanIso);
 assertEquals('backfill isolation: scan processed', 'processed', $res['outcome']);
+IntegrationEvents::confirmBackfill($pdo, IntegrationManager::findConnection($pdo, $connId2), null);
 $bfIso = $pdo->query("SELECT id FROM integration_external_events WHERE connection_id={$connId2} AND provider_event_id='bf:{$runIdIso}:226'")->fetchColumn();
 assertTrue('backfill isolation: bf event queued on conn2', $bfIso !== false && (int)$bfIso > 0);
 $res = IntegrationEvents::processEvent($pdo, (int)$bfIso);
@@ -863,6 +980,81 @@ assertEquals('projection: active', 'active', $proj['status']);
 assertTrue('projection: no hash exposed', !isset($proj['callback_key_hash']));
 assertTrue('projection: no workstation detail', !isset($proj['workstation']) || true); // internal ok - check no token
 assertTrue('projection: no token anywhere', strpos(json_encode($proj), 'tok123') === false);
+
+// -- incremental post-activation discovery ------------------------------------
+// Discovery exists for creation events that were never delivered. It must
+// enumerate durably, but it may only queue rows created at/after connection
+// activation; pre-activation inventory remains exclusive to the explicit
+// historical preview+confirmation import flow.
+echo "--- incremental post-activation discovery ---\n";
+$pdo->exec("UPDATE integration_connections SET created_at='2026-01-01 00:00:00' WHERE id={$connId}");
+$pdo->exec("UPDATE integration_connections SET status='disabled' WHERE id IN ({$connId2}, {$connId3})");
+$mockListBehavior = 'ok';
+$mockListPages = [[
+    ['LabCaseNum' => 5000, 'PatNum' => 44, 'DateTimeCreated' => '2025-12-31 23:59:59', 'DateTStamp' => '2025-12-31 23:59:59'],
+    ['LabCaseNum' => 5001, 'PatNum' => 44, 'DateTimeCreated' => '2026-01-01 00:00:00', 'DateTStamp' => '2026-01-01 00:00:00'],
+]];
+$disc = IntegrationCaseDiscovery::processDue($pdo, $connId);
+assertEquals('discovery: pass completes without error', 0, (int)$disc['errors']);
+$discEvt = $pdo->query("SELECT id, external_entity_id, provider_event_id FROM integration_external_events WHERE connection_id={$connId} AND external_entity_type='labcase' AND external_entity_id IN ('5000','5001')")->fetchAll(PDO::FETCH_ASSOC);
+assertEquals('discovery: exactly one post-activation event queued', 1, count($discEvt));
+assertEquals('discovery: post-activation case queued', '5001', (string)($discEvt[0]['external_entity_id'] ?? ''));
+$preEvt = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND external_entity_type='labcase' AND external_entity_id='5000'")->fetchColumn();
+assertEquals('discovery: excluded pre-activation case untouched', 0, $preEvt);
+$connDisc = IntegrationManager::findConnection($pdo, $connId);
+$discCfg = json_decode($connDisc['config_json'], true)['case_discovery'] ?? [];
+assertTrue('discovery: initial scan complete', !empty($discCfg['initial_complete']));
+assertTrue('discovery: no scan still in progress', empty($discCfg['scan_in_progress']));
+assertEquals('discovery: inventory rows recorded', 2, (int)($discCfg['inventory_rows_observed'] ?? 0));
+assertEquals('discovery: one row discovered', 1, (int)($discCfg['total_discovered'] ?? 0));
+
+// A second immediate pass is interval-deferred: no duplicate discovery event.
+$beforeDiscEvents = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'disc:%'")->fetchColumn();
+IntegrationCaseDiscovery::processDue($pdo, $connId);
+$afterDiscEvents = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'disc:%'")->fetchColumn();
+assertEquals('discovery: immediate pass does not duplicate', $beforeDiscEvents, $afterDiscEvents);
+
+// Age the tail checkpoint and append one newer post-activation row. The tail
+// scan sees the existing row as already present and queues only the newcomer.
+IntegrationManager::patchConfigFields($pdo, $connId, 'case_discovery', [
+    'last_tail_completed_at' => gmdate('Y-m-d H:i:s', time() - 3600),
+]);
+$mockListPages = [[
+    ['LabCaseNum' => 5000, 'PatNum' => 44, 'DateTimeCreated' => '2025-12-31 23:59:59', 'DateTStamp' => '2025-12-31 23:59:59'],
+    ['LabCaseNum' => 5001, 'PatNum' => 44, 'DateTimeCreated' => '2026-01-01 00:00:00', 'DateTStamp' => '2026-01-01 00:00:00'],
+    ['LabCaseNum' => 5002, 'PatNum' => 44, 'DateTimeCreated' => '2026-01-02 00:00:00', 'DateTStamp' => '2026-01-02 00:00:00'],
+]];
+IntegrationCaseDiscovery::processDue($pdo, $connId);
+$newEvt = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND external_entity_type='labcase' AND external_entity_id='5002'")->fetchColumn();
+assertEquals('discovery: tail scan queues newly created case', 1, $newEvt);
+$dup5001 = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND external_entity_type='labcase' AND external_entity_id='5001'")->fetchColumn();
+assertEquals('discovery: existing event suppresses duplicate queue', 1, $dup5001);
+// Existing-mapping reconciliation is cursor-based. When the mapping count is
+// an exact multiple of the batch size, the pass after the final full batch
+// must close the sweep rather than wrapping and re-queueing the first batch.
+$caseMappingCount = (int)$pdo->query("SELECT COUNT(*) FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND internal_id IS NOT NULL")->fetchColumn();
+if ($caseMappingCount > 0) {
+    putenv('INTEGRATION_CASE_RECONCILE_BATCH=' . $caseMappingCount);
+    $rcBefore = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'rc:%'")->fetchColumn();
+    IntegrationCaseReconcile::processDue($pdo);
+    $cfgAfterFull = json_decode((string)IntegrationManager::findConnection($pdo, $connId)['config_json'], true)['case_reconcile'] ?? [];
+    assertTrue('case reconcile: full batch advances cursor', (int)($cfgAfterFull['cursor_mapping_id'] ?? 0) > 0);
+    IntegrationCaseReconcile::processDue($pdo);
+    $cfgAfterClose = json_decode((string)IntegrationManager::findConnection($pdo, $connId)['config_json'], true)['case_reconcile'] ?? [];
+    $rcAfter = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'rc:%'")->fetchColumn();
+    assertEquals('case reconcile: exact multiple closes sweep', 0, (int)($cfgAfterClose['cursor_mapping_id'] ?? -1));
+    assertEquals('case reconcile: close pass queues nothing', 0, (int)($cfgAfterClose['last_batch'] ?? -1));
+    assertTrue('case reconcile: wrap does not duplicate events', $rcAfter - $rcBefore <= $caseMappingCount);
+    // These reconciliation events are queue-behavior fixtures only. Remove
+    // them so the later end-to-end drain assertion counts only its own events.
+    $pdo->exec("DELETE FROM integration_external_events WHERE connection_id={$connId} AND provider_event_id LIKE 'rc:%'");
+    putenv('INTEGRATION_CASE_RECONCILE_BATCH');
+} else {
+    assertTrue('case reconcile: fixture mappings exist', false);
+}
+
+$pdo->exec("UPDATE integration_connections SET status='active' WHERE id IN ({$connId2}, {$connId3})");
+$mockListPages = [];
 
 // restore real adapter registration
 IntegrationManager::registerAdapterFactory('open_dental', function ($c) { return new OpenDentalAdapter(); });
@@ -1189,7 +1381,7 @@ $r = httpJson('POST', "{$dtUrl}/api/integrations.php", json_encode([
 ]), ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf], $jar);
 $d = json_decode($r['body'], true);
 assertTrue('import: started', ($d['success'] ?? false) === true, $r['body']);
-assertEquals('import: projection running', 'running', $d['connection']['backfill']['status'] ?? null);
+assertEquals('import: projection preview running', 'preview_running', $d['connection']['backfill']['status'] ?? null);
 assertEquals('import: scope echoed', 30, (int)($d['connection']['backfill']['scope_days'] ?? 0));
 
 // Double-start while running -> 409.
@@ -1202,6 +1394,14 @@ assertEquals('import: concurrent run -> 409', 409, $r['code']);
 // adapter hits the stub; in-process env vars route it there.
 $summary = IntegrationEvents::processDue($pdo, 25);
 assertEquals('import: scan processed', 1, $summary['processed'], json_encode($summary));
+$bfPreview = IntegrationEvents::backfillProjection($pdo, IntegrationManager::findConnection($pdo, $e2eConn));
+assertEquals('import: preview ready before confirmation', 'preview_ready', $bfPreview['status']);
+$summary = IntegrationEvents::processDue($pdo, 25);
+assertEquals('import: nothing imports before confirmation', 0, $summary['processed'], json_encode($summary));
+$r = httpJson('POST', "{$dtUrl}/api/integrations.php", json_encode([
+    'action' => 'confirm_import', 'connection_id' => $e2eConn,
+]), ['Content-Type: application/json', 'X-CSRF-Token: ' . $csrf], $jar);
+assertEquals('import: completed preview confirmed', 200, $r['code'], $r['body']);
 $summary = IntegrationEvents::processDue($pdo, 25);
 assertEquals('import: per-case events processed', 2, $summary['processed'], json_encode($summary));
 
@@ -1231,7 +1431,7 @@ assertEquals('import: 301 notes', 'e2e backfilled', PIIEncryption::decrypt($e2eC
 assertTrue('import: 301 patient name encrypted', ($e2eCase301['patient_first_name'] ?? '') !== 'Stub');
 
 // Audit: the admin-initiated import was recorded.
-$audit = $pdo->query("SELECT COUNT(*) FROM user_activity_log WHERE activity_type='integration_backfill_started'")->fetchColumn();
+$audit = $pdo->query("SELECT COUNT(*) FROM user_activity_log WHERE activity_type='integration_backfill_preview_started'")->fetchColumn();
 assertTrue('import: audit row written', (int)$audit >= 1);
 
 // -- no PHI/secrets persisted -------------------------------------------------------

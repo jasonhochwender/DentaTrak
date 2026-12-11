@@ -89,6 +89,11 @@ class IntegrationHealth {
     const ALERT_EVENTS_FAILING     = 'event_processing_failing';
     const ALERT_QUEUE_BACKLOG      = 'queue_backlog';
     const ALERT_RECONCILE_PENDING  = 'reconciliation_pending';
+    const ALERT_RECOVERY_EXHAUSTED = 'automatic_recovery_exhausted';
+    const ALERT_BACKFILL_FAILED    = 'historical_import_failed';
+    const ALERT_FIELD_CONFLICTS    = 'field_conflicts_pending';
+    const ALERT_IDENTITY_AMBIGUITY = 'patient_identity_ambiguity';
+    const ALERT_DISCOVERY_FAILING  = 'case_discovery_failing';
     const ALERT_RECOVERED          = 'subscription_recovered';
     // Token-provider credential health (medit, ds_core) - shared generic
     // types so one policy covers every provider and dedup holds whoever
@@ -767,6 +772,35 @@ class IntegrationHealth {
     /** Alert on event-processing failures and queue backlog for a connection. */
     private static function evaluateEventPipeline(PDO $pdo, int $connectionId, int $practiceId): void {
         try {
+            self::autoRecoverEligibleEvents($pdo, $connectionId, $practiceId);
+
+            // Exhausted automatic recovery is a distinct operational state:
+            // the event is transient by category, but the bounded safety
+            // policy deliberately stopped resurrecting it. This must be
+            // visible separately from ordinary permanent validation/auth
+            // failures because an authorized retry is the intended action.
+            $exhausted = $pdo->prepare("
+                SELECT COUNT(*) FROM integration_external_events
+                WHERE connection_id = :c AND status = 'failed'
+                  AND failure_category IN ('network','timeout','server_error','rate_limited','econnector_offline')
+                  AND auto_recovery_count >= 2
+                  AND processed_at >= (NOW() - INTERVAL 3 DAY)
+            ");
+            $exhausted->execute([':c' => $connectionId]);
+            $exhaustedCount = (int)$exhausted->fetchColumn();
+            if ($exhaustedCount > 0) {
+                IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                    self::ALERT_RECOVERY_EXHAUSTED, IntegrationAlerts::SEVERITY_WARNING,
+                    'Automatic event recovery exhausted',
+                    $exhaustedCount . ' transient integration event failure(s) reached the automatic recovery limit.',
+                    'Review the connection health in Practice Administration and retry eligible failures after the upstream cause is resolved.');
+            } else {
+                self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                    self::ALERT_RECOVERY_EXHAUSTED,
+                    'Automatic recovery backlog cleared',
+                    'No transient integration failures remain at the automatic recovery limit.');
+            }
+
             $failed = $pdo->prepare("
                 SELECT COUNT(*) FROM integration_external_events
                 WHERE connection_id = :c AND status = 'failed'
@@ -830,6 +864,30 @@ class IntegrationHealth {
                     'Open Integrations > review pending reconciliations.');
             } else {
                 IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_RECONCILE_PENDING, 'resolved');
+            }
+
+            // Field-ownership conflicts mean synchronization is deliberately
+            // preserving an intentional local edit. They are not failures,
+            // but unresolved divergence requires administrative visibility.
+            $conflictStmt = $pdo->prepare("
+                SELECT COUNT(*) AS n, MIN(first_seen_at) AS oldest
+                FROM integration_field_conflicts
+                WHERE connection_id = :c AND status = 'open'
+            ");
+            $conflictStmt->execute([':c' => $connectionId]);
+            $conflictRow = $conflictStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $conflictCount = (int)($conflictRow['n'] ?? 0);
+            if ($conflictCount > 0) {
+                IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+                    self::ALERT_FIELD_CONFLICTS, IntegrationAlerts::SEVERITY_WARNING,
+                    'Integration field conflicts need review',
+                    $conflictCount . ' provider-owned field(s) differ from intentional local edits and are being preserved pending review.',
+                    'Review the integration field conflicts in Practice Administration; resolve the upstream or local value deliberately.');
+            } else {
+                self::resolveWithRecovery($pdo, $connectionId, $practiceId,
+                    self::ALERT_FIELD_CONFLICTS,
+                    'Integration field conflicts resolved',
+                    'No open provider-owned field conflicts remain.');
             }
         } catch (Throwable $e) {
             // Pipeline evaluation must never break the health pass.
@@ -1098,8 +1156,50 @@ class IntegrationHealth {
     }
 
     // ----------------------------------------------------------------------
-    // Retry of failed events (admin-visible recovery path)
+    // Retry of failed events (automatic bounded + admin-visible recovery)
     // ----------------------------------------------------------------------
+
+    /**
+     * Bounded automatic recovery for failures whose category is known to be
+     * transient upstream instability. At most two automatic resurrections
+     * per event, five events per connection/pass, and only recent rows.
+     * Auth, validation, malformed-data and conflict outcomes are never
+     * automatically retried.
+     */
+    public static function autoRecoverEligibleEvents(PDO $pdo, int $connectionId, int $practiceId): array {
+        try {
+            $stmt = $pdo->prepare("
+                SELECT id FROM integration_external_events
+                WHERE connection_id = :c AND status = 'failed'
+                  AND failure_category IN ('network','timeout','server_error','rate_limited','econnector_offline')
+                  AND auto_recovery_count < 2
+                  AND processed_at >= (NOW() - INTERVAL 3 DAY)
+                ORDER BY id ASC LIMIT 5
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            $ids = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            $requeued = 0;
+            foreach ($ids as $id) {
+                $upd = $pdo->prepare("
+                    UPDATE integration_external_events
+                    SET status = 'received', attempts = 0, last_error = NULL,
+                        next_retry_at = DATE_ADD(NOW(), INTERVAL 5 MINUTE),
+                        claimed_at = NULL, processed_at = NULL,
+                        auto_recovery_count = auto_recovery_count + 1
+                    WHERE id = :id AND status = 'failed' AND auto_recovery_count < 2
+                ");
+                $upd->execute([':id' => (int)$id]);
+                if ($upd->rowCount() > 0) {
+                    $requeued++;
+                    IntegrationEvents::recordRecoveryAction($pdo, $connectionId, $practiceId,
+                        'automatic_event_recovery', 'external_event', (string)$id, 'requeued');
+                }
+            }
+            return ['requeued' => $requeued];
+        } catch (Throwable $e) {
+            return ['requeued' => 0]; // pre-migration or lock contention must not break health checks
+        }
+    }
 
     /**
      * Requeue terminally-failed events for a connection so the normal

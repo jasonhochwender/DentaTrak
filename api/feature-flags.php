@@ -106,12 +106,22 @@ $FEATURE_DEFAULTS = [
                                        // designated staging test practices
                                        // can ever connect. Staging-only
                                        // until live OAuth is verified.
-    'OD_DELETE_RECONCILE' => false,    // Daily Open Dental deletion
+    'OD_DELETE_RECONCILE' => true,     // Daily Open Dental deletion
                                        // reconciliation sweep
                                        // (IntegrationDeleteReconcile) inside
-                                       // the queue worker. OFF by default -
-                                       // enable after the migration has run
-                                       // and the mechanism has soaked.
+                                       // the queue worker. The strict positive
+                                       // control, spaced 404 confirmation and
+                                       // mass-missing guard remain mandatory;
+                                       // env false is the operational kill switch.
+    'INTEGRATION_CASE_RECONCILE' => true, // Bounded periodic re-fetch of existing
+                                       // Open Dental case mappings, covering
+                                       // missed case/appointment updates without
+                                       // enumerating historical unmapped cases.
+    'INTEGRATION_CASE_DISCOVERY' => true, // Bounded durable post-activation
+                                       // discovery scan for new cases whose
+                                       // initial webhooks were never received.
+                                       // Strictly limited to upstream creation
+                                       // at/after connection activation.
 
     // ---- Public landing-page section visibility (index.php only) ----
     // These gate PRESENTATION of marketing sections. All markup, styles,

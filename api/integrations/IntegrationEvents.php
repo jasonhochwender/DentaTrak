@@ -35,6 +35,8 @@ require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/SyncEngine.php';
 require_once __DIR__ . '/IntegrationHealth.php';
 require_once __DIR__ . '/IntegrationDeleteReconcile.php';
+require_once __DIR__ . '/IntegrationCaseReconcile.php';
+require_once __DIR__ . '/IntegrationCaseDiscovery.php';
 require_once __DIR__ . '/../CaseService.php';
 require_once __DIR__ . '/../billing-bypass.php';
 require_once __DIR__ . '/../subscription-owner.php';
@@ -53,9 +55,10 @@ class IntegrationEvents {
      *  hard cap (OpenDentalAdapter::PAGE_LIMIT), kept local so this class
      *  stays provider-agnostic and never references the adapter class. */
     const BACKFILL_PAGE_LIMIT = 100;
-    /** Safety cap on scanned pages so a pathological server response can
-     *  never page forever (100 rows/page -> 10k rows max scanned). */
-    const BACKFILL_MAX_PAGES = 100;
+    /** Resource safeguard on unique rows scanned in one import preview.
+     *  This is intentionally far above normal customer inventories and is
+     *  a runaway-response protection, not the old arbitrary 100-page cap. */
+    const BACKFILL_MAX_ROWS = 100000;
 
     const STATUS_RECEIVED    = 'received';
     const STATUS_PROCESSING  = 'processing';
@@ -377,8 +380,9 @@ class IntegrationEvents {
                 'Mapping was concurrently finalized during import.');
         }
 
-        // Supporting entity mappings as external metadata (no first-class
-        // DentaTrak counterpart exists yet - internal_id stays NULL).
+        // Supporting entity mappings as external metadata. Patients and
+        // providers may additionally receive opaque local identity keys below;
+        // laboratory/appointment rows remain metadata-only.
         self::reserveSupportMappings($pdo, $connectionId, $canonical, $externalCaseId);
         // Attach local identity keys (hashed, never raw PHI) so outbound
         // create can resolve PatNum/ProvNum for DentaTrak-native cases of
@@ -388,6 +392,68 @@ class IntegrationEvents {
         }
 
         return self::finalize($pdo, $eventId, self::STATUS_PROCESSED, null);
+    }
+
+    /** Latest user-authored edit to one synchronized field, or null. */
+    private static function manualFieldEditInfo(PDO $pdo, string $caseId, string $fieldName): ?array {
+        try {
+            $stmt = $pdo->prepare("
+                SELECT user_id, meta_json, created_at FROM case_activity_log
+                WHERE case_id = :case AND event_type = 'case_updated' AND user_id IS NOT NULL
+                ORDER BY id DESC LIMIT 100
+            ");
+            $stmt->execute([':case' => $caseId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $meta = json_decode((string)($row['meta_json'] ?? ''), true);
+                if (is_array($meta) && in_array($fieldName, $meta['changed_fields'] ?? [], true)) {
+                    return ['user_id' => (int)$row['user_id'], 'created_at' => $row['created_at']];
+                }
+            }
+        } catch (Throwable $e) {
+            // If authorship history is unavailable, fail closed: treating the
+            // divergence as user-authored preserves customer data. Schema or
+            // logging problems therefore create reviewable conflicts rather
+            // than risking silent overwrite of an intentional local edit.
+            return ['user_id' => null, 'created_at' => null];
+        }
+        return null;
+    }
+
+    /** Record or refresh a field-ownership conflict without storing values. */
+    private static function recordFieldConflict(PDO $pdo, array $connection, string $caseId, string $externalId,
+                                                string $column, int $eventId, CanonicalCase $canonical, array $manual): void {
+        try {
+            $pdo->prepare("
+                INSERT INTO integration_field_conflicts
+                    (connection_id, practice_id, case_id, external_id, field_name,
+                     first_seen_event_id, last_seen_event_id, local_last_manual_edit_at, upstream_tstamp)
+                VALUES
+                    (:conn, :practice, :case, :external, :field, :event_first, :event_last, :manual_at, :tstamp)
+                ON DUPLICATE KEY UPDATE
+                     last_seen_event_id = VALUES(last_seen_event_id),
+                     local_last_manual_edit_at = VALUES(local_last_manual_edit_at),
+                     upstream_tstamp = VALUES(upstream_tstamp),
+                     occurrence_count = occurrence_count + 1,
+                     last_seen_at = CURRENT_TIMESTAMP,
+                     status = 'open',
+                     resolved_at = NULL,
+                     resolution = NULL
+            ")->execute([
+                ':conn' => (int)$connection['id'],
+                ':practice' => (int)$connection['practice_id'],
+                ':case' => $caseId,
+                ':external' => $externalId,
+                ':field' => $column,
+                ':event_first' => $eventId,
+                ':event_last' => $eventId,
+                ':manual_at' => $manual['created_at'] ?? null,
+                ':tstamp' => $canonical->metadata['date_tstamp'] ?? null,
+            ]);
+        } catch (Throwable $e) {
+            // Pre-migration schema degrades to the prior overwrite behavior's
+            // absence of conflict tracking; the skip still protects local data.
+            error_log('[IntegrationEvents] field conflict record failed: ' . substr($e->getMessage(), 0, 180));
+        }
     }
 
     /**
@@ -503,6 +569,13 @@ class IntegrationEvents {
 
         $changes = [];
         $clearedNonempty = [];
+        $conflictedFields = [];
+        $activityFieldMap = [
+            'due_date' => 'dueDate',
+            'patient_appointment_date' => 'patientAppointmentDate',
+            'notes' => 'notes',
+            'dentist_name' => 'dentistName',
+        ];
         foreach ($fieldSpec as $column => [$newRaw, $encrypted, $nullKeeps]) {
             $newVal = is_string($newRaw) ? trim($newRaw) : $newRaw;
             if ($newVal === '') {
@@ -527,7 +600,25 @@ class IntegrationEvents {
                 $currentVal = null;
             }
 
+            if ($currentVal === $newVal) {
+                try {
+                    $pdo->prepare("UPDATE integration_field_conflicts SET status = 'resolved', resolved_at = NOW(), resolution = 'values_converged' WHERE connection_id = :conn AND case_id = :case AND field_name = :field AND status <> 'resolved'")
+                        ->execute([':conn' => (int)$connection['id'], ':case' => $caseId, ':field' => $column]);
+                } catch (Throwable $ignored) {}
+            }
             if ($currentVal !== $newVal) {
+                // A user-authored edit to a provider-owned field is an
+                // intentional local divergence until reviewed. Never
+                // overwrite it silently; record a durable conflict and
+                // continue synchronizing the remaining fields.
+                $manual = self::manualFieldEditInfo($pdo, $caseId, $activityFieldMap[$column] ?? $column);
+                if ($manual !== null) {
+                    self::recordFieldConflict($pdo, $connection, $caseId,
+                        (string)($mapping['external_id'] ?? $canonical->externalCaseId),
+                        $column, $eventId, $canonical, $manual);
+                    $conflictedFields[] = $column;
+                    continue;
+                }
                 $changes[$column] = [$newVal, $encrypted];
                 // Visibility for the field-ownership policy: clearing a
                 // previously non-empty value with an absent upstream value
@@ -568,7 +659,9 @@ class IntegrationEvents {
             return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
                 $echo
                     ? 'Echo of DentaTrak-originated write; suppressed.'
-                    : 'No changes; case already in sync.');
+                    : (!empty($conflictedFields)
+                        ? 'No fields overwritten; local edit conflict recorded.'
+                        : 'No changes; case already in sync.'));
         }
 
         $wasReviewed = !empty($row['reviewed_at']);
@@ -754,22 +847,51 @@ class IntegrationEvents {
         if (!in_array($scopeDays, self::BACKFILL_SCOPES, true)) {
             throw new InvalidArgumentException('Unsupported import range.');
         }
-        if (self::backfillInProgress($pdo, (int)$connection['id'])) {
-            throw new RuntimeException('An import is already in progress.');
+        $connectionId = (int)$connection['id'];
+        $lockName = 'integration_backfill_start_' . $connectionId;
+        $lock = $pdo->prepare('SELECT GET_LOCK(:n, 5)');
+        $lock->execute([':n' => $lockName]);
+        if ((int)$lock->fetchColumn() !== 1) {
+            throw new RuntimeException('An import is already being started.');
         }
+        try {
+            // The check and run/config/initial-event creation are serialized
+            // per connection. Concurrent admins therefore cannot create two
+            // competing scans; one receives the explicit in-progress error.
+            if (self::backfillInProgress($pdo, $connectionId)) {
+                throw new RuntimeException('An import is already in progress.');
+            }
 
-        $runId = SyncEngine::beginRun($pdo, (int)$connection['id'], SyncEngine::RUN_BACKFILL);
-        self::updateBackfillConfig($pdo, (int)$connection['id'], [
-            'run_id'           => $runId,
-            'scope_days'       => $scopeDays,
-            'started_at'       => gmdate('Y-m-d H:i:s'),
-            'scan_finished_at' => null,
-            'error'            => null,
-        ]);
+            $runId = SyncEngine::beginRun($pdo, $connectionId, SyncEngine::RUN_BACKFILL);
+            $startedAt = gmdate('Y-m-d H:i:s');
+            self::updateBackfillConfig($pdo, $connectionId, [
+                'run_id'             => $runId,
+                'scope_days'         => $scopeDays,
+                'phase'              => 'preview_scan',
+                'started_at'         => $startedAt,
+                'cutoff_at'          => gmdate('Y-m-d H:i:s', time() - $scopeDays * 86400),
+                'scan_finished_at'   => null,
+                'scan_complete'      => false,
+                'confirmed_at'       => null,
+                'import_finished_at' => null,
+                'checkpoint'         => [
+                    'next_offset'  => 0,
+                    'pages'        => 0,
+                    'rows_scanned' => 0,
+                    'eligible'     => 0,
+                    'updated_at'   => $startedAt,
+                ],
+                'error'              => null,
+            ]);
 
-        self::record($pdo, (int)$connection['id'], self::EVENT_ENTITY_LABCASE_SCAN,
-            '0', self::scanDedupKey($runId, $scopeDays, 0), null);
-        return $runId;
+            self::record($pdo, $connectionId, self::EVENT_ENTITY_LABCASE_SCAN,
+                '0', self::scanDedupKey($runId, $scopeDays, 0), null);
+            return $runId;
+        } finally {
+            try {
+                $pdo->prepare('SELECT RELEASE_LOCK(:n)')->execute([':n' => $lockName]);
+            } catch (Throwable $ignored) {}
+        }
     }
 
     /** Dedup key for one scan-page event: "bfscan:{run}:{scope}:{offset}". */
@@ -825,6 +947,249 @@ class IntegrationEvents {
         IntegrationManager::patchConfigFields($pdo, $connectionId, 'backfill', $fields);
     }
 
+    /** True when the durable preview ledger migration is available. */
+    private static function backfillLedgerAvailable(PDO $pdo): bool {
+        static $available = null;
+        if ($available !== null) {
+            return $available;
+        }
+        try {
+            $pdo->query('SELECT 1 FROM integration_backfill_rows LIMIT 1');
+            $available = true;
+        } catch (Throwable $e) {
+            $available = false;
+        }
+        return $available;
+    }
+
+    /** Configured scan resource ceiling (test/ops override, bounded). */
+    private static function backfillMaxRows(): int {
+        return max(100, min(1000000, (int)(getenv('INTEGRATION_BACKFILL_MAX_ROWS') ?: self::BACKFILL_MAX_ROWS)));
+    }
+
+    /** Exact ledger totals; authoritative even when a worker dies mid-page. */
+    private static function backfillLedgerTotals(PDO $pdo, int $connectionId, int $runId): array {
+        $zero = ['rows' => 0, 'eligible' => 0, 'skipped' => 0, 'pages' => 0];
+        if (!self::backfillLedgerAvailable($pdo)) {
+            return $zero;
+        }
+        try {
+            $stmt = $pdo->prepare("
+                SELECT COUNT(*) rows_total,
+                       COUNT(DISTINCT scan_offset) pages_total,
+                       SUM(CASE WHEN eligibility = 'eligible' THEN 1 ELSE 0 END) eligible_total,
+                       SUM(CASE WHEN eligibility <> 'eligible' THEN 1 ELSE 0 END) skipped_total
+                FROM integration_backfill_rows
+                WHERE connection_id = :conn AND sync_run_id = :run
+            ");
+            $stmt->execute([':conn' => $connectionId, ':run' => $runId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            return [
+                'rows' => (int)($row['rows_total'] ?? 0),
+                'eligible' => (int)($row['eligible_total'] ?? 0),
+                'skipped' => (int)($row['skipped_total'] ?? 0),
+                'pages' => (int)($row['pages_total'] ?? 0),
+            ];
+        } catch (Throwable $e) {
+            return $zero;
+        }
+    }
+
+    /** Operational lifecycle shape derived only from upstream timestamps. */
+    private static function backfillLifecycleState(CanonicalCase $canonical): string {
+        $meta = $canonical->metadata;
+        if (!empty($meta['date_time_checked'])) {
+            return 'checked';
+        }
+        if (!empty($meta['date_time_recd'])) {
+            return 'received';
+        }
+        if (!empty($meta['date_time_sent'])) {
+            return 'sent';
+        }
+        return 'no_lifecycle';
+    }
+
+    /**
+     * Record one scanned upstream row in the durable preview ledger.
+     * INSERT IGNORE makes a retried scan page idempotent; the return value
+     * tells the caller whether this row had not been accounted for yet.
+     */
+    private static function ledgerBackfillRow(PDO $pdo, int $connectionId, int $runId, int $offset, int $index,
+                                              ?CanonicalCase $canonical, string $eligibility, ?string $importStatus = null): bool {
+        if (!self::backfillLedgerAvailable($pdo)) {
+            return true; // pre-migration degradation: queue behavior still works
+        }
+        $externalId = $canonical !== null && $canonical->externalCaseId !== null && $canonical->externalCaseId !== ''
+            ? (string)$canonical->externalCaseId : null;
+        $rowKey = $externalId !== null ? 'case:' . $externalId : 'row:' . $offset . ':' . $index;
+        $status = $importStatus ?? ($eligibility === 'eligible' ? 'previewed' : 'not_eligible');
+        $mappingExists = false;
+        if ($externalId !== null && $eligibility === 'eligible') {
+            $mappingExists = SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, $externalId) !== null;
+        }
+        try {
+            $stmt = $pdo->prepare("
+                INSERT IGNORE INTO integration_backfill_rows
+                    (connection_id, sync_run_id, row_key, external_id, scan_offset, eligibility,
+                     lifecycle_state, upstream_created_at, upstream_tstamp, upstream_due_date, was_present, import_status)
+                VALUES
+                    (:conn, :run, :row_key, :external_id, :scan_offset, :eligibility,
+                     :lifecycle, :created, :tstamp, :due, :was_present, :status)
+            ");
+            $stmt->execute([
+                ':conn'        => $connectionId,
+                ':run'         => $runId,
+                ':row_key'     => substr(hash('sha256', $rowKey), 0, 64),
+                ':external_id' => $externalId,
+                ':scan_offset' => $offset,
+                ':eligibility' => $eligibility,
+                ':lifecycle'   => $canonical !== null ? self::backfillLifecycleState($canonical) : 'unknown',
+                ':created'     => $canonical !== null ? ($canonical->metadata['date_time_created'] ?? null) : null,
+                ':tstamp'      => $canonical !== null ? ($canonical->metadata['date_tstamp'] ?? null) : null,
+                ':due'         => $canonical !== null ? $canonical->dueDate : null,
+                ':was_present' => $mappingExists ? 1 : 0,
+                ':status'      => $status,
+            ]);
+            return $stmt->rowCount() > 0;
+        } catch (Throwable $e) {
+            error_log('[IntegrationEvents] backfill ledger write skipped: ' . substr($e->getMessage(), 0, 160));
+            return true;
+        }
+    }
+
+    /** Whether any manually-created, unmapped case can still create ambiguity. */
+    private static function hasUnmappedManualCases(PDO $pdo, int $connectionId, int $practiceId): bool {
+        try {
+            $stmt = $pdo->prepare("
+                SELECT 1 FROM cases_cache c
+                WHERE c.practice_id = :p AND c.archived = 0 AND c.created_by_user_id IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM integration_entity_mappings m
+                      WHERE m.connection_id = :c AND m.internal_id = c.case_id)
+                LIMIT 1
+            ");
+            $stmt->execute([':p' => $practiceId, ':c' => $connectionId]);
+            return (bool)$stmt->fetchColumn();
+        } catch (Throwable $e) {
+            return true; // fail closed into detailed review when schema is uncertain
+        }
+    }
+
+    /** Merge scan checkpoint progress into config_json.backfill. */
+    private static function updateBackfillCheckpoint(PDO $pdo, int $connectionId, array $checkpoint): void {
+        $connection = IntegrationManager::findConnection($pdo, $connectionId) ?? [];
+        $bf = self::getBackfillConfig($connection) ?? [];
+        $current = is_array($bf['checkpoint'] ?? null) ? $bf['checkpoint'] : [];
+        $checkpoint['updated_at'] = gmdate('Y-m-d H:i:s');
+        self::updateBackfillConfig($pdo, $connectionId, [
+            'checkpoint' => array_merge($current, $checkpoint),
+        ]);
+    }
+
+    /** Persist one PHI-free recovery-history row, best-effort. */
+    public static function recordRecoveryAction(PDO $pdo, int $connectionId, int $practiceId, string $actionType,
+                                                string $targetType, string $targetId, string $status,
+                                                string $actorType = 'system', ?int $actorUserId = null, array $detail = []): void {
+        try {
+            if (!empty($detail)) {
+                SyncEngine::assertDetailSafe($detail);
+            }
+            $pdo->prepare("
+                INSERT INTO integration_recovery_actions
+                    (connection_id, practice_id, action_type, target_type, target_id, status,
+                     actor_type, actor_user_id, detail_json)
+                VALUES
+                    (:conn, :practice, :action, :target_type, :target_id, :status,
+                     :actor_type, :actor_user, :detail)
+            ")->execute([
+                ':conn' => $connectionId,
+                ':practice' => $practiceId,
+                ':action' => substr($actionType, 0, 48),
+                ':target_type' => substr($targetType, 0, 32),
+                ':target_id' => substr($targetId, 0, 128),
+                ':status' => substr($status, 0, 24),
+                ':actor_type' => substr($actorType, 0, 16),
+                ':actor_user' => $actorUserId,
+                ':detail' => !empty($detail) ? json_encode($detail) : null,
+            ]);
+        } catch (Throwable $e) {
+            // Recovery history is important but must never block recovery.
+        }
+    }
+
+    /**
+     * Update the durable row outcome for a confirmed import event. The
+     * event id itself carries the authoritative bf:{run}:{external} key.
+     */
+    private static function updateBackfillRowFromEvent(PDO $pdo, array $event, string $status): void {
+        if (!self::backfillLedgerAvailable($pdo)
+            || !preg_match('/^bf:(\d+):(.+)$/', (string)($event['provider_event_id'] ?? ''), $m)) {
+            return;
+        }
+        try {
+            $pdo->prepare("
+                UPDATE integration_backfill_rows
+                SET import_status = :status, event_id = :event
+                WHERE sync_run_id = :run AND external_id = :external
+            ")->execute([
+                ':status' => $status,
+                ':event' => (int)$event['id'],
+                ':run' => (int)$m[1],
+                ':external' => (string)$m[2],
+            ]);
+        } catch (Throwable $e) { /* ledger degradation never blocks import */ }
+    }
+
+    /**
+     * Close a confirmed import run only when the scan is complete AND every
+     * queued case event has reached a terminal state. This is the completion
+     * verification guard: a finished scan alone is never reported as a
+     * successful import.
+     */
+    private static function finalizeBackfillRunIfComplete(PDO $pdo, int $connectionId, int $runId): void {
+        $connection = IntegrationManager::findConnection($pdo, $connectionId) ?? [];
+        $bf = self::getBackfillConfig($connection) ?? [];
+        if ((int)($bf['run_id'] ?? 0) !== $runId || empty($bf['scan_complete']) || empty($bf['confirmed_at'])) {
+            return;
+        }
+        $stmt = $pdo->prepare("
+            SELECT
+              SUM(CASE WHEN status IN ('received','processing') THEN 1 ELSE 0 END) pending,
+              SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) failed
+            FROM integration_external_events
+            WHERE connection_id = :conn AND provider_event_id LIKE :prefix
+        ");
+        $stmt->execute([':conn' => $connectionId, ':prefix' => "bf:{$runId}:%"]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        if ((int)($row['pending'] ?? 0) > 0) {
+            return;
+        }
+        $failed = (int)($row['failed'] ?? 0);
+        if ($failed > 0) {
+            SyncEngine::failRun($pdo, $runId, $failed . ' imported case event(s) failed terminal processing.');
+            self::updateBackfillConfig($pdo, $connectionId, [
+                'error' => $failed . ' imported case event(s) failed terminal processing.',
+            ]);
+            IntegrationAlerts::raise($pdo, $connectionId, (int)($connection['practice_id'] ?? 0),
+                IntegrationHealth::ALERT_BACKFILL_FAILED, IntegrationAlerts::SEVERITY_CRITICAL,
+                'Historical import completed with failures',
+                $failed . ' confirmed historical import event(s) failed terminal processing; the import is not being reported as successful.',
+                'Review the failed events and retry eligible failures before starting another import preview.');
+        } else {
+            SyncEngine::completeRun($pdo, $runId);
+            self::updateBackfillConfig($pdo, $connectionId, [
+                'import_finished_at' => gmdate('Y-m-d H:i:s'),
+                'phase' => 'completed',
+            ]);
+            if (IntegrationAlerts::resolve($pdo, $connectionId, IntegrationHealth::ALERT_BACKFILL_FAILED, 'auto_recovered') > 0) {
+                IntegrationAlerts::recovered($pdo, $connectionId, (int)($connection['practice_id'] ?? 0),
+                    IntegrationHealth::ALERT_RECOVERED, 'Historical import recovered',
+                    'The confirmed historical import completed without terminal event failures.');
+            }
+        }
+    }
+
     /**
      * Process one scan-page event: fetch a single /labcases page, enqueue a
      * 'labcase' event for every row inside the requested window, then chain
@@ -853,8 +1218,16 @@ class IntegrationEvents {
             if ($out['outcome'] === 'failed') {
                 self::updateBackfillConfig($pdo, $connectionId, [
                     'error' => 'Scan stopped: ' . substr($e->getMessage(), 0, 300),
+                    'scan_complete' => false,
                 ]);
                 SyncEngine::failRun($pdo, $runId, 'Scan failed: ' . substr($e->getMessage(), 0, 300));
+                self::recordRecoveryAction($pdo, $connectionId, (int)$connection['practice_id'],
+                    'backfill_scan_failed', 'sync_run', (string)$runId, 'failed');
+                IntegrationAlerts::raise($pdo, $connectionId, (int)$connection['practice_id'],
+                    IntegrationHealth::ALERT_BACKFILL_FAILED, IntegrationAlerts::SEVERITY_CRITICAL,
+                    'Historical import scan failed permanently',
+                    'A historical import preview could not complete upstream enumeration and requires review before a new preview is started.',
+                    'Check connection health and upstream availability, then start a new read-only preview.');
             }
             return $out;
         }
@@ -863,62 +1236,270 @@ class IntegrationEvents {
                 'External record list was malformed.');
         }
 
-        $cutoff = gmdate('Y-m-d H:i:s', time() - $scopeDays * 86400);
-        $enqueued = 0;
+        $currentConnection = IntegrationManager::findConnection($pdo, $connectionId) ?? $connection;
+        $bf = self::getBackfillConfig($currentConnection) ?? [];
+        $checkpoint = is_array($bf['checkpoint'] ?? null) ? $bf['checkpoint'] : [];
+        $cutoff = (string)($bf['cutoff_at'] ?? gmdate('Y-m-d H:i:s', time() - $scopeDays * 86400));
+        $newRows = 0;
+        $newSkipped = 0;
+        $newEligible = 0;
+        $index = 0;
+
         foreach ($page as $raw) {
-            if (!is_array($raw)) {
-                continue;
+            $index++;
+            $canonical = null;
+            $eligibility = 'malformed';
+            if (is_array($raw)) {
+                try {
+                    $canonical = $adapter->normalizeCase($raw);
+                    $labCaseNum = $canonical->externalCaseId;
+                    if ($labCaseNum === null || $labCaseNum === '') {
+                        $eligibility = 'missing_id';
+                    } else {
+                        $created = $canonical->metadata['date_time_created']
+                            ?? $canonical->metadata['date_tstamp']
+                            ?? null;
+                        if ($created === null) {
+                            $eligibility = 'undated';
+                        } elseif (strcmp((string)$created, $cutoff) < 0) {
+                            $eligibility = 'outside_window';
+                        } else {
+                            $eligibility = 'eligible';
+                        }
+                    }
+                } catch (Throwable $e) {
+                    $canonical = null;
+                    $eligibility = 'malformed';
+                }
             }
-            // Normalize only to reuse the adapter's own field extraction
-            // (id + sentinel-safe dates) - no PHI leaves this scope.
-            try {
-                $canonical = $adapter->normalizeCase($raw);
-            } catch (Throwable $e) {
-                continue; // unparseable row - skip, never blocks the scan
+
+            $previewStatus = null;
+            if ($eligibility === 'eligible' && $canonical !== null
+                && !SyncEngine::findMapping($pdo, $connectionId, SyncEngine::ENTITY_CASE, (string)$canonical->externalCaseId)
+                && self::hasUnmappedManualCases($pdo, $connectionId, (int)$connection['practice_id'])) {
+                // The list row lacks patient identity, so only in the rare
+                // case that unmapped manual cases exist do we hydrate the
+                // upstream record for read-only duplicate analysis. Any
+                // failure aborts/retries the scan; a guessed preview is not
+                // acceptable as a complete preview.
+                try {
+                    $detailRow = $adapter->getLabCase($credentials, (string)$canonical->externalCaseId);
+                    if (!is_array($detailRow)) {
+                        throw new RuntimeException('Duplicate review could not read an upstream case.');
+                    }
+                    $support = self::fetchSupportingResources($adapter, $credentials, $detailRow);
+                    if ($support instanceof Throwable) {
+                        throw $support;
+                    }
+                    $fullCanonical = $adapter->normalizeCase($support);
+                    if (!empty(IntegrationHealth::findCandidateCases($pdo, $connectionId, (int)$connection['practice_id'], $fullCanonical))) {
+                        $previewStatus = 'review_required';
+                    }
+                } catch (Throwable $reviewError) {
+                    $out = self::handleFetchFailure($pdo, $eventId, $event, $reviewError);
+                    if ($out['outcome'] === 'failed') {
+                        self::updateBackfillConfig($pdo, $connectionId, [
+                            'error' => 'Preview duplicate review failed; scan is incomplete.',
+                            'scan_complete' => false,
+                        ]);
+                        SyncEngine::failRun($pdo, $runId, 'Preview duplicate review failed.');
+                    }
+                    return $out;
+                }
             }
-            $labCaseNum = $canonical->externalCaseId;
-            if ($labCaseNum === null || $labCaseNum === '') {
-                continue;
+            $inserted = self::ledgerBackfillRow($pdo, $connectionId, $runId, $offset, $index, $canonical, $eligibility, $previewStatus);
+            if ($inserted) {
+                $newRows++;
+                if ($eligibility === 'eligible') {
+                    $newEligible++;
+                } else {
+                    $newSkipped++;
+                }
             }
-            // Window check: row creation time (fallback: last-modified).
-            // Rows with no decidable date are skipped so the window stays
-            // bounded - unbounded lifetime history is never imported.
-            $created = $canonical->metadata['date_time_created']
-                ?? $canonical->metadata['date_tstamp']
-                ?? null;
-            if ($created === null || strcmp((string)$created, $cutoff) < 0) {
-                continue;
-            }
-            self::record($pdo, $connectionId, self::EVENT_ENTITY_LABCASE,
-                $labCaseNum, self::backfillDedupKey($runId, $labCaseNum),
-                $canonical->metadata['date_tstamp'] ?? null);
-            $enqueued++;
-        }
-        $pageCount = count($page);
-        SyncEngine::incrementRunCounter($pdo, $runId, 'cases_seen', $pageCount);
-        if ($pageCount - $enqueued > 0) {
-            SyncEngine::incrementRunCounter($pdo, $runId, 'cases_skipped', $pageCount - $enqueued);
         }
 
+        $pageCount = count($page);
+
+        // Ledger aggregates are authoritative. If a worker dies after row
+        // ledger writes but before checkpoint/counter updates, the retried
+        // page cannot double-count or lose those rows; a replay after a
+        // committed checkpoint is likewise idempotent.
+        $totals = self::backfillLedgerTotals($pdo, $connectionId, $runId);
+        if ($totals['rows'] > 0) {
+            $rowsScanned = $totals['rows'];
+            $eligibleTotal = $totals['eligible'];
+            $pagesScanned = $totals['pages'];
+            $pdo->prepare("UPDATE integration_sync_runs SET cases_seen = :seen, cases_skipped = :skipped WHERE id = :id")
+                ->execute([':seen' => $rowsScanned, ':skipped' => $totals['skipped'], ':id' => $runId]);
+        } else {
+            // Pre-migration degradation keeps the old best-effort counters.
+            if ($newRows > 0) {
+                SyncEngine::incrementRunCounter($pdo, $runId, 'cases_seen', $newRows);
+            }
+            if ($newSkipped > 0) {
+                SyncEngine::incrementRunCounter($pdo, $runId, 'cases_skipped', $newSkipped);
+            }
+            $rowsScanned = (int)($checkpoint['rows_scanned'] ?? 0) + $newRows;
+            $eligibleTotal = (int)($checkpoint['eligible'] ?? 0) + $newEligible;
+            $pagesScanned = (int)($checkpoint['pages'] ?? 0) + 1;
+        }
         $nextOffset = $offset + $pageCount;
-        if ($pageCount >= self::BACKFILL_PAGE_LIMIT && $nextOffset < self::BACKFILL_MAX_PAGES * self::BACKFILL_PAGE_LIMIT) {
-            // Full page - chain the next offset. INSERT IGNORE semantics in
-            // record() make a retry of this scan event harmless.
+        self::updateBackfillCheckpoint($pdo, $connectionId, [
+            'next_offset'  => $nextOffset,
+            'pages'        => $pagesScanned,
+            'rows_scanned' => $rowsScanned,
+            'eligible'     => $eligibleTotal,
+        ]);
+
+        if ($pageCount >= self::BACKFILL_PAGE_LIMIT) {
+            if ($rowsScanned >= self::backfillMaxRows()) {
+                $message = 'Scan stopped at the configured resource safeguard before upstream inventory completion.';
+                self::updateBackfillConfig($pdo, $connectionId, [
+                    'error' => $message,
+                    'scan_complete' => false,
+                ]);
+                SyncEngine::failRun($pdo, $runId, $message);
+                self::recordRecoveryAction($pdo, $connectionId, (int)$connection['practice_id'],
+                    'backfill_scan_resource_limit', 'sync_run', (string)$runId, 'failed', 'system', null, [
+                        'rows' => $rowsScanned,
+                    ]);
+                IntegrationAlerts::raise($pdo, $connectionId, (int)$connection['practice_id'],
+                    IntegrationHealth::ALERT_BACKFILL_FAILED, IntegrationAlerts::SEVERITY_CRITICAL,
+                    'Historical import scan stopped',
+                    'A historical import preview reached the configured resource safeguard before completing upstream enumeration.',
+                    'Review upstream inventory size and resource limits, then start a new preview when safe.');
+                return self::finalize($pdo, $eventId, self::STATUS_FAILED, $message);
+            }
             self::record($pdo, $connectionId, self::EVENT_ENTITY_LABCASE_SCAN,
                 (string)$nextOffset, self::scanDedupKey($runId, $scopeDays, $nextOffset), null);
             return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
                 "Scanned {$pageCount} record(s); continuing.");
         }
 
-        // Short page (or scan cap) - enumeration finished. The run closes
-        // here; per-case import outcomes live on the queued 'labcase'
-        // events and are summarized by backfillProjection().
+        // A short page is the only valid completion signal. The preview is
+        // explicitly not import authorization: rows remain ledger entries
+        // until an admin confirms the completed preview.
         self::updateBackfillConfig($pdo, $connectionId, [
             'scan_finished_at' => gmdate('Y-m-d H:i:s'),
+            'scan_complete' => true,
+            'phase' => 'preview_ready',
+            'error' => null,
         ]);
-        SyncEngine::completeRun($pdo, $runId);
+        SyncEngine::markRunAwaitingConfirmation($pdo, $runId);
+        self::recordRecoveryAction($pdo, $connectionId, (int)$connection['practice_id'],
+            'backfill_preview_completed', 'sync_run', (string)$runId, 'awaiting_confirmation', 'system', null, [
+                'rows' => $rowsScanned,
+                'eligible' => $eligibleTotal,
+            ]);
+        if (IntegrationAlerts::resolve($pdo, $connectionId, IntegrationHealth::ALERT_BACKFILL_FAILED, 'auto_recovered') > 0) {
+            IntegrationAlerts::recovered($pdo, $connectionId, (int)$connection['practice_id'],
+                IntegrationHealth::ALERT_RECOVERED, 'Historical import scan recovered',
+                'A subsequent historical import preview completed upstream enumeration successfully.');
+        }
         return self::finalize($pdo, $eventId, self::STATUS_PROCESSED,
-            "Scan complete; {$enqueued} case(s) queued.");
+            "Preview scan complete; {$eligibleTotal} eligible case(s) found.");
+    }
+
+    /**
+     * Confirm a completed preview and queue exactly the eligible ledger rows
+     * for import. Confirmation is idempotent: event dedup keys and the
+     * exact-once mapping reservation make repeated requests harmless.
+     *
+     * @return array{success:bool,message:string,queued:int}
+     */
+    public static function confirmBackfill(PDO $pdo, array $connection, ?int $actorUserId = null): array {
+        $connectionId = (int)$connection['id'];
+        $bf = self::getBackfillConfig($connection) ?? [];
+        $runId = (int)($bf['run_id'] ?? 0);
+        if ($runId <= 0 || empty($bf['scan_complete']) || empty($bf['scan_finished_at']) || !empty($bf['error'])) {
+            return ['success' => false, 'message' => 'No complete import preview is available.', 'queued' => 0];
+        }
+
+        // A preview is a point-in-time authorization artifact. Beyond the
+        // bounded freshness window it cannot be confirmed because new rows
+        // may have entered the rolling lookback; the admin must start a new
+        // preview. Even within the window, confirmation performs an upstream
+        // positive read and every queued import re-fetches its current row
+        // before applying anything, so deletion/update races fail closed.
+        $previewTtl = max(3600, min(7 * 86400, (int)(getenv('INTEGRATION_BACKFILL_PREVIEW_TTL_SEC') ?: 86400)));
+        $finishedAt = strtotime((string)$bf['scan_finished_at']) ?: 0;
+        if ($finishedAt <= 0 || time() - $finishedAt > $previewTtl) {
+            self::updateBackfillConfig($pdo, $connectionId, [
+                'scan_complete' => false,
+                'error' => 'Import preview expired before confirmation. Start a new preview.',
+            ]);
+            self::recordRecoveryAction($pdo, $connectionId, (int)$connection['practice_id'],
+                'backfill_preview_expired', 'sync_run', (string)$runId, 'rejected', 'system', $actorUserId);
+            return ['success' => false, 'message' => 'The import preview expired. Start a new preview.', 'queued' => 0];
+        }
+        try {
+            $adapter = IntegrationManager::getAdapter($connection);
+            $credentials = IntegrationManager::getConnectionCredentials($pdo, $connectionId);
+            if (!method_exists($adapter, 'listLabCases')) {
+                return ['success' => false, 'message' => 'This provider cannot revalidate import previews.', 'queued' => 0];
+            }
+            $adapter->listLabCases($credentials, [], 0);
+        } catch (Throwable $e) {
+            return ['success' => false, 'message' => 'Open Dental could not be revalidated; try confirmation again after connectivity recovers.', 'queued' => 0];
+        }
+
+        if (!self::backfillLedgerAvailable($pdo)) {
+            return ['success' => false, 'message' => 'Import preview storage is unavailable.', 'queued' => 0];
+        }
+
+        $stmt = $pdo->prepare("
+            SELECT external_id FROM integration_backfill_rows
+            WHERE sync_run_id = :run AND connection_id = :conn
+              AND eligibility = 'eligible' AND external_id IS NOT NULL
+            ORDER BY scan_offset ASC, id ASC
+        ");
+        $stmt->execute([':run' => $runId, ':conn' => $connectionId]);
+        $externalIds = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+        $queued = 0;
+        foreach ($externalIds as $externalId) {
+            $result = self::record($pdo, $connectionId, self::EVENT_ENTITY_LABCASE,
+                (string)$externalId, self::backfillDedupKey($runId, (string)$externalId), null);
+            if ($result['id'] !== null) {
+                $event = self::findEvent($pdo, (int)$result['id']);
+                if ($event) {
+                    self::updateBackfillRowFromEvent($pdo, $event, 'queued');
+                }
+                $queued++;
+            } else {
+                $existingEvent = $pdo->prepare("
+                    SELECT * FROM integration_external_events
+                    WHERE connection_id = :conn AND provider_event_id = :key LIMIT 1
+                ");
+                $existingEvent->execute([
+                    ':conn' => $connectionId,
+                    ':key' => self::backfillDedupKey($runId, (string)$externalId),
+                ]);
+                $event = $existingEvent->fetch(PDO::FETCH_ASSOC);
+                if ($event) {
+                    self::updateBackfillRowFromEvent($pdo, $event, (string)$event['status']);
+                }
+            }
+        }
+
+        $alreadyConfirmed = !empty($bf['confirmed_at']);
+        if (!$alreadyConfirmed) {
+            $pdo->prepare("UPDATE integration_sync_runs SET status = :status, finished_at = NULL WHERE id = :id")
+                ->execute([':status' => SyncEngine::RUN_STATUS_RUNNING, ':id' => $runId]);
+        }
+        self::updateBackfillConfig($pdo, $connectionId, [
+            'confirmed_at' => $bf['confirmed_at'] ?? gmdate('Y-m-d H:i:s'),
+            'phase' => 'import_running',
+        ]);
+        self::recordRecoveryAction($pdo, $connectionId, (int)$connection['practice_id'],
+            'backfill_import_confirmed', 'sync_run', (string)$runId,
+            $alreadyConfirmed ? 'duplicate_confirmation' : 'confirmed',
+            $actorUserId !== null ? 'admin' : 'system', $actorUserId, [
+                'eligible' => count($externalIds),
+                'queued' => $queued,
+            ]);
+        self::finalizeBackfillRunIfComplete($pdo, $connectionId, $runId);
+        return ['success' => true, 'message' => 'Import confirmed.', 'queued' => $queued];
     }
 
     /**
@@ -952,21 +1533,100 @@ class IntegrationEvents {
         $stmt->execute([':id' => (int)$connection['id'], ':prefix' => "bf:{$runId}:%"]);
         $c = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
+        $scanStmt = $pdo->prepare("
+            SELECT COUNT(*) FROM integration_external_events
+            WHERE connection_id = :id AND provider_event_id LIKE :prefix
+              AND status IN ('received','processing')
+        ");
+        $scanStmt->execute([':id' => (int)$connection['id'], ':prefix' => "bfscan:{$runId}:%"]);
+        $scanPending = (int)$scanStmt->fetchColumn();
         $pending = (int)($c['pending'] ?? 0);
-        $scanPending = (function () use ($pdo, $connection, $runId) {
-            $s = $pdo->prepare("
-                SELECT COUNT(*) FROM integration_external_events
-                WHERE connection_id = :id AND provider_event_id LIKE :prefix
-                  AND status IN ('received','processing')
-            ");
-            $s->execute([':id' => (int)$connection['id'], ':prefix' => "bfscan:{$runId}:%"]);
-            return (int)$s->fetchColumn();
-        })();
+
+        $ledger = [
+            'rows_scanned' => 0, 'eligible' => 0, 'already_present' => 0,
+            'completed' => 0, 'potential_duplicates' => 0,
+            'lifecycle' => ['checked' => 0, 'received' => 0, 'sent' => 0, 'no_lifecycle' => 0, 'unknown' => 0],
+        ];
+        if (self::backfillLedgerAvailable($pdo)) {
+            try {
+                $agg = $pdo->prepare("
+                    SELECT
+                      COUNT(*) rows_scanned,
+                      SUM(CASE WHEN eligibility = 'eligible' THEN 1 ELSE 0 END) eligible,
+                      SUM(CASE WHEN eligibility = 'eligible' AND was_present = 1 THEN 1 ELSE 0 END) already_present,
+                      SUM(CASE WHEN eligibility = 'eligible' AND lifecycle_state = 'checked' THEN 1 ELSE 0 END) completed,
+                      SUM(CASE WHEN eligibility = 'eligible' AND lifecycle_state = 'checked' THEN 1 ELSE 0 END) checked_count,
+                      SUM(CASE WHEN eligibility = 'eligible' AND lifecycle_state = 'received' THEN 1 ELSE 0 END) received_count,
+                      SUM(CASE WHEN eligibility = 'eligible' AND lifecycle_state = 'sent' THEN 1 ELSE 0 END) sent_count,
+                      SUM(CASE WHEN eligibility = 'eligible' AND lifecycle_state = 'no_lifecycle' THEN 1 ELSE 0 END) no_lifecycle_count
+                    FROM integration_backfill_rows
+                    WHERE sync_run_id = :run AND connection_id = :conn
+                ");
+                $agg->execute([':run' => $runId, ':conn' => (int)$connection['id']]);
+                $a = $agg->fetch(PDO::FETCH_ASSOC) ?: [];
+                $ledger['rows_scanned'] = (int)($a['rows_scanned'] ?? 0);
+                $ledger['eligible'] = (int)($a['eligible'] ?? 0);
+                $ledger['already_present'] = (int)($a['already_present'] ?? 0);
+                $ledger['completed'] = (int)($a['completed'] ?? 0);
+                $ledger['lifecycle'] = [
+                    'checked' => (int)($a['checked_count'] ?? 0),
+                    'received' => (int)($a['received_count'] ?? 0),
+                    'sent' => (int)($a['sent_count'] ?? 0),
+                    'no_lifecycle' => (int)($a['no_lifecycle_count'] ?? 0),
+                    'unknown' => max(0, $ledger['eligible'] - (int)($a['checked_count'] ?? 0) - (int)($a['received_count'] ?? 0) - (int)($a['sent_count'] ?? 0) - (int)($a['no_lifecycle_count'] ?? 0)),
+                ];
+
+                // Conservative duplicate-review signal: an eligible unmapped
+                // upstream row shares a due date with an unmapped user-created
+                // local case, or already has a pending reconciliation row.
+                // This is a review count, never an automatic link/exclusion.
+                $dup = $pdo->prepare("
+                    SELECT COUNT(DISTINCT b.external_id) FROM integration_backfill_rows b
+                    WHERE b.sync_run_id = :run AND b.connection_id = :conn
+                      AND b.eligibility = 'eligible' AND b.was_present = 0 AND b.external_id IS NOT NULL
+                      AND (
+                        EXISTS (
+                          SELECT 1 FROM integration_reconciliation_candidates r
+                          WHERE r.connection_id = b.connection_id AND r.external_id = b.external_id
+                            AND r.status = 'pending'
+                        )
+                        OR (
+                          b.upstream_due_date IS NOT NULL AND EXISTS (
+                            SELECT 1 FROM cases_cache mc
+                            WHERE mc.practice_id = :practice
+                              AND mc.created_by_user_id IS NOT NULL
+                              AND mc.archived = 0
+                              AND DATE(mc.due_date) = DATE(b.upstream_due_date)
+                              AND NOT EXISTS (
+                                SELECT 1 FROM integration_entity_mappings mm
+                                WHERE mm.connection_id = b.connection_id AND mm.internal_id = mc.case_id
+                              )
+                          )
+                        )
+                      )
+                ");
+                $dup->execute([
+                    ':run' => $runId,
+                    ':conn' => (int)$connection['id'],
+                    ':practice' => (int)$connection['practice_id'],
+                ]);
+                $ledger['potential_duplicates'] = (int)$dup->fetchColumn();
+            } catch (Throwable $e) {
+                // Projection falls back to event counts when the optional
+                // ledger schema is not yet present.
+            }
+        }
 
         if (!empty($bf['error'])) {
             $status = 'failed';
-        } elseif ($pending > 0 || $scanPending > 0 || empty($bf['scan_finished_at'])) {
-            $status = 'running';
+        } elseif ($scanPending > 0 || empty($bf['scan_complete'])) {
+            $status = 'preview_running';
+        } elseif (empty($bf['confirmed_at'])) {
+            $status = 'preview_ready';
+        } elseif ($pending > 0) {
+            $status = 'import_running';
+        } elseif ((int)($c['failed'] ?? 0) > 0) {
+            $status = 'failed';
         } else {
             $status = 'completed';
         }
@@ -975,9 +1635,22 @@ class IntegrationEvents {
             'status'       => $status,
             'scope_days'   => (int)($bf['scope_days'] ?? 0),
             'started_at'   => $bf['started_at'] ?? null,
+            'scan_finished_at' => $bf['scan_finished_at'] ?? null,
+            'confirmed_at' => $bf['confirmed_at'] ?? null,
+            'scan_complete' => !empty($bf['scan_complete']),
+            'confirmation_required' => $status === 'preview_ready',
+            'checkpoint'   => is_array($bf['checkpoint'] ?? null) ? $bf['checkpoint'] : [],
+            'total_eligible' => $ledger['eligible'],
+            'already_present' => $ledger['already_present'],
+            'new_cases'    => max(0, $ledger['eligible'] - $ledger['already_present']),
+            'completed_upstream' => $ledger['completed'],
+            'lifecycle_counts' => $ledger['lifecycle'],
+            'potential_duplicates' => $ledger['potential_duplicates'],
+            'rows_scanned' => $ledger['rows_scanned'],
             'imported'     => (int)($c['imported'] ?? 0),
             'existing'     => (int)($c['existing'] ?? 0),
             'skipped'      => (int)($c['skipped'] ?? 0),
+            'held'         => (int)($c['held'] ?? 0),
             'failed'       => (int)($c['failed'] ?? 0),
             'pending'      => $pending + $scanPending,
         ];
@@ -1058,10 +1731,11 @@ class IntegrationEvents {
     }
 
     /**
-     * Reserve metadata-only mappings for related external entities. These
-     * carry no PHI (external IDs only) and no fabricated internal ids -
-     * they exist so future phases can join "all cases for patient X"
-     * without inventing DentaTrak entities.
+     * Reserve mappings for related external entities. These rows carry no
+     * PHI; patient/provider rows may later receive opaque hashed identity
+     * keys through recordIdentityMappings(), while laboratory/appointment
+     * rows remain metadata-only. They exist so future phases can join
+     * related records without inventing DentaTrak entities.
      */
     private static function reserveSupportMappings(PDO $pdo, int $connectionId, CanonicalCase $canonical, string $labCaseNum): void {
         $related = [
@@ -1176,6 +1850,12 @@ class IntegrationEvents {
         $category = $e instanceof OpenDentalApiException ? $e->category : 'unexpected_response';
         $retryAfter = $e instanceof OpenDentalApiException ? $e->retryAfterSeconds : null;
         $message = substr($e->getMessage(), 0, 500);
+        try {
+            $pdo->prepare("UPDATE integration_external_events SET failure_category = :cat WHERE id = :id")
+                ->execute([':cat' => substr($category, 0, 32), ':id' => $eventId]);
+        } catch (Throwable $ignored) {
+            // Pre-migration schema - failure classification is additive.
+        }
 
         // econnector_offline is transient too: the office may simply be
         // closed or mid-update; OD's own at-least-once delivery will also
@@ -1215,6 +1895,17 @@ class IntegrationEvents {
         $outcome = $status === self::STATUS_PROCESSED ? 'processed'
             : ($status === self::STATUS_ENTITY_GONE ? 'entity_gone'
             : ($status === self::STATUS_HELD ? 'held' : 'failed'));
+
+        $event = self::findEvent($pdo, $eventId);
+        if ($event && preg_match('/^bf:(\d+):/', (string)$event['provider_event_id'], $m)) {
+            $ledgerStatus = $status === self::STATUS_PROCESSED
+                ? (($error === null || $error === '') ? 'imported' : 'existing')
+                : ($status === self::STATUS_ENTITY_GONE ? 'entity_gone'
+                : ($status === self::STATUS_HELD ? 'held' : 'failed'));
+            self::updateBackfillRowFromEvent($pdo, $event, $ledgerStatus);
+            self::finalizeBackfillRunIfComplete($pdo, (int)$event['connection_id'], (int)$m[1]);
+        }
+
         self::logEventOutcome($pdo, $eventId, $outcome, $error ?? '');
         return ['outcome' => $outcome, 'message' => $error ?? ''];
     }
@@ -1409,6 +2100,8 @@ class IntegrationEvents {
             // only) + the connection's notification channel. Both are
             // operational metadata - no PHI, no credentials.
             'delete_reconciliation' => IntegrationDeleteReconcile::statusProjection($connection),
+            'case_reconciliation'  => IntegrationCaseReconcile::statusProjection($connection),
+            'case_discovery'       => IntegrationCaseDiscovery::statusProjection($connection),
             'notification_channel'  => IntegrationAlerts::notificationChannel($connection),
         ];
     }

@@ -1581,6 +1581,11 @@
                 "started": "Importazione avviata. I casi del laboratorio verranno aggiunti in background: puoi continuare a lavorare.",
                 "start_failed": "Impossibile avviare l'importazione. Riprova.",
                 "in_progress": "Importazione in corso...",
+                "preview_running": "Controllo dei casi di laboratorio esistenti prima dell’importazione...",
+                "preview_ready": "Anteprima pronta: {total} idonei, {existing} già in DentaTrak, {new} nuovi, {completed} completati in Open Dental, {duplicates} da rivedere",
+                "confirm_import_action": "Importa ora",
+                "confirm_import_message": "L’anteprima completata ha trovato {total} casi di laboratorio Open Dental idonei: {existing} già in DentaTrak, {new} nuovi casi, {completed} completati in Open Dental e {duplicates} possibili duplicati da rivedere. Importarli ora?",
+                "confirming": "Conferma l’anteprima completata prima di importare qualsiasi caso.",
                 "summary": "{imported} importati, {existing} già in DentaTrak, {skipped} fuori dal periodo selezionato, {failed} non riusciti",
                 "failed": "L'ultima importazione non è stata completata. Puoi eseguirla di nuovo."
             },
@@ -1716,7 +1721,7 @@
                 "import": "Importa come nuovo",
                 "dismiss": "Non corrisponde",
                 "confirm_link": "Collegare il record Open Dental al caso esistente? I dati gestiti da Open Dental verranno sincronizzati; i dati del workflow sono preservati.",
-                "confirm_import": "Importare il record Open Dental come nuovo caso? Entrambi i record vengono mantenuti.",
+                "confirm_import": "Importare il record di Open Dental come nuovo caso? Entrambi i record saranno conservati.",
                 "confirm_dismiss": "Contrassegnare questo caso come non corrispondente? Il record Open Dental potrà quindi essere importato normalmente."
             }
         }
@@ -4214,6 +4219,8 @@
             "import_in_progress": "Un'importazione è già in corso per questa integrazione.",
             "import_failed": "Impossibile avviare l'importazione. Riprova.",
             "import_started": "Importazione avviata. I casi del laboratorio esistenti verranno aggiunti in background.",
+            "import_preview_started": "Anteprima di importazione avviata. DentaTrak sta controllando i casi di laboratorio esistenti prima di importare qualsiasi caso.",
+            "import_preview_incomplete": "L’anteprima di importazione non è ancora completa. Non è possibile importare alcun caso finché l’anteprima non termina correttamente.",
             "outbound": {
                 "timezone_required": "Scegli il fuso orario dello studio prima di attivare la sincronizzazione bidirezionale.",
                 "enable_unhealthy": "Impossibile verificare la connessione a Open Dental. Prova la connessione e riprova.",

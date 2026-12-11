@@ -2344,7 +2344,58 @@ $userEmail = $_SESSION['user_email'] ?? '';
                     if (dr.resume_at) html += row('Deletion reconcile: deferred until', formatDateTime(dr.resume_at));
                     if (dr.last_error) html += row('Deletion reconcile: last error', dr.last_error);
                 }
+                const sub = conn.subscription || {};
+                const cr = sub.case_reconciliation || {};
+                if (cr.last_sweep_at || cr.last_completed_at) {
+                    html += row('Case reconciliation: last sweep', cr.last_sweep_at ? formatDateTime(cr.last_sweep_at) : '—');
+                    html += row('Case reconciliation: last completed', cr.last_completed_at ? formatDateTime(cr.last_completed_at) : '—');
+                    html += row('Case reconciliation: batch/queued', String(cr.last_batch || 0) + ' / ' + String(cr.last_queued || 0));
+                }
+                const cd = sub.case_discovery || {};
+                if (cd.initial_complete || cd.scan_in_progress || cd.total_discovered) {
+                    html += row('Creation discovery', cd.scan_in_progress ? ('Scanning ' + (cd.scan_mode || '') + ' at offset ' + String(cd.scan_offset || 0)) : (cd.initial_complete ? 'Checkpoint complete' : 'Not started'));
+                    html += row('Discovery: rows/pages this scan', String(cd.scan_rows || 0) + ' / ' + String(cd.scan_pages || 0));
+                    html += row('Discovery: last scan/new total', String(cd.last_scan_discovered || 0) + ' / ' + String(cd.total_discovered || 0));
+                    if (cd.last_tail_completed_at) html += row('Discovery: last completed', formatDateTime(cd.last_tail_completed_at));
+                    if (cd.next_retry_at) html += row('Discovery: next retry', formatDateTime(cd.next_retry_at));
+                }
+                const bf = conn.backfill || null;
+                if (bf) {
+                    html += row('Historical import state', bf.status || '—');
+                    html += row('Historical import scan rows/eligible', String((bf.scan && bf.scan.rows) || 0) + ' / ' + String((bf.preview && bf.preview.total_eligible) || bf.total_eligible || 0));
+                    html += row('Historical import imported/existing/failed', String(bf.imported || 0) + ' / ' + String(bf.existing || 0) + ' / ' + String(bf.failed || 0));
+                    if (bf.error) html += row('Historical import error', bf.error);
+                }
+                const rec = it.recovery || null;
+                if (rec) {
+                    html += row('Unresolved failed events', String((rec.failed_events && rec.failed_events.total) || 0));
+                    html += row('Transient/permanent failures', String((rec.failed_events && rec.failed_events.transient) || 0) + ' / ' + String((rec.failed_events && rec.failed_events.permanent) || 0));
+                    html += row('Automatic recovery exhausted', String((rec.failed_events && rec.failed_events.auto_recovery_exhausted) || 0));
+                    html += row('Automatic recovery attempts (7d)', String((rec.automatic_recovery && rec.automatic_recovery.attempts_7d) || 0));
+                    html += row('Queued/processing events', String((rec.queue && rec.queue.pending) || 0) + ' / ' + String((rec.queue && rec.queue.processing) || 0));
+                    html += row('Open field conflicts', String((rec.field_conflicts && rec.field_conflicts.open) || 0));
+                }
                 html += '</div>';
+                if (conn.id && rec) {
+                    html += '<div class="compliance-detail" style="margin-top:12px;"><div class="label">Recovery controls</div><div class="value">' +
+                        '<button type="button" class="action-btn" onclick="retryIntegrationFailures(' + conn.id + ')">Retry eligible failures</button> ' +
+                        '<button type="button" class="action-btn" style="margin-left:6px;" onclick="scheduleIntegrationReconciliation(' + conn.id + ', \'both\')">Run reconciliation</button>' +
+                        '<div style="margin-top:6px;color:#6b7280;font-size:12px;">Actions are audited, tenant-scoped and non-destructive; reconciliation runs in the normal worker pipeline.</div>' +
+                        '</div></div>';
+                    if (rec.recommended_actions && rec.recommended_actions.length) {
+                        html += '<div class="compliance-detail" style="margin-top:8px;"><div class="label">Recommended actions</div><div class="value">' + escapeHtml(rec.recommended_actions.join(', ').replace(/_/g, ' ')) + '</div></div>';
+                    }
+                    if (rec.field_conflicts && rec.field_conflicts.recent && rec.field_conflicts.recent.length) {
+                        html += '<h5 style="margin:14px 0 6px;">Field conflicts</h5><table class="data-table" style="width:100%;font-size:12px;"><thead><tr><th>Field</th><th>Status</th><th>Occurrences</th><th>Last seen</th><th>Resolution</th></tr></thead><tbody>' +
+                            rec.field_conflicts.recent.map(fc => '<tr><td>' + escapeHtml(fc.field_name || '') + '</td><td>' + escapeHtml(fc.status || '') + '</td><td>' + escapeHtml(String(fc.occurrence_count || 0)) + '</td><td>' + formatDateTime(fc.last_seen_at) + '</td><td>' + escapeHtml(fc.resolution || '—') + '</td></tr>').join('') +
+                            '</tbody></table>';
+                    }
+                    if (rec.recovery_history && rec.recovery_history.length) {
+                        html += '<h5 style="margin:14px 0 6px;">Recovery history</h5><table class="data-table" style="width:100%;font-size:12px;"><thead><tr><th>Time</th><th>Action</th><th>Target</th><th>Status</th><th>Actor</th></tr></thead><tbody>' +
+                            rec.recovery_history.map(h => '<tr><td>' + formatDateTime(h.created_at) + '</td><td>' + escapeHtml((h.action_type || '').replace(/_/g, ' ')) + '</td><td>' + escapeHtml((h.target_type || '') + ' ' + (h.target_id || '')) + '</td><td>' + escapeHtml(h.status || '') + '</td><td>' + escapeHtml(h.actor_type || '') + '</td></tr>').join('') +
+                            '</tbody></table>';
+                    }
+                }
                 if (conn.id) {
                     const chan = it.notification_channel === 'internal' ? 'internal' : 'external';
                     const nextChan = chan === 'internal' ? 'external' : 'internal';
@@ -2666,6 +2717,48 @@ $userEmail = $_SESSION['user_email'] ?? '';
             }
 
             document.getElementById('detailContent').innerHTML = html;
+        }
+
+        function refreshIntegrationDetailAfterAction() {
+            if (selectedPracticeId) {
+                loadIntegrationsTab(selectedPracticeId);
+            }
+        }
+
+        function retryIntegrationFailures(connectionId) {
+            if (!confirm('Retry eligible failed integration events for this connection?\n\nEvents are requeued through the normal bounded worker pipeline; no upstream writes occur directly.')) return;
+            postJson('api/admin-practices.php?action=retry_integration_failed_events', {
+                connection_id: connectionId,
+                max: 50
+            })
+            .then(response => response.json().then(data => ({ response, data })))
+            .then(({ response, data }) => {
+                if (!response.ok || !data.success) {
+                    alert(data.message || 'Failed to retry integration events');
+                    return;
+                }
+                alert((data.requeued || 0) + ' event(s) requeued');
+                refreshIntegrationDetailAfterAction();
+            })
+            .catch(() => alert('Failed to retry integration events'));
+        }
+
+        function scheduleIntegrationReconciliation(connectionId, kind) {
+            if (!confirm('Schedule integration reconciliation for this connection?\n\nThe normal worker will resume durable reconciliation checkpoints. Historical cases excluded from automatic recovery remain untouched.')) return;
+            postJson('api/admin-practices.php?action=schedule_integration_reconciliation', {
+                connection_id: connectionId,
+                kind: kind || 'both'
+            })
+            .then(response => response.json().then(data => ({ response, data })))
+            .then(({ response, data }) => {
+                if (!response.ok || !data.success) {
+                    alert(data.message || 'Failed to schedule reconciliation');
+                    return;
+                }
+                alert('Reconciliation scheduled for the next worker pass');
+                refreshIntegrationDetailAfterAction();
+            })
+            .catch(() => alert('Failed to schedule reconciliation'));
         }
 
         // Ops-notification channel toggle for an integration connection.

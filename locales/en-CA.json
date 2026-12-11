@@ -1581,6 +1581,11 @@
                 "started": "Import started. Lab cases will be added in the background - you can keep working.",
                 "start_failed": "Unable to start the import. Please try again.",
                 "in_progress": "Import in progress...",
+                "preview_running": "Checking existing lab cases before import...",
+                "preview_ready": "Preview ready: {total} eligible, {existing} already in DentaTrak, {new} new, {completed} completed upstream, {duplicates} need review",
+                "confirm_import_action": "Import now",
+                "confirm_import_message": "The completed preview found {total} eligible Open Dental lab cases: {existing} already in DentaTrak, {new} new cases, {completed} completed upstream, and {duplicates} potential duplicates requiring review. Import them now?",
+                "confirming": "Confirm the completed preview before anything is imported.",
                 "summary": "{imported} imported, {existing} already in DentaTrak, {skipped} outside the selected period, {failed} failed",
                 "failed": "The last import could not finish. You can run it again."
             },
@@ -4266,6 +4271,8 @@
             "import_in_progress": "An import is already in progress for this integration.",
             "import_failed": "Unable to start the import. Please try again.",
             "import_started": "Import started. Existing lab cases will be added in the background.",
+            "import_preview_started": "Import preview started. DentaTrak is checking existing lab cases before anything is imported.",
+            "import_preview_incomplete": "The import preview is not complete yet. No cases can be imported until the preview finishes successfully.",
             "outbound": {
                 "timezone_required": "Choose the office timezone before enabling two-way sync.",
                 "enable_unhealthy": "The Open Dental connection could not be verified. Test the connection and try again.",

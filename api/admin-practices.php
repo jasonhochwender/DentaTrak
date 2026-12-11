@@ -530,6 +530,9 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         // the designated connection (counts/timestamps only).
         'notification_channel'    => $subscription['notification_channel'] ?? 'external',
         'delete_reconciliation'   => $subscription['delete_reconciliation'] ?? null,
+        'recovery'                => !empty($public['id'])
+            ? buildAdminIntegrationRecoveryDetail($pdo, (int)$public['id'], $practiceId)
+            : null,
         'connection'              => $public,
     ];
 }
@@ -548,6 +551,125 @@ function buildAdminIntegrationStatuses($pdo, int $practiceId, array $connectionR
     }
     if (!$out) {
         $out['_default'] = buildAdminIntegrationStatus($pdo, $practiceId, [], $entitled);
+    }
+    return $out;
+}
+
+/**
+ * PHI-free recovery/control projection for the super-admin integration tab.
+ * Everything is tenant-scoped by connection id and deliberately carries
+ * counts, opaque case/event ids, timestamps and action metadata only.
+ */
+function buildAdminIntegrationRecoveryDetail($pdo, int $connectionId, int $practiceId): array {
+    $out = [
+        'failed_events' => ['total' => 0, 'transient' => 0, 'permanent' => 0, 'auto_recovery_exhausted' => 0, 'oldest_at' => null],
+        'queue' => ['pending' => 0, 'processing' => 0, 'oldest_pending_at' => null],
+        'automatic_recovery' => ['attempts_7d' => 0, 'requeued_7d' => 0],
+        'field_conflicts' => ['open' => 0, 'resolved' => 0, 'recent' => []],
+        'recovery_history' => [],
+        'recommended_actions' => [],
+    ];
+    try {
+        if (apmTableExists($pdo, 'integration_external_events')) {
+            $stmt = $pdo->prepare("
+                SELECT COUNT(*) AS total,
+                       SUM(CASE WHEN failure_category IN ('network','timeout','server_error','rate_limited','econnector_offline') THEN 1 ELSE 0 END) transient_failures,
+                       SUM(CASE WHEN failure_category IS NULL OR failure_category NOT IN ('network','timeout','server_error','rate_limited','econnector_offline') THEN 1 ELSE 0 END) permanent_failures,
+                       SUM(CASE WHEN auto_recovery_count >= 2 THEN 1 ELSE 0 END) exhausted,
+                       MIN(processed_at) AS oldest_at
+                FROM integration_external_events
+                WHERE connection_id = :c AND status = 'failed'
+                  AND processed_at >= (NOW() - INTERVAL 30 DAY)
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $out['failed_events'] = [
+                'total' => (int)($row['total'] ?? 0),
+                'transient' => (int)($row['transient_failures'] ?? 0),
+                'permanent' => (int)($row['permanent_failures'] ?? 0),
+                'auto_recovery_exhausted' => (int)($row['exhausted'] ?? 0),
+                'oldest_at' => $row['oldest_at'] ?? null,
+            ];
+            $stmt = $pdo->prepare("
+                SELECT SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) pending,
+                       SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) processing,
+                       MIN(received_at) AS oldest_pending_at
+                FROM integration_external_events
+                WHERE connection_id = :c AND status IN ('received','processing')
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $out['queue'] = [
+                'pending' => (int)($row['pending'] ?? 0),
+                'processing' => (int)($row['processing'] ?? 0),
+                'oldest_pending_at' => $row['oldest_pending_at'] ?? null,
+            ];
+        }
+        if (apmTableExists($pdo, 'integration_recovery_actions')) {
+            $stmt = $pdo->prepare("
+                SELECT COUNT(*) FROM integration_recovery_actions
+                WHERE connection_id = :c AND action_type = 'automatic_event_recovery'
+                  AND created_at >= (NOW() - INTERVAL 7 DAY)
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            $attempts = (int)$stmt->fetchColumn();
+            $out['automatic_recovery'] = ['attempts_7d' => $attempts, 'requeued_7d' => $attempts];
+            $stmt = $pdo->prepare("
+                SELECT id, action_type, target_type, target_id, status, actor_type,
+                       actor_user_id, detail_json, created_at
+                FROM integration_recovery_actions
+                WHERE connection_id = :c
+                ORDER BY id DESC LIMIT 20
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $detail = json_decode((string)($row['detail_json'] ?? ''), true);
+                $out['recovery_history'][] = [
+                    'id' => (int)$row['id'],
+                    'action_type' => $row['action_type'],
+                    'target_type' => $row['target_type'],
+                    'target_id' => $row['target_id'],
+                    'status' => $row['status'],
+                    'actor_type' => $row['actor_type'],
+                    'actor_user_id' => $row['actor_user_id'] !== null ? (int)$row['actor_user_id'] : null,
+                    'count' => is_array($detail) && isset($detail['count']) ? (int)$detail['count'] : null,
+                    'created_at' => $row['created_at'],
+                ];
+            }
+        }
+        if (apmTableExists($pdo, 'integration_field_conflicts')) {
+            $stmt = $pdo->prepare("
+                SELECT status, COUNT(*) AS n FROM integration_field_conflicts
+                WHERE connection_id = :c GROUP BY status
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                if (($row['status'] ?? '') === 'open') $out['field_conflicts']['open'] = (int)$row['n'];
+                if (($row['status'] ?? '') === 'resolved') $out['field_conflicts']['resolved'] = (int)$row['n'];
+            }
+            $stmt = $pdo->prepare("
+                SELECT id, case_id, external_id, field_name, status, occurrence_count,
+                       first_seen_at, last_seen_at, resolved_at, resolution
+                FROM integration_field_conflicts
+                WHERE connection_id = :c
+                ORDER BY status = 'open' DESC, last_seen_at DESC LIMIT 20
+            ");
+            $stmt->execute([':c' => $connectionId]);
+            $out['field_conflicts']['recent'] = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        }
+
+        if ($out['failed_events']['total'] > 0) {
+            $out['recommended_actions'][] = 'retry_failed_events';
+        }
+        if ($out['queue']['pending'] > 0 || $out['queue']['processing'] > 0) {
+            $out['recommended_actions'][] = 'verify_event_worker';
+        }
+        if ($out['field_conflicts']['open'] > 0) {
+            $out['recommended_actions'][] = 'review_field_conflicts';
+        }
+        $out['recommended_actions'][] = 'schedule_reconciliation';
+    } catch (Throwable $e) {
+        error_log('[admin-practices] integration recovery detail failed: ' . substr($e->getMessage(), 0, 160));
     }
     return $out;
 }
@@ -1354,6 +1476,90 @@ function handlePostRequest($action) {
                 http_response_code(500);
                 echo json_encode(['success' => false, 'message' => 'Failed to deactivate practice']);
             }
+            break;
+
+        case 'retry_integration_failed_events':
+            // Tenant-scoped, audited operational recovery control. It only
+            // resurrects terminal failed rows through the existing bounded
+            // queue pipeline; no upstream writes, merges, deletions or case
+            // mutations happen here.
+            $connectionId = (int)($input['connection_id'] ?? 0);
+            $max = max(1, min(200, (int)($input['max'] ?? 50)));
+            if ($connectionId <= 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'connection_id is required']);
+                return;
+            }
+            $conn = IntegrationManager::findConnection($pdo, $connectionId);
+            if (!$conn) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Connection not found']);
+                return;
+            }
+            $result = IntegrationHealth::retryFailedEvents($pdo, $connectionId, $max);
+            IntegrationEvents::recordRecoveryAction($pdo, $connectionId, (int)$conn['practice_id'],
+                'admin_failed_events_retried', 'connection', (string)$connectionId, 'requeued',
+                'admin', (int)($_SESSION['db_user_id'] ?? 0), ['count' => (int)$result['requeued']]);
+            logAdminAction('integration_failed_events_retried', [
+                'connection_id' => $connectionId,
+                'practice_id' => (int)$conn['practice_id'],
+                'provider' => (string)($conn['provider'] ?? ''),
+                'requeued' => (int)$result['requeued'],
+                'max' => $max,
+            ]);
+            echo json_encode(['success' => true, 'message' => 'Eligible failed events requeued', 'requeued' => (int)$result['requeued']]);
+            break;
+
+        case 'schedule_integration_reconciliation':
+            // Safe reconciliation control: it only makes the next worker tick
+            // eligible to continue/start the durable sweeps. It never resets a
+            // scan in progress, imports historical cases, deletes local data,
+            // or performs upstream writes.
+            $connectionId = (int)($input['connection_id'] ?? 0);
+            $kind = (string)($input['kind'] ?? 'both');
+            if ($connectionId <= 0 || !in_array($kind, ['case', 'discovery', 'both'], true)) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'connection_id and kind (case|discovery|both) are required']);
+                return;
+            }
+            $conn = IntegrationManager::findConnection($pdo, $connectionId);
+            if (!$conn) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Connection not found']);
+                return;
+            }
+            $scheduled = [];
+            if ($kind === 'case' || $kind === 'both') {
+                IntegrationManager::patchConfigFields($pdo, $connectionId, 'case_reconcile', [
+                    'last_sweep_at' => null,
+                ]);
+                $scheduled[] = 'case';
+                IntegrationEvents::recordRecoveryAction($pdo, $connectionId, (int)$conn['practice_id'],
+                    'admin_case_reconciliation_scheduled', 'connection', (string)$connectionId, 'scheduled',
+                    'admin', (int)($_SESSION['db_user_id'] ?? 0));
+            }
+            if ($kind === 'discovery' || $kind === 'both') {
+                $cfg = json_decode((string)($conn['config_json'] ?? ''), true);
+                $disc = is_array($cfg['case_discovery'] ?? null) ? $cfg['case_discovery'] : [];
+                IntegrationManager::patchConfigFields($pdo, $connectionId, 'case_discovery', [
+                    'next_retry_at' => null,
+                    'last_tail_completed_at' => !empty($disc['scan_in_progress'])
+                        ? ($disc['last_tail_completed_at'] ?? null)
+                        : gmdate('Y-m-d H:i:s', time() - 86400),
+                ]);
+                $scheduled[] = 'discovery';
+                IntegrationEvents::recordRecoveryAction($pdo, $connectionId, (int)$conn['practice_id'],
+                    'admin_case_discovery_scheduled', 'connection', (string)$connectionId, 'scheduled',
+                    'admin', (int)($_SESSION['db_user_id'] ?? 0));
+            }
+            logAdminAction('integration_reconciliation_scheduled', [
+                'connection_id' => $connectionId,
+                'practice_id' => (int)$conn['practice_id'],
+                'provider' => (string)($conn['provider'] ?? ''),
+                'kind' => $kind,
+                'scheduled' => $scheduled,
+            ]);
+            echo json_encode(['success' => true, 'message' => 'Reconciliation scheduled for the next worker pass', 'scheduled' => $scheduled]);
             break;
 
         case 'set_integration_notification_channel':

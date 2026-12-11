@@ -103,7 +103,7 @@ assertEquals('label: unknown falls back to raw', 'Future Type X', getCaseTypeDis
 // main.php renders selects from the canonical source (no hardcoded lists)
 $mainSrc = file_get_contents(__DIR__ . '/../main.php');
 assertTrue('main.php: create form uses canonical renderer',
-    strpos($mainSrc, 'renderCaseTypeOptions(getAllKnownCaseTypes())') !== false);
+    strpos($mainSrc, 'renderCaseTypeOptions(getCreatableCaseTypes())') !== false);
 assertTrue('main.php: kanban filter uses canonical renderer',
     substr_count($mainSrc, 'renderCaseTypeOptions(getFilterableCaseTypes())') >= 2);
 assertTrue('main.php: no hardcoded Implant option remains',
@@ -443,13 +443,20 @@ assertEquals('import: dob imported', '1975-01-02', $decImport['patientDOB']);
 assertEquals('import: due date', '2026-05-01 00:00:00', $importedRow['due_date']);
 assertEquals('import: appointment date', '2026-04-28 14:00:00', $importedRow['patient_appointment_date']);
 
-// supporting entity mappings (metadata-only, internal_id NULL)
+// supporting entity mappings (metadata-only except hashed patient/provider
+// identity keys used by outbound creation; never raw PHI)
 $sup = [
     'patient' => '44', 'provider' => '2', 'laboratory' => '3', 'appointment' => '88',
 ];
 foreach ($sup as $etype => $eid) {
     $m = SyncEngine::findMapping($pdo, $connA, $etype, $eid);
-    assertTrue("import: {$etype} support mapping", $m !== null && $m['internal_id'] === null && $m['external_parent_id'] === '5001');
+    if ($etype === 'patient' || $etype === 'provider') {
+        assertTrue("import: {$etype} support mapping", $m !== null && $m['internal_type'] === 'local_key'
+            && is_string($m['internal_id']) && preg_match('/^(pat_[a-f0-9]{60}|prov_[a-f0-9]{59})$/', $m['internal_id']) === 1
+            && $m['external_parent_id'] === '5001', json_encode($m));
+    } else {
+        assertTrue("import: {$etype} support mapping", $m !== null && $m['internal_id'] === null && $m['external_parent_id'] === '5001');
+    }
 }
 
 // PHI-free persistence: mapping metadata + event row carry no patient data

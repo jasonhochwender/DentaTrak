@@ -1581,6 +1581,11 @@
                 "started": "가져오기가 시작되었습니다. 기공소 케이스가 백그라운드에서 추가됩니다. 계속 작업하셔도 됩니다.",
                 "start_failed": "가져오기를 시작할 수 없습니다. 다시 시도해 주세요.",
                 "in_progress": "가져오기 진행 중...",
+                "preview_running": "가져오기 전에 기존 기공소 케이스를 확인하는 중...",
+                "preview_ready": "미리보기 준비 완료: 대상 {total}건, 이미 DentaTrak에 있음 {existing}건, 신규 {new}건, Open Dental에서 완료됨 {completed}건, 검토 필요 {duplicates}건",
+                "confirm_import_action": "지금 가져오기",
+                "confirm_import_message": "완료된 미리보기에서 Open Dental 기공소 케이스 {total}건을 찾았습니다. 이미 DentaTrak에 있음 {existing}건, 신규 케이스 {new}건, Open Dental에서 완료됨 {completed}건, 검토가 필요한 잠재 중복 {duplicates}건입니다. 지금 가져오시겠습니까?",
+                "confirming": "케이스를 가져오기 전에 완료된 미리보기를 확인하세요.",
                 "summary": "가져옴 {imported}건, 이미 존재 {existing}건, 기간 외 {skipped}건, 실패 {failed}건",
                 "failed": "마지막 가져오기를 완료하지 못했습니다. 다시 실행할 수 있습니다."
             },
@@ -1716,7 +1721,7 @@
                 "import": "새로 가져오기",
                 "dismiss": "일치하지 않음",
                 "confirm_link": "Open Dental 레코드를 기존 케이스에 연결하시겠습니까? Open Dental 관리 데이터가 동기화되며 워크플로 데이터는 보존됩니다.",
-                "confirm_import": "Open Dental 레코드를 새 케이스로 가져오시겠습니까? 두 레코드가 모두 유지됩니다.",
+                "confirm_import": "Open Dental 기록을 새 케이스로 가져오시겠습니까? 두 기록이 모두 유지됩니다.",
                 "confirm_dismiss": "이 케이스를 일치하지 않음으로 표시하시겠습니까? 그러면 Open Dental 레코드가 정상적으로 가져와집니다."
             }
         }
@@ -4214,6 +4219,8 @@
             "import_in_progress": "이 연동에 대한 가져오기가 이미 진행 중입니다.",
             "import_failed": "가져오기를 시작할 수 없습니다. 다시 시도해 주세요.",
             "import_started": "가져오기가 시작되었습니다. 기존 기공소 케이스가 백그라운드에서 추가됩니다.",
+            "import_preview_started": "가져오기 미리보기가 시작되었습니다. DentaTrak이 케이스를 가져오기 전에 기존 기공소 케이스를 확인하고 있습니다.",
+            "import_preview_incomplete": "가져오기 미리보기가 아직 완료되지 않았습니다. 미리보기가 성공적으로 완료되어야 케이스를 가져올 수 있습니다.",
             "outbound": {
                 "timezone_required": "양방향 동기화를 활성화하기 전에 치과 시간대를 선택하세요.",
                 "enable_unhealthy": "Open Dental 연결을 확인할 수 없습니다. 연결을 테스트한 후 다시 시도하세요.",

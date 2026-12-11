@@ -26,6 +26,7 @@ require_once __DIR__ . '/case-activity-log.php';
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/security-headers.php';
 require_once __DIR__ . '/integrations/register-adapters.php';
+require_once __DIR__ . '/integrations/IntegrationAlerts.php';
 
 setApiSecurityHeaders();
 
@@ -121,6 +122,13 @@ try {
     }
 
     if ($action === 'check') {
+        if ($connection && !empty($res['identity_ambiguous']) && class_exists('IntegrationAlerts')) {
+            IntegrationAlerts::raise($pdo, (int)$connection['id'], (int)$currentPracticeId,
+                'patient_identity_ambiguity', IntegrationAlerts::SEVERITY_WARNING,
+                'Patient identity ambiguity requires review',
+                'An outbound case could not automatically resolve a unique upstream patient/provider identity; explicit review is required before synchronization.',
+                'Resolve duplicate upstream identity records or confirm the correct remote record deliberately in the send workflow.');
+        }
         $pickers = ($adapter && !empty($res['needs']))
             ? odSendPickers($adapter, $credentials, $res['needs'], $res)
             : [];
@@ -227,7 +235,9 @@ try {
         // lab is never silently taken from the connection default.
         IntegrationOutbound::persistCreateSelections($pdo, (int)$connection['id'], $caseId, (int)$currentPracticeId, $resolved);
         $res2 = IntegrationOutbound::resolveCaseCreate($pdo, (int)$currentPracticeId, $caseId,
-            $sel['laboratory_num'] > 0 ? $sel['laboratory_num'] : null);
+            $sel['laboratory_num'] > 0 ? $sel['laboratory_num'] : null,
+            $sel['pat_num'] > 0 ? $sel['pat_num'] : null,
+            $sel['prov_num'] > 0 ? $sel['prov_num'] : null);
         if (empty($res2['ok']) || empty($res2['payload'])) {
             echo json_encode(['success' => true, 'queued' => false,
                 'reason' => $res2['reason'] ?? 'needs_mapping',
