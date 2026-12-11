@@ -171,9 +171,11 @@ try {
     $oAll = req('GET', "{$baseUrl}/api/platform-admin-overview.php?include_hidden=1", [], $jar);
     $omAll = ($oAll['json']['metrics'] ?? []);
     assertTrue('overview include_hidden practices_total = all', ($omAll['practices_total'] ?? -1) === $totalPractices);
+    $caseScoped = $om['cases']['active'] ?? null;
+    $caseAll = $omAll['cases']['active'] ?? null;
     assertTrue('cases_active differs by exactly the hidden fixture case',
-        ($omAll['cases_active'] ?? 0) - ($om['cases_active'] ?? 0) === 1,
-        json_encode([$om['cases_active'] ?? null, $omAll['cases_active'] ?? null]));
+        is_int($caseScoped) && is_int($caseAll) && $caseAll - $caseScoped === 1,
+        json_encode([$caseScoped, $caseAll]));
     $storageAll = $omAll['storage']['practices'] ?? 0;
     $storageScoped = $om['storage']['practices'] ?? 0;
     assertTrue('storage practice count differs by the hidden fixture',
