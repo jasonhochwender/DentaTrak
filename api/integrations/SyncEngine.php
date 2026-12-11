@@ -56,6 +56,7 @@ class SyncEngine {
     public const RUN_STATUS_COMPLETED             = 'completed';
     public const RUN_STATUS_COMPLETED_WITH_ERRORS = 'completed_with_errors';
     public const RUN_STATUS_FAILED                = 'failed';
+    public const RUN_STATUS_AWAITING_CONFIRMATION = 'awaiting_confirmation';
 
     private const VALID_COUNTERS = [
         'cases_seen', 'cases_created', 'cases_updated', 'cases_skipped', 'errors_count',
@@ -101,20 +102,61 @@ class SyncEngine {
      * (e.g. "which external case does this DentaTrak case_id come from?").
      */
     public static function findMappingByInternalId(PDO $pdo, int $connectionId, string $entityType, string $internalId): ?array {
-        $stmt = $pdo->prepare("
+        $rows = self::findMappingsByInternalId($pdo, $connectionId, $entityType, $internalId, 1);
+        return $rows[0] ?? null;
+    }
+
+    /**
+     * Reverse lookup returning every row for a known internal record.
+     *
+     * The reverse index is deliberately non-unique: upstream systems can
+     * contain duplicate real-world entities (for example two patient rows
+     * with the same normalized identity). Callers making write decisions
+     * must use this method rather than the legacy LIMIT-1 convenience
+     * lookup whenever picking the wrong external entity would corrupt or
+     * misdirect data. Rows are ordered deterministically by mapping id so
+     * ambiguity detection itself is stable - never as license to choose
+     * the first row.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public static function findMappingsByInternalId(PDO $pdo, int $connectionId, string $entityType, string $internalId, ?int $limit = null): array {
+        $sql = "
             SELECT * FROM integration_entity_mappings
             WHERE connection_id = :connection_id
               AND entity_type = :entity_type
               AND internal_id = :internal_id
-            LIMIT 1
-        ");
+            ORDER BY id ASC
+        ";
+        if ($limit !== null && $limit > 0) {
+            $sql .= ' LIMIT ' . (int)$limit;
+        }
+        $stmt = $pdo->prepare($sql);
         $stmt->execute([
             ':connection_id' => $connectionId,
             ':entity_type'   => $entityType,
             ':internal_id'   => $internalId,
         ]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $row === false ? null : $row;
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Distinct external ids backing one internal reverse key. More than
+     * one value means the reverse key is ambiguous and must not drive an
+     * automatic write decision.
+     *
+     * @return array<int,string>
+     */
+    public static function distinctExternalIdsForInternalId(PDO $pdo, int $connectionId, string $entityType, string $internalId): array {
+        $rows = self::findMappingsByInternalId($pdo, $connectionId, $entityType, $internalId);
+        $ids = [];
+        foreach ($rows as $row) {
+            $externalId = (string)($row['external_id'] ?? '');
+            if ($externalId !== '') {
+                $ids[$externalId] = true;
+            }
+        }
+        return array_keys($ids);
     }
 
     /**
@@ -308,6 +350,18 @@ class SyncEngine {
             ':status_ok'     => self::RUN_STATUS_COMPLETED,
             ':cursor_end'    => $cursorEnd,
             ':id'            => $syncRunId,
+        ]);
+    }
+
+    /** Park a completed scan while awaiting explicit import confirmation. */
+    public static function markRunAwaitingConfirmation(PDO $pdo, int $syncRunId): void {
+        $pdo->prepare("
+            UPDATE integration_sync_runs
+            SET status = :status, finished_at = NULL
+            WHERE id = :id
+        ")->execute([
+            ':status' => self::RUN_STATUS_AWAITING_CONFIRMATION,
+            ':id' => $syncRunId,
         ]);
     }
 

@@ -275,11 +275,12 @@ $d = json_decode($r['body'], true);
 assertEquals('GET list succeeds for admin', 200, $r['code'], $r['body']);
 assertEquals('empty list before configure', 0, count($d['connections'] ?? []));
 
-// ---------------- Plan entitlement (Control and Scale) -----------------
-// PMS/scanner integration management is exclusive to Control and Scale,
-// except during eligible trials. Operate is a full-app plan but is not
-// integration-entitled.
-echo "--- plan entitlement (Control and Scale) ---\n";
+// ---------------- Plan entitlement (Control/Scale) ---------------------
+// PMS integration management is exclusive to Control and Scale under the
+// approved 2027 pricing model. Paid Operate is blocked; active trials,
+// billing-bypassed/grandfathered owners, Control and Scale remain entitled
+// through the shared hasIntegrationAccess gate.
+echo "--- plan entitlement (Control/Scale) ---\n";
 function setPlan(string $baseUrl, string $email, string $plan, string $status = 'active'): void {
     $r = httpPost("{$baseUrl}/api/test-helpers.php", [
         'action' => 'set_subscription_plan', 'email' => $email,
@@ -299,14 +300,8 @@ $d = json_decode($r['body'], true);
 assertEquals('operate: list blocked', 403, $r['code'], $r['body']);
 assertEquals('operate: error_code plan_required', 'plan_required', $d['error_code'] ?? null);
 
-setPlan($baseUrl, $emailA, 'control', 'active');
-$r = httpGet("{$baseUrl}/api/integrations.php?action=list", $cookieA);
-$d = json_decode($r['body'], true);
-assertEquals('control: list allowed', 200, $r['code'], $r['body']);
-
-// Actions now pass the plan gate and fail only on their own validation
-// (these connection ids do not exist for this practice -> 404, never 403
-// plan_required, and no side effects).
+// Every management action is blocked before connection lookup or side
+// effects while the practice is on paid Operate.
 $notFound = [
     'test_connection'  => ['action' => 'test_connection', 'connection_id' => 1],
     'subscribe'        => ['action' => 'subscribe', 'connection_id' => 1],
@@ -322,17 +317,17 @@ $notFound = [
 foreach ($notFound as $name => $payload) {
     $r = httpPost("{$baseUrl}/api/integrations.php", $payload, $cookieA, $csrfA['csrf']);
     $d = json_decode($r['body'], true);
-    assertEquals("control: {$name} not plan-blocked", 404, $r['code'], $r['body']);
-    assertTrue("control: {$name} no plan_required", ($d['error_code'] ?? null) !== 'plan_required');
+    assertEquals("operate: {$name} plan-blocked", 403, $r['code'], $r['body']);
+    assertEquals("operate: {$name} plan_required", 'plan_required', $d['error_code'] ?? null);
 }
 $connRows = $pdo->query("SELECT COUNT(*) FROM integration_connections WHERE practice_id = {$practiceA}")->fetchColumn();
-assertEquals('control: no connection created', 0, (int)$connRows);
+assertEquals('operate: no connection created', 0, (int)$connRows);
 
-// Card is not plan-locked for Control: no data-locked attribute, the
-// connect action renders.
+// Paid Operate renders the locked integration card rather than a connect
+// action; configuration is preserved but not usable after downgrade.
 $mainA = getCsrf($baseUrl, $cookieA);
-assertTrue('control: card NOT locked', strpos($mainA['html'], 'data-locked="true"') === false);
-assertTrue('control: connect button rendered', strpos($mainA['html'], 'integration-action-connect') !== false);
+assertTrue('operate: integration card marked locked', strpos($mainA['html'], 'data-locked="true"') !== false);
+assertTrue('operate: connect button not rendered', strpos($mainA['html'], 'integration-action-connect') === false);
 
 // A lapsed subscription still blocks every action with 403 plan_required
 // and renders the locked card.

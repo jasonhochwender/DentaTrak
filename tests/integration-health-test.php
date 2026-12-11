@@ -576,6 +576,50 @@ try {
     $st = $pdo->query("SELECT status, attempts FROM integration_external_events WHERE id={$fid}")->fetch(PDO::FETCH_ASSOC);
     ok('requeued event reset to received/0', $st && $st['status'] === 'received' && (int)$st['attempts'] === 0);
 
+    // --- B7b: bounded automatic recovery caps ---
+    // Six transient failures are eligible in principle, but one pass may
+    // resurrect at most five. Permanent/auth failures and rows already at
+    // the per-event cap are never automatically resurrected.
+    $autoIds = [];
+    for ($i = 1; $i <= 6; $i++) {
+        $pdo->prepare("INSERT INTO integration_external_events
+            (connection_id, provider_event_id, external_entity_type, external_entity_id, status, attempts, last_error, failure_category, auto_recovery_count, processed_at)
+            VALUES (:c, :pe, 'labcase', :ee, 'failed', 10, 'transient test', 'server_error', 0, NOW())")
+            ->execute([':c' => $cid, ':pe' => 'autorecover' . $i . ':' . bin2hex(random_bytes(4)), ':ee' => (string)(91000 + $i)]);
+        $autoIds[] = (int)$pdo->lastInsertId();
+    }
+    $pdo->prepare("INSERT INTO integration_external_events
+        (connection_id, provider_event_id, external_entity_type, external_entity_id, status, attempts, last_error, failure_category, auto_recovery_count, processed_at)
+        VALUES (:c, :pe, 'labcase', '91099', 'failed', 10, 'auth test', 'auth', 0, NOW())")
+        ->execute([':c' => $cid, ':pe' => 'autorecoverauth:' . bin2hex(random_bytes(4))]);
+    $authFailId = (int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO integration_external_events
+        (connection_id, provider_event_id, external_entity_type, external_entity_id, status, attempts, last_error, failure_category, auto_recovery_count, processed_at)
+        VALUES (:c, :pe, 'labcase', '91100', 'failed', 10, 'capped test', 'server_error', 2, NOW())")
+        ->execute([':c' => $cid, ':pe' => 'autorecovercap:' . bin2hex(random_bytes(4))]);
+    $cappedId = (int)$pdo->lastInsertId();
+    $autoOut = IntegrationHealth::autoRecoverEligibleEvents($pdo, $cid, $practiceId);
+    ok('automatic recovery pass bounded to five', ($autoOut['requeued'] ?? 0) === 5);
+    $receivedCount = (int)$pdo->query("SELECT COUNT(*) FROM integration_external_events WHERE id IN (" . implode(',', $autoIds) . ") AND status='received' AND auto_recovery_count=1")->fetchColumn();
+    ok('automatic recovery resurrects transient rows once', $receivedCount === 5);
+    $authRow = $pdo->query("SELECT status, auto_recovery_count FROM integration_external_events WHERE id={$authFailId}")->fetch(PDO::FETCH_ASSOC);
+    ok('automatic recovery never retries auth failures', $authRow && $authRow['status'] === 'failed' && (int)$authRow['auto_recovery_count'] === 0);
+    $capRow = $pdo->query("SELECT status, auto_recovery_count FROM integration_external_events WHERE id={$cappedId}")->fetch(PDO::FETCH_ASSOC);
+    ok('automatic recovery per-event cap enforced', $capRow && $capRow['status'] === 'failed' && (int)$capRow['auto_recovery_count'] === 2);
+
+    // Exhaustion is operationally visible and deduplicated. Evaluating the
+    // pipeline twice keeps one open alert while occurrence_count advances.
+    $eval = new ReflectionMethod('IntegrationHealth', 'evaluateEventPipeline');
+    $eval->setAccessible(true);
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $exAlert = $pdo->query("SELECT status, occurrence_count FROM integration_admin_alerts WHERE connection_id={$cid} AND alert_type='automatic_recovery_exhausted' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    ok('recovery exhaustion alert raised', ($exAlert['status'] ?? '') === 'open');
+    ok('recovery exhaustion alert deduplicated', (int)($exAlert['occurrence_count'] ?? 0) >= 2);
+    $alertRows = (int)$pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cid} AND alert_type='automatic_recovery_exhausted' AND status IN ('open','acknowledged')")->fetchColumn();
+    ok('recovery exhaustion remains one open alert row', $alertRows === 1);
+    $pdo->exec("DELETE FROM integration_external_events WHERE connection_id={$cid} AND provider_event_id LIKE 'autorecover%'");
+
     // --- B8b: appointment-date keep-on-absent policy ---
     // updateCaseFromCanonical is private; drive it via reflection with real
     // case/mapping/event fixtures. Fixture helper creates all three rows.
@@ -693,7 +737,8 @@ try {
         $cid = (int)$fixtureIds['connection'];
         foreach (['integration_subscription_health', 'integration_admin_alerts',
                   'integration_reconciliation_candidates', 'integration_entity_mappings',
-                  'integration_external_events', 'integration_credentials'] as $t) {
+                  'integration_external_events', 'integration_credentials',
+                  'integration_recovery_actions', 'integration_field_conflicts'] as $t) {
             try {
                 $pdo->exec("DELETE FROM {$t} WHERE connection_id = {$cid}");
             } catch (Throwable $e) { /* table may not exist in older schema */ }

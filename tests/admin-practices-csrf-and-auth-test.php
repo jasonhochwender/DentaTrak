@@ -298,6 +298,9 @@ try {
         ['action' => 'delete', 'body' => ['practice_id' => $practiceId, 'confirm' => true]],
         ['action' => 'send_email', 'body' => ['practice_id' => $practiceId, 'user_id' => 1, 'email_type' => 'trial_reminder']],
         ['action' => 'extend_trial', 'body' => ['practice_id' => $practiceId, 'extension_months' => 1, 'send_email' => false]],
+        ['action' => 'set_integration_notification_channel', 'body' => ['connection_id' => 999999, 'channel' => 'internal']],
+        ['action' => 'retry_integration_failed_events', 'body' => ['connection_id' => 999999]],
+        ['action' => 'schedule_integration_reconciliation', 'body' => ['connection_id' => 999999, 'kind' => 'both']],
     ];
 
     foreach ($actions as $a) {
@@ -431,6 +434,45 @@ try {
         assertTrue('devtools: no callback token field', strpos($r['body'], 'callback_token') === false);
         assertTrue('devtools: no config_json internals', strpos($r['body'], 'config_json') === false);
 
+        // Lazy detail payload exposes PHI-free recovery visibility.
+        $detail = httpGet("{$baseUrl}/api/admin-practices.php?action=integration_detail&practice_id={$practiceId}", $cookie);
+        assertEquals('integration detail returns 200', 200, $detail['code'], $detail['body']);
+        $detailData = json_decode($detail['body'], true);
+        $detailOd = $detailData['providers']['open_dental'] ?? [];
+        assertTrue('integration detail includes recovery visibility', isset($detailOd['recovery']));
+        assertTrue('integration detail includes failed-event counts', isset($detailOd['recovery']['failed_events']['total']));
+        assertTrue('integration detail includes queue counts', isset($detailOd['recovery']['queue']['pending']));
+        assertTrue('integration detail includes recommended actions', !empty($detailOd['recovery']['recommended_actions']));
+
+        // Valid CSRF recovery controls are tenant-scoped, audited and idempotent.
+        $pdo->exec("UPDATE integration_external_events SET status='failed', processed_at=NOW() WHERE connection_id={$admConnId}");
+        $retry = httpPost("{$baseUrl}/api/admin-practices.php?action=retry_integration_failed_events", [
+            'connection_id' => $admConnId,
+            'csrf_token' => $csrf,
+        ], $cookie);
+        assertEquals('manual recovery retry returns 200', 200, $retry['code'], $retry['body']);
+        $retryData = json_decode($retry['body'], true);
+        assertTrue('manual recovery retry reports count', (int)($retryData['requeued'] ?? 0) >= 1, $retry['body']);
+        $eventStatus = (string)$pdo->query("SELECT status FROM integration_external_events WHERE connection_id={$admConnId} ORDER BY id DESC LIMIT 1")->fetchColumn();
+        assertEquals('manual recovery retry requeues event', 'received', $eventStatus);
+        $retryAgain = httpPost("{$baseUrl}/api/admin-practices.php?action=retry_integration_failed_events", [
+            'connection_id' => $admConnId,
+            'csrf_token' => $csrf,
+        ], $cookie);
+        $retryAgainData = json_decode($retryAgain['body'], true);
+        assertEquals('manual recovery retry is idempotent', 0, (int)($retryAgainData['requeued'] ?? -1));
+
+        $schedule = httpPost("{$baseUrl}/api/admin-practices.php?action=schedule_integration_reconciliation", [
+            'connection_id' => $admConnId,
+            'kind' => 'both',
+            'csrf_token' => $csrf,
+        ], $cookie);
+        assertEquals('schedule reconciliation returns 200', 200, $schedule['code'], $schedule['body']);
+        $connCfg = json_decode((string)$pdo->query("SELECT config_json FROM integration_connections WHERE id={$admConnId}")->fetchColumn(), true);
+        assertTrue('schedule reconciliation clears discovery backoff', empty($connCfg['case_discovery']['next_retry_at']));
+        assertTrue('schedule reconciliation makes discovery eligible', !empty($connCfg['case_discovery']['last_tail_completed_at']));
+        assertTrue('schedule reconciliation clears case-sweep freshness', empty($connCfg['case_reconcile']['last_sweep_at']));
+
         // Downgrade to paid Operate -> not available on plan (data survives).
         httpPost("{$baseUrl}/api/test-helpers.php", [
             'action' => 'set_subscription_plan', 'email' => $email,
@@ -453,6 +495,7 @@ try {
         if ($admConnId !== null) {
             $pdo->exec("DELETE FROM integration_entity_mappings WHERE connection_id={$admConnId}");
             $pdo->exec("DELETE FROM integration_external_events WHERE connection_id={$admConnId}");
+            try { $pdo->exec("DELETE FROM integration_recovery_actions WHERE connection_id={$admConnId}"); } catch (Throwable $e) {}
             $pdo->exec("DELETE FROM integration_credentials WHERE connection_id={$admConnId}");
             $pdo->exec("DELETE FROM integration_connections WHERE id={$admConnId}");
         }

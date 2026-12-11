@@ -180,9 +180,10 @@ class IntegrationOutbound {
     }
 
     /**
-     * Practice-level integration entitlement for enqueue paths. Any active
-     * plan qualifies (GA) - this is hasIntegrationAccess, not the
-     * Control-tier hasControlAccess gate Lab Insights uses. A transient
+     * Practice-level integration entitlement for enqueue paths. This is the
+     * shared Control/Scale integration gate (with trial and legitimate
+     * billing-bypass/grandfathered access preserved by hasIntegrationAccess).
+     * A transient
      * evaluation failure returns true: the worker re-checks authoritatively
      * at write time, so a dropped subscription lookup can never silently
      * enable writes and a queue row can be re-evaluated rather than lost.
@@ -552,7 +553,7 @@ class IntegrationOutbound {
      *        visible, confirmable choice: a configured default is only a
      *        suggestion and never silently satisfies the requirement.
      */
-    public static function resolveCaseCreate(PDO $pdo, int $practiceId, string $caseId, ?int $confirmedLabNum = null): array {
+    public static function resolveCaseCreate(PDO $pdo, int $practiceId, string $caseId, ?int $confirmedLabNum = null, ?int $confirmedPatNum = null, ?int $confirmedProvNum = null): array {
         if (!self::featureEnabled()) {
             return ['ok' => false, 'reason' => 'flag_off', 'state' => 'unavailable', 'needs' => []];
         }
@@ -609,11 +610,26 @@ class IntegrationOutbound {
         $connId = (int)$connection['id'];
         $resolved = [];
 
+        // Patient/provider identity keys are reverse lookups across a
+        // non-unique index. Open Dental can legitimately contain duplicate
+        // person rows with the same normalized demographic identity. When
+        // that happens, LIMIT-1 resolution is nondeterministic and an
+        // outbound create could be written under the wrong upstream
+        // patient. Automatic resolution therefore fails closed: ambiguous
+        // keys always fall back to an explicit, remotely verified picker
+        // selection. A caller-confirmed id is accepted only after the API
+        // endpoint has verified that id against the remote system.
         $patKey = self::localPatientKey($first, $last, $dob);
-        if ($patKey !== null) {
-            $pm = SyncEngine::findMappingByInternalId($pdo, $connId, SyncEngine::ENTITY_PATIENT, $patKey);
-            if ($pm && !empty($pm['external_id'])) {
-                $resolved['pat_num'] = (int)$pm['external_id'];
+        if ($confirmedPatNum !== null && $confirmedPatNum > 0) {
+            $resolved['pat_num'] = $confirmedPatNum;
+        } elseif ($patKey !== null) {
+            $patExternalIds = SyncEngine::distinctExternalIdsForInternalId(
+                $pdo, $connId, SyncEngine::ENTITY_PATIENT, $patKey);
+            if (count($patExternalIds) === 1) {
+                $resolved['pat_num'] = (int)$patExternalIds[0];
+            } elseif (count($patExternalIds) > 1) {
+                $out['identity_ambiguous'][] = 'patient';
+                $out['identity_ambiguity_counts']['patient'] = count($patExternalIds);
             }
         }
         if (empty($resolved['pat_num'])) {
@@ -622,10 +638,16 @@ class IntegrationOutbound {
         }
 
         $provKey = self::localProviderKey($dentist);
-        if ($provKey !== null) {
-            $vm = SyncEngine::findMappingByInternalId($pdo, $connId, SyncEngine::ENTITY_PROVIDER, $provKey);
-            if ($vm && !empty($vm['external_id'])) {
-                $resolved['prov_num'] = (int)$vm['external_id'];
+        if ($confirmedProvNum !== null && $confirmedProvNum > 0) {
+            $resolved['prov_num'] = $confirmedProvNum;
+        } elseif ($provKey !== null) {
+            $provExternalIds = SyncEngine::distinctExternalIdsForInternalId(
+                $pdo, $connId, SyncEngine::ENTITY_PROVIDER, $provKey);
+            if (count($provExternalIds) === 1) {
+                $resolved['prov_num'] = (int)$provExternalIds[0];
+            } elseif (count($provExternalIds) > 1) {
+                $out['identity_ambiguous'][] = 'provider';
+                $out['identity_ambiguity_counts']['provider'] = count($provExternalIds);
             }
         }
         if (empty($resolved['prov_num'])) {
@@ -736,7 +758,18 @@ class IntegrationOutbound {
                         $pdo, $connectionId, SyncEngine::ENTITY_PATIENT, (string)$sel['pat_num'],
                         null, null, null);
                     if (empty($res['mapping']['internal_id'])) {
-                        SyncEngine::attachInternalId($pdo, (int)$res['mapping']['id'], 'local_key', $key);
+                        // Never widen an existing ambiguity: when another
+                        // upstream patient row already owns this local key,
+                        // leave the manually selected row unkeyed. The
+                        // current create still uses the explicitly verified
+                        // PatNum, but future automatic resolution must keep
+                        // failing closed until the upstream duplicate is
+                        // resolved outside DentaTrak.
+                        $existing = SyncEngine::distinctExternalIdsForInternalId(
+                            $pdo, $connectionId, SyncEngine::ENTITY_PATIENT, $key);
+                        if ($existing === []) {
+                            SyncEngine::attachInternalId($pdo, (int)$res['mapping']['id'], 'local_key', $key);
+                        }
                     }
                 } catch (Throwable $e) { /* best-effort */ }
             }
@@ -749,7 +782,11 @@ class IntegrationOutbound {
                         $pdo, $connectionId, SyncEngine::ENTITY_PROVIDER, (string)$sel['prov_num'],
                         null, null, null);
                     if (empty($res['mapping']['internal_id'])) {
-                        SyncEngine::attachInternalId($pdo, (int)$res['mapping']['id'], 'local_key', $key);
+                        $existing = SyncEngine::distinctExternalIdsForInternalId(
+                            $pdo, $connectionId, SyncEngine::ENTITY_PROVIDER, $key);
+                        if ($existing === []) {
+                            SyncEngine::attachInternalId($pdo, (int)$res['mapping']['id'], 'local_key', $key);
+                        }
                     }
                 } catch (Throwable $e) { /* best-effort */ }
             }

@@ -1675,6 +1675,8 @@
             "import_in_progress": "Für diese Integration läuft bereits ein Import.",
             "import_failed": "Der Import konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
             "import_started": "Import gestartet. Bestehende Laborfälle werden im Hintergrund hinzugefügt.",
+            "import_preview_started": "Importvorschau gestartet. DentaTrak prüft vorhandene Laborfälle, bevor etwas importiert wird.",
+            "import_preview_incomplete": "Die Importvorschau ist noch nicht abgeschlossen. Fälle können erst importiert werden, wenn die Vorschau erfolgreich abgeschlossen ist.",
             "outbound": {
                 "timezone_required": "Wählen Sie die Praxis-Zeitzone, bevor Sie die Zwei-Wege-Synchronisation aktivieren.",
                 "enable_unhealthy": "Die Open-Dental-Verbindung konnte nicht verifiziert werden. Testen Sie die Verbindung und versuchen Sie es erneut.",
@@ -3243,6 +3245,11 @@
                 "started": "Import gestartet. Laborfälle werden im Hintergrund hinzugefügt – Sie können weiterarbeiten.",
                 "start_failed": "Der Import konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
                 "in_progress": "Import läuft...",
+                "preview_running": "Vorhandene Laborfälle werden vor dem Import geprüft...",
+                "preview_ready": "Vorschau bereit: {total} geeignet, {existing} bereits in DentaTrak, {new} neu, {completed} in Open Dental abgeschlossen, {duplicates} müssen geprüft werden",
+                "confirm_import_action": "Jetzt importieren",
+                "confirm_import_message": "Die abgeschlossene Vorschau hat {total} geeignete Open-Dental-Laborfälle gefunden: {existing} bereits in DentaTrak, {new} neue Fälle, {completed} in Open Dental abgeschlossen und {duplicates} mögliche Duplikate, die geprüft werden müssen. Jetzt importieren?",
+                "confirming": "Bestätigen Sie die abgeschlossene Vorschau, bevor etwas importiert wird.",
                 "summary": "{imported} importiert, {existing} bereits in DentaTrak, {skipped} außerhalb des ausgewählten Zeitraums, {failed} fehlgeschlagen",
                 "failed": "Der letzte Import konnte nicht abgeschlossen werden. Sie können ihn erneut ausführen."
             },

@@ -19,6 +19,8 @@ require_once __DIR__ . '/queue-worker-auth.php';
 require_once __DIR__ . '/integrations/IntegrationEvents.php';
 require_once __DIR__ . '/integrations/IntegrationHealth.php';
 require_once __DIR__ . '/integrations/IntegrationDeleteReconcile.php';
+require_once __DIR__ . '/integrations/IntegrationCaseReconcile.php';
+require_once __DIR__ . '/integrations/IntegrationCaseDiscovery.php';
 require_once __DIR__ . '/integrations/IntegrationOutbound.php';
 require_once __DIR__ . '/integrations/register-adapters.php';
 require_once __DIR__ . '/integrations/dscore/DsCoreAuthService.php';
@@ -90,6 +92,26 @@ try {
         }
     }
 
+    $caseReconcile = null;
+    if (isFeatureEnabled('INTEGRATION_CASE_RECONCILE')) {
+        try {
+            $caseReconcile = IntegrationCaseReconcile::processDue($pdo);
+        } catch (Throwable $e) {
+            error_log('[integration-event-worker] Case reconciliation pass failed: ' . $e->getMessage());
+            $caseReconcile = ['error' => true];
+        }
+    }
+
+    $caseDiscovery = null;
+    if (isFeatureEnabled('INTEGRATION_CASE_DISCOVERY')) {
+        try {
+            $caseDiscovery = IntegrationCaseDiscovery::processDue($pdo);
+        } catch (Throwable $e) {
+            error_log('[integration-event-worker] Case discovery pass failed: ' . $e->getMessage());
+            $caseDiscovery = ['error' => true];
+        }
+    }
+
     // DS Core token maintenance: refresh access tokens entering the safety
     // margin even when no scan activity is happening. Behind the same
     // per-minute schedule; gated by DS_CORE_CONNECT so it is inert until
@@ -145,6 +167,12 @@ try {
     }
     if ($reconcile !== null) {
         $out['delete_reconcile'] = $reconcile;
+    }
+    if ($caseReconcile !== null) {
+        $out['case_reconcile'] = $caseReconcile;
+    }
+    if ($caseDiscovery !== null) {
+        $out['case_discovery'] = $caseDiscovery;
     }
     if ($dscore !== null) {
         $out['dscore'] = $dscore;

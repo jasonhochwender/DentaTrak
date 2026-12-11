@@ -843,11 +843,43 @@ if ($action === 'import_existing') {
         integrationsFail(502, t('api.integrations.import_failed'));
     }
 
-    logIntegrationAdminAction($userId, 'integration_backfill_started', $currentPracticeId, $connection['provider'], $connectionId);
+    logIntegrationAdminAction($userId, 'integration_backfill_preview_started', $currentPracticeId, $connection['provider'], $connectionId);
+
+    echo json_encode([
+        'success'    => true,
+        'message'    => t('api.integrations.import_preview_started'),
+        'connection' => IntegrationManager::toPublicConnection($pdo, IntegrationManager::findConnection($pdo, $connectionId)),
+    ]);
+    exit;
+}
+
+// -------------------------------------------------------------------------
+// POST confirm_import: explicit authorization to import the rows accounted
+// for by a COMPLETED read-only preview. This is intentionally a separate
+// action: scan completion alone never imports, and an incomplete or failed
+// scan can never be confirmed. The operation is idempotent because both the
+// event dedup keys and case mappings are exact-once.
+// -------------------------------------------------------------------------
+if ($action === 'confirm_import') {
+    $connectionId = (int)($body['connection_id'] ?? 0);
+    $connection = IntegrationManager::getConnectionForPractice($pdo, $currentPracticeId, $connectionId);
+    if (!$connection) {
+        integrationsFail(404, t('api.integrations.not_found'));
+    }
+    if ($connection['status'] !== 'active') {
+        integrationsFail(409, t('api.integrations.import_needs_active'));
+    }
+
+    $result = IntegrationEvents::confirmBackfill($pdo, $connection, $userId !== null ? (int)$userId : null);
+    logIntegrationAdminAction($userId, 'integration_backfill_confirmed', $currentPracticeId, $connection['provider'], $connectionId);
+    if (empty($result['success'])) {
+        integrationsFail(409, t('api.integrations.import_preview_incomplete'), 'preview_incomplete');
+    }
 
     echo json_encode([
         'success'    => true,
         'message'    => t('api.integrations.import_started'),
+        'queued'     => (int)($result['queued'] ?? 0),
         'connection' => IntegrationManager::toPublicConnection($pdo, IntegrationManager::findConnection($pdo, $connectionId)),
     ]);
     exit;
