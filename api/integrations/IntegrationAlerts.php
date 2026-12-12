@@ -15,8 +15,9 @@
  *    tagged [IntegrationAlert]. That marker is the documented hook for a
  *    Cloud Logging -> alert-policy pipeline (see
  *    docs/cloud-armor-monitoring.md); dedup means the log line is emitted
- *    at open, at most once per cooldown window while still open, and at
- *    resolution/recovery.
+ *    at open, on recurrence ONLY when the condition materially changed
+ *    (severity escalation or changed content - never merely because time
+ *    passed), and at resolution/recovery.
  *  - Recovery emits a dedicated info-level alert type
  *    (subscription_recovered etc.) that is created already resolved: the
  *    record exists for audit/reporting and the log marker exists for the
@@ -54,8 +55,22 @@ class IntegrationAlerts {
     // match the suppressed tag.
     const MARKER_TAG_SUPPRESSED  = '[IntegrationSuppressedAlert]';
 
-    /** Re-emit the log marker for a still-open alert at most this often. */
+    /**
+     * Rate limit for recurrence re-emission. Re-emission additionally
+     * requires a material change (severity escalation or a changed
+     * message); an unchanged condition never re-emits, so known/steady
+     * problems do not produce repeated notifications.
+     */
     const LOG_COOLDOWN_SECONDS = 21600; // 6h
+
+    /** Severity ordering for escalation detection. */
+    private static function severityRank(string $severity): int {
+        switch ($severity) {
+            case self::SEVERITY_CRITICAL: return 2;
+            case self::SEVERITY_WARNING:  return 1;
+            default:                      return 0;
+        }
+    }
 
     /** Per-request cache for notificationPolicy()/alertContext(). */
     private static array $alertContextCache = [];
@@ -122,7 +137,7 @@ class IntegrationAlerts {
                                  array $context = []): array {
         $ctx = self::alertContext($pdo, $connectionId, $practiceId);
         $stmt = $pdo->prepare("
-            SELECT id, occurrence_count, cooldown_until FROM integration_admin_alerts
+            SELECT id, occurrence_count, cooldown_until, severity, message FROM integration_admin_alerts
             WHERE connection_id = :c AND alert_type = :t AND status IN ('open','acknowledged')
             ORDER BY id DESC LIMIT 1
         ");
@@ -141,9 +156,18 @@ class IntegrationAlerts {
                 ':s'  => $severity,
                 ':id' => (int)$existing['id'],
             ]);
+            // Re-notify ONLY on material change - never for an unchanged
+            // condition. Escalation to a higher severity or a changed
+            // message (e.g. more reconciliation candidates or field
+            // conflicts) is material; mere passage of time is not.
+            // Acknowledged rows follow the same rule, so reviewed
+            // conditions stay silent until something genuinely changes.
+            $escalated = self::severityRank($severity)
+                > self::severityRank((string)($existing['severity'] ?? self::SEVERITY_INFO));
+            $messageChanged = substr($message, 0, 1000) !== (string)($existing['message'] ?? '');
             $inCooldown = !empty($existing['cooldown_until'])
                 && strtotime((string)$existing['cooldown_until']) > time();
-            if (!$inCooldown) {
+            if (($escalated || $messageChanged) && !$inCooldown) {
                 $pdo->prepare("UPDATE integration_admin_alerts SET cooldown_until = DATE_ADD(NOW(), INTERVAL :s SECOND) WHERE id = :id")
                     ->execute([':s' => self::LOG_COOLDOWN_SECONDS, ':id' => (int)$existing['id']]);
                 self::emitMarker($alertType, $severity, $connectionId, $practiceId,

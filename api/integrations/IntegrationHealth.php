@@ -334,7 +334,7 @@ class IntegrationHealth {
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                     self::ALERT_CHECK_FAILING, $severity,
                     'Integration health check failing',
-                    'Remote Open Dental API could not be verified for ' . $failures . ' consecutive checks.',
+                    'Remote Open Dental API could not be verified in repeated consecutive checks.',
                     'Verify outbound connectivity and credentials; inspect the Open Dental API status.',
                     [
                         'category'    => $checkError instanceof OpenDentalApiException
@@ -812,8 +812,9 @@ class IntegrationHealth {
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                     self::ALERT_EVENTS_FAILING, IntegrationAlerts::SEVERITY_CRITICAL,
                     'Event processing repeatedly failing',
-                    $failedCount . ' integration events failed within the last ' . self::EVENT_FAILURE_WINDOW_MINUTES . ' minutes.',
-                    'Inspect failed events and the provider API; retry after resolving the cause.');
+                    'Integration events are repeatedly failing within a ' . self::EVENT_FAILURE_WINDOW_MINUTES . '-minute window.',
+                    'Inspect failed events and the provider API; retry after resolving the cause.',
+                    ['consecutive' => $failedCount]);
             } else {
                 self::resolveWithRecovery($pdo, $connectionId, $practiceId,
                     self::ALERT_EVENTS_FAILING,
@@ -832,8 +833,9 @@ class IntegrationHealth {
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                     self::ALERT_QUEUE_BACKLOG, IntegrationAlerts::SEVERITY_WARNING,
                     'Integration event backlog',
-                    $backlogCount . ' event(s) have been pending for over ' . self::QUEUE_BACKLOG_MINUTES . ' minutes.',
-                    'Verify the event worker scheduler is running and the connection is entitled.');
+                    'Integration events have been pending for over ' . self::QUEUE_BACKLOG_MINUTES . ' minutes.',
+                    'Verify the event worker scheduler is running and the connection is entitled.',
+                    ['consecutive' => $backlogCount]);
             } else {
                 self::resolveWithRecovery($pdo, $connectionId, $practiceId,
                     self::ALERT_QUEUE_BACKLOG,

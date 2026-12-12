@@ -247,6 +247,50 @@ try {
     $occ = $pdo->query("SELECT occurrence_count FROM integration_admin_alerts WHERE connection_id={$cid2} AND alert_type='test_type2'")->fetchColumn();
     ok('repeated raise dedups to one row', (int)$n === 1 && (int)$occ === 2);
 
+    // Notification materiality: an unchanged recurrence never re-emits,
+    // even after the cooldown expires; material changes do re-emit.
+    $hasMarker = function (string $file): bool {
+        foreach (markerLines($file) as $l) {
+            if (strpos($l, '[IntegrationAlert]') !== false) return true;
+        }
+        return false;
+    };
+    // Force cooldown expiry, then re-raise the IDENTICAL condition.
+    $pdo->exec("UPDATE integration_admin_alerts SET cooldown_until = NULL WHERE connection_id={$cid2}");
+    markerReset($logFile);
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'critical', 'Cust alert', 'Body2');
+    ok('unchanged recurrence stays silent after cooldown expiry', !$hasMarker($logFile));
+
+    // Material change: a different message (e.g. count grew) re-emits.
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'critical', 'Cust alert', 'Body2 - now 3 item(s)');
+    ok('changed recurrence content re-emits', $hasMarker($logFile));
+
+    // After that emission the cooldown is re-armed; clearing it and
+    // re-raising identical content must stay silent again.
+    $pdo->exec("UPDATE integration_admin_alerts SET cooldown_until = NULL WHERE connection_id={$cid2}");
+    markerReset($logFile);
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'critical', 'Cust alert', 'Body2 - now 3 item(s)');
+    ok('steady worsened state does not keep re-emitting', !$hasMarker($logFile));
+
+    // Severity escalation with unchanged message is material.
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'info', 'Cust alert', 'Body2 - now 3 item(s)');
+    markerReset($logFile);
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'warning', 'Cust alert', 'Body2 - now 3 item(s)');
+    ok('severity escalation re-emits even with unchanged message', $hasMarker($logFile));
+
+    // Acknowledged alerts follow the same rule: silent while unchanged,
+    // still notified when the condition materially changes.
+    $pdo->exec("UPDATE integration_admin_alerts SET status = 'acknowledged', cooldown_until = NULL WHERE connection_id={$cid2}");
+    markerReset($logFile);
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'warning', 'Cust alert', 'Body2 - now 3 item(s)');
+    ok('acknowledged unchanged condition stays silent', !$hasMarker($logFile));
+    IntegrationAlerts::raise($pdo, $cid2, $practiceId, 'test_type2', 'warning', 'Cust alert', 'Body2 - now 4 item(s)');
+    ok('acknowledged material change still notifies', $hasMarker($logFile));
+    $n2 = $pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cid2} AND alert_type='test_type2'")->fetchColumn();
+    ok('acknowledged recurrence still dedups to one row', (int)$n2 === 1);
+    // restore open status for any later use
+    $pdo->exec("UPDATE integration_admin_alerts SET status = 'open' WHERE connection_id={$cid2}");
+
     // --- B2: deletion reconciliation ---
     $cidR = fxConnection($pdo, $practiceId, 'open_dental', []);
     $fx['connections'][] = $cidR;
