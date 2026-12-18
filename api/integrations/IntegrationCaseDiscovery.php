@@ -23,6 +23,12 @@ class IntegrationCaseDiscovery {
     const DEFAULT_INTERVAL_SECONDS = 900;       // 15m tail checks
     const DEFAULT_FULL_REFRESH_SECONDS = 604800; // 7d full validation
     const DEFAULT_TAIL_OVERLAP_ROWS = 500;
+    // Alerting baseline: upstream interruptions are routine (office-hours
+    // eConnector behavior, vendor API instability) and the durable checkpoint
+    // design already rides through them, so transient interruptions are not
+    // alertable. The safety net is only genuinely degraded when NO scan has
+    // completed for a sustained period spanning normal business cycles.
+    const DEFAULT_ALERT_AFTER_SECONDS = 172800; // 48h without scan completion
 
     private static function config(array $connection): array {
         $cfg = json_decode((string)($connection['config_json'] ?? ''), true);
@@ -46,6 +52,32 @@ class IntegrationCaseDiscovery {
         ");
         $stmt->execute([':c' => $connectionId, ':e' => $externalId]);
         return (bool)$stmt->fetchColumn();
+    }
+
+    /**
+     * Decide whether an interrupted scan justifies the discovery-failing
+     * alert. Transient upstream interruptions are expected and self-healing
+     * (the scan resumes from its durable checkpoint), so the alert is only
+     * due when no scan has completed successfully within the sustained
+     * window. Connections that never completed a scan fall back to their
+     * activation time as the baseline; an unreadable baseline fails toward
+     * visibility rather than silence. The message content must stay free of
+     * volatile durations so deduplicated open alerts compare unchanged.
+     */
+    public static function sustainedFailureAlertDue(?string $lastCompletionAt, ?string $connectionCreatedAt,
+                                                    int $consecutiveFailures, int $now, int $alertAfterSec): bool {
+        if ($consecutiveFailures < 3) {
+            return false;
+        }
+        $basis = trim((string)$lastCompletionAt);
+        if ($basis === '') {
+            $basis = trim((string)$connectionCreatedAt);
+        }
+        $basisTs = $basis !== '' ? (strtotime($basis) ?: 0) : 0;
+        if ($basisTs <= 0) {
+            return true;
+        }
+        return ($now - $basisTs) >= $alertAfterSec;
     }
 
     /**
@@ -265,11 +297,12 @@ class IntegrationCaseDiscovery {
                 ]);
                 IntegrationEvents::recordRecoveryAction($pdo, $connectionId, $practiceId,
                     'incremental_discovery_scan_interrupted', 'connection', (string)$connectionId, 'retry_scheduled');
-                if ($failures >= 3) {
+                $alertAfterSec = max(21600, min(604800, (int)(getenv('INTEGRATION_DISCOVERY_ALERT_AFTER_SEC') ?: self::DEFAULT_ALERT_AFTER_SECONDS)));
+                if (self::sustainedFailureAlertDue($cfg['last_tail_completed_at'] ?? null, $connection['created_at'] ?? null, $failures, time(), $alertAfterSec)) {
                     IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                         IntegrationHealth::ALERT_DISCOVERY_FAILING, IntegrationAlerts::SEVERITY_WARNING,
-                        'Incremental case discovery repeatedly interrupted',
-                        'The durable post-activation discovery scan has been interrupted repeatedly and is backing off before retrying.',
+                        'Case discovery persistently failing',
+                        'The durable post-activation discovery scan has not completed successfully for an extended period despite automatic retries.',
                         'Check upstream connectivity and API health; the scan will resume automatically from its durable checkpoint.');
                 }
                 $summary['errors']++;
