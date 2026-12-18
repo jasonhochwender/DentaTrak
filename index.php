@@ -2682,12 +2682,8 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       //   practices/users PLAN_INCLUDED_PRACTICES + tier max_users
       //   Control+        hasControlAccess() (Insights, Recommendations)
       //   Scale           hasScaleAccess() (consolidated view, org Insights)
-      //   Control+        Open Dental + scanners (hasIntegrationAccess() ->
-      //                   Control-tier gate, matching the in-app
-      //                   locked_note and the pricing cards)
-      //   Control+        Primescan / DS Core (hasControlAccess() via the
-      //                   Incoming Scans permission); other scanner vendors
-      //                   remain coming soon.
+      //   Control+        Open Dental (hasIntegrationAccess() -> Control-tier
+      //                   gate); scanner import remains in development.
       $planFeatureGroups = [
           ['label' => t('marketing.plan_features.cat_cases'), 'rows' => [
               ['label' => t('marketing.plan_features.unlimited_cases'), 'cells' => ['check', 'check', 'check']],
@@ -2709,7 +2705,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
           ]],
           ['label' => t('marketing.plan_features.cat_integrations'), 'rows' => [
               ['label' => t('marketing.plan_features.open_dental'), 'info' => t('marketing.plan_features.open_dental_info'), 'cells' => ['dash', 'check', 'check']],
-              ['label' => t('marketing.plan_features.scanners'), 'info' => t('marketing.plan_features.scanners_info'), 'cells' => ['dash', 'check', 'check']],
+              ['label' => t('marketing.plan_features.scanners'), 'info' => t('marketing.plan_features.scanners_info'), 'cells' => ['dash', t('marketing.plan_features.in_development'), t('marketing.plan_features.in_development')]],
           ]],
       ];
       ?>

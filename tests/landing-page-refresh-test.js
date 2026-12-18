@@ -127,6 +127,7 @@ const ok = (name, cond, extra = '') => {
   ok('no Recommendations row in plan comparison', !/Recommendations/i.test(mktText.pf));
   ok('no Recommendations in pricing card list', !/Recommendations/i.test(mktText.pricing));
   ok('scanner pricing qualified as in development', /scan import \(in development\)/i.test(mktText.pricing));
+  ok('scanner comparison qualified as in development', /Scanner integrations[\s\S]*In development/i.test(mktText.pf));
 
   // --- Insights preview content ---
   const insSection = await page.evaluate(() => {

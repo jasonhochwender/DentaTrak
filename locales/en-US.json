@@ -6661,7 +6661,8 @@
             "open_dental": "Open Dental integration",
             "open_dental_info": "Connect Open Dental so supported lab cases appear in DentaTrak automatically, with optional two-way status sync.",
             "scanners": "Scanner integrations",
-            "scanners_info": "Scan import via Primescan / DS Core and Medit Link is available. Additional scanners are coming soon."
+            "scanners_info": "Scan import via Primescan / DS Core and Medit Link is in development.",
+            "in_development": "In development"
         },
         "security": {
             "practice_based_access": "Practice-based access",

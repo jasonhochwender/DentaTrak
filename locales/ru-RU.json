@@ -7094,7 +7094,8 @@
             "open_dental": "Интеграция с Open Dental",
             "open_dental_info": "Подключите Open Dental, чтобы поддерживаемые лабораторные работы автоматически появлялись в DentaTrak, с опциональной двусторонней синхронизацией статусов.",
             "scanners": "Интеграции со сканерами",
-            "scanners_info": "Primescan / DS Core и Medit Link доступны для импорта сканов. Другие сканеры появятся позже."
+            "scanners_info": "Импорт сканов через Primescan / DS Core и Medit Link находится в разработке.",
+            "in_development": "В разработке"
         },
         "walkthrough": {
             "steps_aria": "Сцены работы DentaTrak",

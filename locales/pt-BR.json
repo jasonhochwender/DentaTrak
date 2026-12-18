@@ -2515,7 +2515,8 @@
             "open_dental": "Integração com Open Dental",
             "open_dental_info": "Conecte o Open Dental para que os casos de laboratório compatíveis apareçam automaticamente no DentaTrak, com sincronização bidirecional de status opcional.",
             "scanners": "Integrações de scanners",
-            "scanners_info": "Primescan / DS Core e Medit Link estão disponíveis para importação de escaneios. Outros scanners chegarão em breve."
+            "scanners_info": "A importação de digitalizações via Primescan / DS Core e Medit Link está em desenvolvimento.",
+            "in_development": "Em desenvolvimento"
         },
         "walkthrough": {
             "steps_aria": "Cenas de como o DentaTrak funciona",
