@@ -298,6 +298,7 @@
                 "remake_completed": "{user}님이 재제작 #{number}을(를) 완료로 표시했습니다",
                 "source_deleted_integration": "원본 기공소 케이스가 Open Dental에서 삭제되었습니다",
                 "source_deleted": "연결된 시스템에서 원본 레코드가 삭제되었습니다",
+                "upstream_note_changed": "Open Dental에서 랩 지시사항이 업데이트되었습니다. DentaTrak의 메모는 변경되지 않습니다",
                 "generic": "{user}님이 {event}",
                 "labels_added_few": "{user}님이 라벨을 추가했습니다: {labels}",
                 "labels_added_many": "{user}님이 라벨을 추가했습니다: {labels}",

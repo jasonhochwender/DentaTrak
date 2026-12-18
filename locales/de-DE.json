@@ -1190,6 +1190,7 @@
                 "remake_completed": "Neuanfertigung Nr. {number} als abgeschlossen markiert von {user}",
                 "source_deleted_integration": "Quell-Laborfall wurde in Open Dental gelöscht",
                 "source_deleted": "Quelldatensatz wurde im verbundenen System gelöscht",
+                "upstream_note_changed": "Lab instructions were updated in Open Dental; notes in DentaTrak are unchanged",
                 "generic": "{event} von {user}",
                 "lab_ack_requested": "Laborbestätigung angefordert ({lab})",
                 "lab_ack_confirmed": "{lab} hat den Erhalt bestätigt ({user})",

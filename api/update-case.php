@@ -17,6 +17,32 @@ require_once __DIR__ . '/gcs-attachments.php';
 require_once __DIR__ . '/notification-service.php';
 require_once __DIR__ . '/lab-acknowledgment.php';
 require_once __DIR__ . '/integrations/IntegrationOutbound.php';
+require_once __DIR__ . '/field-semantics.php';
+
+/**
+ * For fields the edit form round-trips lossily (day-precision date inputs,
+ * textarea whitespace), a submitted value semantically identical to the
+ * stored value is not a user change. Substituting the stored value before
+ * comparison and merge means format-level resubmission neither rewrites
+ * the field nor misattributes authorship in changed_fields - the round-trip
+ * truncation that manufactured false integration conflicts. A genuinely
+ * different submitted value passes through untouched.
+ */
+function preserveSemanticEqualValues(array $caseData, array $existingDecrypted): array {
+    foreach (['dueDate', 'patientAppointmentDate', 'notes'] as $field) {
+        if (!array_key_exists($field, $caseData)) {
+            continue;
+        }
+        $submitted = $caseData[$field];
+        $existing = $existingDecrypted[$field] ?? null;
+        $submittedStr = is_string($submitted) ? $submitted : null;
+        $existingStr = is_string($existing) ? $existing : null;
+        if (fieldValuesSemanticallyEqual($field, $submittedStr, $existingStr)) {
+            $caseData[$field] = $existing;
+        }
+    }
+    return $caseData;
+}
 
 // Set security headers
 setApiSecurityHeaders();
@@ -113,6 +139,7 @@ try {
             $changedFields = [];
             if ($existingCase && is_array($existingCase)) {
                 $existingForDiff = PIIEncryption::decryptCaseData($existingCase);
+                $caseData = preserveSemanticEqualValues($caseData, $existingForDiff);
 
                 // Strict comparisons (null and '' are distinct), matching
                 // the Drive path's required-field checks.
@@ -401,7 +428,8 @@ try {
             
             // Decrypt existing case data for comparison
             $existingCaseData = PIIEncryption::decryptCaseData($existingCaseData);
-            
+            $caseData = preserveSemanticEqualValues($caseData, $existingCaseData);
+
             // Update case data with new values
             $changedFields = [];
             

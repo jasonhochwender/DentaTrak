@@ -302,6 +302,7 @@
                 "remake_completed": "Rifacimento n. {number} segnato come completato da {user}",
                 "source_deleted_integration": "Il caso del laboratorio di origine è stato eliminato in Open Dental",
                 "source_deleted": "Il record di origine è stato eliminato nel sistema connesso",
+                "upstream_note_changed": "Lab instructions were updated in Open Dental; notes in DentaTrak are unchanged",
                 "generic": "{event} da {user}",
                 "lab_ack_requested": "Conferma del laboratorio richiesta ({lab})",
                 "lab_ack_confirmed": "{lab} ha confermato la ricezione ({user})",

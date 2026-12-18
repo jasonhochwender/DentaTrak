@@ -43,6 +43,13 @@ function sanitizeCaseActivityMeta(array $meta) {
         'integration',
         'external_event_id',
         'notes_truncated',
+        // Integration sync audit detail. 'cleared_nonempty' is a list of
+        // field NAMES only. 'superseded_local_encrypted' and
+        // 'encrypted_note' carry values encrypted with the application key
+        // (ciphertext, never plaintext), so no PHI is readable in the log.
+        'cleared_nonempty',
+        'superseded_local_encrypted',
+        'encrypted_note',
         // Remake tracking: stable codes/ids only - reason and attribution
         // are enum-like codes (not free text), so no PHI can leak through.
         'remake_id',

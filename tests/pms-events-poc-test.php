@@ -487,7 +487,14 @@ assertEquals('update: changed event processed', 'processed', $res['outcome']);
 $case = $pdo->query("SELECT * FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
 assertEquals('update: due_date written', '2026-03-05 10:00:00', $case['due_date']);
 assertEquals('update: appointment date written', '2026-03-01 09:00:00', $case['patient_appointment_date']);
-assertEquals('update: notes written', 'updated instructions', PIIEncryption::decrypt($case['notes']));
+// Notes are practice-owned after import: non-empty local notes are never
+// overwritten by upstream instruction changes. The upstream change is
+// audited instead (integration_upstream_note) so it is never silently lost.
+assertEquals('update: notes not overwritten post-import', 'test instructions', PIIEncryption::decrypt($case['notes']));
+$upNoteAct = $pdo->query("SELECT event_type, meta_json FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='integration_upstream_note' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+assertEquals('update: upstream instruction change audited', 'integration_upstream_note', $upNoteAct['event_type'] ?? null);
+$upNoteMeta = json_decode($upNoteAct['meta_json'] ?? '{}', true);
+assertEquals('update: audited upstream content preserved encrypted', 'updated instructions', isset($upNoteMeta['encrypted_note']) ? PIIEncryption::decrypt($upNoteMeta['encrypted_note']) : null);
 assertEquals('update: dentist_name written', 'Greg House', PIIEncryption::decrypt($case['dentist_name']));
 assertEquals('update: version bumped', 2, (int)$case['version']);
 
@@ -526,7 +533,7 @@ $case = $pdo->query("SELECT * FROM cases_cache WHERE case_id='{$updCaseId}'")->f
 assertEquals('update: status untouched', 'ProtectedStatus', $case['status']);
 assertEquals('update: case_type untouched', 'ProtectedType', $case['case_type']);
 assertEquals('update: assignment untouched', 'protected@example.com', $case['assigned_to']);
-assertEquals('update: notes still synced', 'third revision', PIIEncryption::decrypt($case['notes']));
+assertEquals('update: practice-owned notes untouched by upstream revision', 'test instructions', PIIEncryption::decrypt($case['notes']));
 
 // Needs Review reset: a reviewed case returns to needs_review on a
 // meaningful external change, attributed to the integration (no user).
@@ -540,8 +547,11 @@ assertTrue('update: reviewed case reset', $case['reviewed_at'] === null && $case
 $act = $pdo->query("SELECT event_type FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='review_status_changed' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 assertEquals('update: review reset logged', 'review_status_changed', $act['event_type'] ?? null);
 
-// Null policy: cleared OD values clear OD-owned fields; missing provider
-// data never blanks the stored dentist name.
+// Null policy: a provenance-provable explicit upstream removal of the due
+// date clears a non-authored (integration-maintained) local copy - that is
+// mirroring reality, not absence overwriting local data. Missing provider
+// data never blanks the stored dentist name, and upstream instruction
+// removal never touches practice-owned notes.
 $mockLabCase['DateTimeDue'] = '0001-01-01 00:00:00'; // sentinel -> null
 $mockLabCase['Instructions'] = '';
 $mockProvider = null;
@@ -549,56 +559,130 @@ $mockLabCase['DateTStamp'] = '2026-02-04 00:00:00';
 $u5 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-upd5', '2026-02-04 00:00:00');
 $res = IntegrationEvents::processEvent($pdo, $u5['id']);
 $case = $pdo->query("SELECT due_date, notes, dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertTrue('update: sentinel due date cleared', $case['due_date'] === null);
-assertTrue('update: empty instructions cleared notes', $case['notes'] === null || $case['notes'] === '');
+assertTrue('update: explicit upstream due-date removal clears non-authored copy', $case['due_date'] === null);
+assertEquals('update: upstream instruction removal never erases practice notes', 'test instructions', PIIEncryption::decrypt($case['notes']));
 assertEquals('update: dentist_name preserved on missing provider', 'Greg House', PIIEncryption::decrypt($case['dentist_name']));
 
-// Field ownership: a user-authored local edit to a provider-owned field is
-// never silently overwritten. The conflict is durable, repeated upstream
-// observations increment it, and convergence resolves it.
-$pdo->exec("UPDATE cases_cache SET notes=" . $pdo->quote(PIIEncryption::encrypt('intentional local note')) . " WHERE case_id='{$updCaseId}'");
-if (function_exists('logCaseActivity')) {
-    logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['notes']], null, false, $anyUser, 'manual@test.local');
-} else {
-    $pdo->prepare("INSERT INTO case_activity_log (case_id,event_type,user_id,user_email,meta_json,created_at) VALUES (:c,'case_updated',:u,'manual@test.local',:m,NOW())")
-        ->execute([':c' => $updCaseId, ':u' => $anyUser, ':m' => json_encode(['changed_fields' => ['notes']])]);
-}
-$mockLabCase['Instructions'] = 'upstream replacement note';
+// FIELD OWNERSHIP (Dec 2026 redesign). User-authored edits are logged for
+// due date, appointment and dentist name; each field then follows its
+// ownership rule deterministically.
+$pdo->exec("UPDATE cases_cache SET due_date='2026-05-01', patient_appointment_date='2026-05-02', dentist_name=" . $pdo->quote(PIIEncryption::encrypt('Dr Local Choice')) . " WHERE case_id='{$updCaseId}'");
+logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['dueDate', 'patientAppointmentDate', 'dentistName']], null, false, $anyUser, 'manual@test.local');
+
+// -- due_date: DentaTrak authoritative -------------------------------------
+// An authored local due date wins over a differing upstream value
+// deterministically: preserved locally, resolved-row audit trail, never an
+// open review item. The upstream appointment is semantically equal to the
+// local one here so only the due date diverges.
+$mockAppointment = ['AptNum' => 18, 'AptDateTime' => '2026-05-02 00:00:00'];
+$mockLabCase['AptNum'] = 18;
+$mockLabCase['DateTimeDue'] = '2026-06-01 10:00:00';
 $mockLabCase['DateTStamp'] = '2026-02-05 00:00:00';
-$ufc1 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-1', '2026-02-05 00:00:00');
-$res = IntegrationEvents::processEvent($pdo, $ufc1['id']);
-assertEquals('field conflict: event processed without overwrite', 'processed', $res['outcome']);
-$case = $pdo->query("SELECT notes FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('field conflict: intentional local note preserved', 'intentional local note', PIIEncryption::decrypt($case['notes']));
-$fc = $pdo->query("SELECT status, occurrence_count, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('field conflict: durable row open', 'open', $fc['status'] ?? null);
-assertEquals('field conflict: first observation counted', 1, (int)($fc['occurrence_count'] ?? 0));
+$own1 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-due-1', '2026-02-05 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $own1['id']);
+assertEquals('ownership: event processed', 'processed', $res['outcome']);
+$case = $pdo->query("SELECT due_date FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: authored local due date preserved', '2026-05-01', $case['due_date']);
+// Deterministic protection is a non-event: no bookkeeping row is created
+// where nothing was ever flagged.
+$fcNone = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='due_date'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('ownership: fresh deterministic divergence writes no row', $fcNone === false);
 
+// A legacy open row for the same shape closes deterministically on contact.
+$pdo->prepare("INSERT INTO integration_field_conflicts (connection_id, practice_id, case_id, external_id, field_name, first_seen_event_id, last_seen_event_id, status) VALUES (:conn, :prac, :case, '226', 'due_date', 0, 0, 'open')")
+    ->execute([':conn' => $connId, ':prac' => $practiceId, ':case' => $updCaseId]);
+$mockLabCase['DateTStamp'] = '2026-02-05 01:00:00';
+$own1b = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-due-1b', '2026-02-05 01:00:00');
+IntegrationEvents::processEvent($pdo, $own1b['id']);
+$fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='due_date'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: legacy open due-date row auto-resolved', 'resolved', $fc['status'] ?? null);
+assertEquals('ownership: due-date resolution is local_authoritative', 'local_authoritative', $fc['resolution'] ?? null);
+
+// -- patient_appointment_date: Open Dental authoritative -------------------
+// A differing upstream appointment writes through even over an authored
+// local value; the superseded local value is preserved encrypted in the
+// case audit trail.
+$mockAppointment = ['AptNum' => 18, 'AptDateTime' => '2026-06-15 09:00:00'];
+$mockLabCase['AptNum'] = 18;
 $mockLabCase['DateTStamp'] = '2026-02-06 00:00:00';
-$ufc2 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-2', '2026-02-06 00:00:00');
-IntegrationEvents::processEvent($pdo, $ufc2['id']);
-$fc = $pdo->query("SELECT status, occurrence_count FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('field conflict: repeated observation increments', 2, (int)($fc['occurrence_count'] ?? 0));
-assertEquals('field conflict: repeated observation remains open', 'open', $fc['status'] ?? null);
+$own2 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-appt-1', '2026-02-06 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $own2['id']);
+$case = $pdo->query("SELECT patient_appointment_date FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: upstream appointment writes through', '2026-06-15 09:00:00', $case['patient_appointment_date']);
+$apptAct = $pdo->query("SELECT meta_json FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='case_updated' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$apptMeta = json_decode($apptAct['meta_json'] ?? '{}', true);
+$superseded = $apptMeta['superseded_local_encrypted']['patientAppointmentDate'] ?? null;
+assertEquals('ownership: superseded local appointment preserved in audit', '2026-05-02', $superseded !== null ? PIIEncryption::decrypt($superseded) : null);
+$fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: appointment supersession auto-resolved', 'resolved', $fc['status'] ?? null);
+assertEquals('ownership: appointment resolution is upstream_authoritative', 'upstream_authoritative', $fc['resolution'] ?? null);
 
-$mockLabCase['Instructions'] = 'intentional local note';
+// -- dentist_name: authored divergence stays a genuine conflict -------------
+// This is the remaining open-conflict path: a user-intentional local value
+// diverging from a present upstream assertion is genuinely ambiguous and
+// queues for support review - durable, occurrence-counted, never overwritten.
+$mockProvider = ['ProvNum' => 2, 'FName' => 'Greg', 'LName' => 'House'];
 $mockLabCase['DateTStamp'] = '2026-02-07 00:00:00';
-$ufc3 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-3', '2026-02-07 00:00:00');
-IntegrationEvents::processEvent($pdo, $ufc3['id']);
-$fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('field conflict: convergence resolves', 'resolved', $fc['status'] ?? null);
-assertEquals('field conflict: convergence resolution recorded', 'values_converged', $fc['resolution'] ?? null);
+$own3 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-1', '2026-02-07 00:00:00');
+$res = IntegrationEvents::processEvent($pdo, $own3['id']);
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: authored dentist name preserved', 'Dr Local Choice', PIIEncryption::decrypt($case['dentist_name']));
+$fc = $pdo->query("SELECT status, occurrence_count, divergence_fingerprint FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: dentist conflict open for review', 'open', $fc['status'] ?? null);
+assertEquals('ownership: first observation counted', 1, (int)($fc['occurrence_count'] ?? 0));
+assertTrue('ownership: divergence fingerprint recorded', !empty($fc['divergence_fingerprint']));
+$dentistFp = $fc['divergence_fingerprint'];
+
+$mockLabCase['DateTStamp'] = '2026-02-08 00:00:00';
+$own4 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-2', '2026-02-08 00:00:00');
+IntegrationEvents::processEvent($pdo, $own4['id']);
+$fc = $pdo->query("SELECT status, occurrence_count FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: repeated observation increments', 2, (int)($fc['occurrence_count'] ?? 0));
+assertEquals('ownership: repeated observation remains open', 'open', $fc['status'] ?? null);
+
+// Convergence resolves the open row with a fingerprint.
+$mockProvider = ['ProvNum' => 2, 'FName' => 'Dr Local', 'LName' => 'Choice'];
+$mockLabCase['DateTStamp'] = '2026-02-09 00:00:00';
+$own5 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-3', '2026-02-09 00:00:00');
+IntegrationEvents::processEvent($pdo, $own5['id']);
+$fc = $pdo->query("SELECT status, resolution, resolved_fingerprint FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: convergence resolves', 'resolved', $fc['status'] ?? null);
+assertEquals('ownership: convergence resolution recorded', 'values_converged', $fc['resolution'] ?? null);
+assertTrue('ownership: resolution fingerprint stamped', !empty($fc['resolved_fingerprint']));
+
+// -- Resolution durability --------------------------------------------------
+// A resolved row never reopens while the discrepancy is unchanged; a
+// genuinely new divergence shape correctly reopens it.
+$pdo->exec("UPDATE integration_field_conflicts SET status='resolved', resolved_at=NOW(), resolution='values_converged' WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'");
+// Diverge again to exactly the reviewed shape, then confirm no reopen.
+$mockProvider = ['ProvNum' => 2, 'FName' => 'Greg', 'LName' => 'House'];
+$mockLabCase['DateTStamp'] = '2026-02-10 00:00:00';
+$dur1 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-dur-1', '2026-02-10 00:00:00');
+IntegrationEvents::processEvent($pdo, $dur1['id']);
+$fc = $pdo->query("SELECT status, occurrence_count FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+// This shape was never the resolved one (resolution covered convergence),
+// so it correctly reopens as new information.
+assertEquals('durability: unresolved-shape divergence reopens', 'open', $fc['status'] ?? null);
+
+// Now mark THAT shape resolved and confirm the identical shape cannot reopen.
+$pdo->exec("UPDATE integration_field_conflicts SET status='resolved', resolved_at=NOW(), resolution='support_reviewed', resolved_fingerprint=" . $pdo->quote($dentistFp) . " WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'");
+$mockLabCase['DateTStamp'] = '2026-02-11 00:00:00';
+$dur2 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-dur-2', '2026-02-11 00:00:00');
+IntegrationEvents::processEvent($pdo, $dur2['id']);
+$fc = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('durability: unchanged reviewed discrepancy stays resolved', 'resolved', $fc['status'] ?? null);
 
 // Integration-generated activity has no user actor and therefore must not
 // masquerade as a manual edit. With authorship cleared, upstream ownership
 // resumes and the next differing value synchronizes normally.
 $pdo->exec("DELETE FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='case_updated' AND user_id IS NOT NULL");
-$mockLabCase['Instructions'] = 'upstream authoritative note';
-$mockLabCase['DateTStamp'] = '2026-02-08 00:00:00';
-$ufc4 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-4', '2026-02-08 00:00:00');
+$pdo->exec("DELETE FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'");
+$mockProvider = ['ProvNum' => 2, 'FName' => 'Greg', 'LName' => 'House'];
+$mockLabCase['DateTStamp'] = '2026-02-12 00:00:00';
+$ufc4 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-field-conflict-4', '2026-02-12 00:00:00');
 IntegrationEvents::processEvent($pdo, $ufc4['id']);
-$case = $pdo->query("SELECT notes FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('field conflict: non-manual divergence syncs upstream', 'upstream authoritative note', PIIEncryption::decrypt($case['notes']));
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: non-authored divergence syncs upstream', 'Greg House', PIIEncryption::decrypt($case['dentist_name']));
 
 // Provenance metadata refreshed on the mapping.
 $mapRow = $pdo->query("SELECT metadata_json FROM integration_entity_mappings WHERE connection_id={$connId} AND entity_type='case' AND external_id='226'")->fetch(PDO::FETCH_ASSOC);
@@ -676,12 +760,13 @@ $ctCase = $pdo->query("SELECT due_date, notes, patient_appointment_date FROM cas
 assertEquals('creation-time: blank upstream instructions cannot erase creation notes', 'entered at creation', PIIEncryption::decrypt($ctCase['notes']));
 assertEquals('creation-time: absent upstream due cannot erase creation due date', $ctDueBefore, $ctCase['due_date']);
 assertEquals('creation-time: blank local appointment fills from upstream', '2026-03-12 09:00:00', $ctCase['patient_appointment_date']);
-$ctFcNotes = $pdo->query("SELECT status, local_last_manual_edit_at FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('creation-time: notes conflict opened', 'open', $ctFcNotes['status'] ?? null);
-assertTrue('creation-time: creation time recorded as manual edit time', !empty($ctFcNotes['local_last_manual_edit_at']));
-$ctFcDue = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='due_date'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('creation-time: due-date conflict opened', 'open', $ctFcDue['status'] ?? null);
-$ctFcAppt = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+// Protection is now deterministic and silent: no open review items are
+// created for practice-owned notes or locally maintained due dates.
+$ctFcNotes = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('creation-time: practice-owned notes create no conflict', $ctFcNotes === false);
+$ctFcDue = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='due_date' AND status <> 'resolved'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('creation-time: upstream-absent due date opens no conflict', $ctFcDue === false);
+$ctFcAppt = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='patient_appointment_date' AND status <> 'resolved'")->fetch(PDO::FETCH_ASSOC);
 assertTrue('creation-time: blank-fill appointment creates no conflict', $ctFcAppt === false);
 
 // A differing non-empty upstream value is equally unable to overwrite the
@@ -705,23 +790,24 @@ assertEquals('creation-time: integration-written appointment keeps syncing', '20
 $ctFcAppt = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
 assertTrue('creation-time: appointment sync still conflict-free', $ctFcAppt === false);
 
-// Convergence resolves a creation-time conflict exactly like an edit-based
-// one, and protection resumes if upstream diverges again afterwards.
-$mockLabCaseByNum[950]['Instructions'] = 'entered at creation';
+// Upstream instruction changes after the provenance baseline are audited
+// (never silently diverging) and still never write practice-owned notes.
+$mockLabCaseByNum[950]['Instructions'] = 'revised lab instructions';
 $mockLabCaseByNum[950]['DateTStamp'] = '2026-03-04 00:00:00';
 $ct4 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-4', '2026-03-04 00:00:00');
 IntegrationEvents::processEvent($pdo, $ct4['id']);
-$ctFcNotes = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('creation-time: convergence resolves conflict', 'resolved', $ctFcNotes['status'] ?? null);
-assertEquals('creation-time: convergence resolution recorded', 'values_converged', $ctFcNotes['resolution'] ?? null);
+$ctCase = $pdo->query("SELECT notes FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: upstream instruction revision never overwrites notes', 'entered at creation', PIIEncryption::decrypt($ctCase['notes']));
+$ctNoteAct = $pdo->query("SELECT event_type FROM case_activity_log WHERE case_id=" . $pdo->quote($ctCaseId) . " AND event_type='integration_upstream_note'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('creation-time: upstream instruction change audited', 'integration_upstream_note', $ctNoteAct['event_type'] ?? null);
 $mockLabCaseByNum[950]['Instructions'] = '';
 $mockLabCaseByNum[950]['DateTStamp'] = '2026-03-05 00:00:00';
 $ct5 = IntegrationEvents::record($pdo, $connId, 'labcase', '950', 'dedupkey-ct-950-5', '2026-03-05 00:00:00');
 IntegrationEvents::processEvent($pdo, $ct5['id']);
 $ctCase = $pdo->query("SELECT notes FROM cases_cache WHERE case_id=" . $pdo->quote($ctCaseId))->fetch(PDO::FETCH_ASSOC);
-assertEquals('creation-time: post-convergence blank still cannot erase', 'entered at creation', PIIEncryption::decrypt($ctCase['notes']));
-$ctFcNotes = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('creation-time: post-convergence divergence reopens conflict', 'open', $ctFcNotes['status'] ?? null);
+assertEquals('creation-time: upstream instruction removal cannot erase notes', 'entered at creation', PIIEncryption::decrypt($ctCase['notes']));
+$ctFcNotes = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id=" . $pdo->quote($ctCaseId) . " AND field_name='notes' AND status <> 'resolved'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('creation-time: notes never open conflicts', $ctFcNotes === false);
 
 // A manually created case whose creation-time fields were left EMPTY is not
 // over-protected: upstream values fill the blanks with no conflict at all.

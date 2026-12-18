@@ -1052,6 +1052,7 @@
                 "remake_completed": "Переделка №{number} отмечена завершённой: {user}",
                 "source_deleted_integration": "Исходный случай лаборатории удалён в Open Dental",
                 "source_deleted": "Исходная запись удалена в подключённой системе",
+                "upstream_note_changed": "Инструкции лаборатории обновлены в Open Dental; заметки в DentaTrak не изменились",
                 "generic": "{event}: {user}",
                 "lab_ack_requested": "Запрошено подтверждение лаборатории ({lab})",
                 "lab_ack_confirmed": "{lab} подтвердила получение ({user})",

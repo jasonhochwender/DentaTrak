@@ -38,6 +38,7 @@ require_once __DIR__ . '/IntegrationDeleteReconcile.php';
 require_once __DIR__ . '/IntegrationCaseReconcile.php';
 require_once __DIR__ . '/IntegrationCaseDiscovery.php';
 require_once __DIR__ . '/../CaseService.php';
+require_once __DIR__ . '/../field-semantics.php';
 require_once __DIR__ . '/../billing-bypass.php';
 require_once __DIR__ . '/../subscription-owner.php';
 require_once __DIR__ . '/../subscription-access.php';
@@ -394,7 +395,82 @@ class IntegrationEvents {
             IntegrationOutbound::recordIdentityMappings($pdo, $connectionId, $canonical);
         }
 
+        // Ownership provenance baselines at import: the imported
+        // instructions become the upstream-notes baseline (later upstream
+        // changes are audited, never silently diverging), and due-date
+        // presence tracking starts here so a later explicit removal is
+        // distinguishable from a value that never existed.
+        $upInstructions = is_string($canonical->instructions) ? trim($canonical->instructions) : null;
+        if ($upInstructions === '') {
+            $upInstructions = null;
+        }
+        self::updateMappingProvenance($pdo, (int)$mapping['id'], $canonical, $eventId, [
+            'due_date_present'           => $canonical->dueDate !== null,
+            'upstream_baseline_hash' => hash('sha256', (string)(self::semanticText($upInstructions) ?? '')),
+        ]);
+
         return self::finalize($pdo, $eventId, self::STATUS_PROCESSED, null);
+    }
+
+    /**
+     * Day-precision normalized date for semantic comparison. The DentaTrak
+     * edit UI holds calendar days only, so upstream time components are
+     * precision the local model cannot represent; comparing them textually
+     * manufactured permanent false conflicts. Unparseable values pass
+     * through unchanged so strict comparison still applies to them.
+     */
+    private static function semanticDate(?string $value): ?string {
+        return semanticDateValue($value);
+    }
+
+    /**
+     * Whitespace-normalized text for semantic comparison: line endings
+     * unified, trailing per-line whitespace dropped, outer whitespace
+     * trimmed. Empty-after-normalization is null, matching canonical
+     * blank-to-null handling.
+     */
+    private static function semanticText(?string $value): ?string {
+        return semanticTextValue($value);
+    }
+
+    /**
+     * Per-field semantic equality. Dates compare at day precision; text
+     * compares whitespace-insensitively with a fully whitespace-collapsed
+     * fallback (blank-line/run variance is never meaningful content).
+     */
+    public static function fieldValuesSemanticallyEqual(string $column, ?string $a, ?string $b): bool {
+        return \fieldValuesSemanticallyEqual($column, $a, $b);
+    }
+
+    /**
+     * One-way fingerprint of the normalized divergence state. Lets a
+     * resolution stay durable while the discrepancy is unchanged without
+     * storing any compared values. Format-level differences never produce
+     * distinct fingerprints because inputs are semantically normalized.
+     */
+    private static function divergenceFingerprint(string $column, ?string $upstream, ?string $local): string {
+        if (in_array($column, ['due_date', 'patient_appointment_date'], true)) {
+            $up = self::semanticDate($upstream);
+            $loc = self::semanticDate($local);
+        } else {
+            $up = self::semanticText($upstream);
+            $loc = self::semanticText($local);
+        }
+        return hash('sha256', (string)$up . "\x1F" . (string)$loc);
+    }
+
+    /**
+     * Public authorship read for reconciliation/support tooling: the same
+     * user-edit + creation-time evidence chain the ownership logic uses.
+     * $fieldName is the activity-log field name (e.g. dueDate); pass
+     * $currentValue so blank-at-creation fields are correctly unprotected.
+     */
+    public static function fieldAuthorship(PDO $pdo, string $caseId, string $fieldName, ?string $currentValue): ?array {
+        $manual = self::manualFieldEditInfo($pdo, $caseId, $fieldName);
+        if ($manual === null && $currentValue !== null) {
+            $manual = self::creationTimeFieldEditInfo($pdo, $caseId, $fieldName);
+        }
+        return $manual;
     }
 
     /** Latest user-authored edit to one synchronized field, or null. */
@@ -501,25 +577,52 @@ class IntegrationEvents {
         }
     }
 
-    /** Record or refresh a field-ownership conflict without storing values. */
+    /**
+     * Record or refresh a genuinely ambiguous field-ownership conflict for
+     * the internal support review queue, without storing values.
+     *
+     * DURABILITY: a resolved row is never reopened while the discrepancy is
+     * unchanged - the resolution fingerprint matching the current divergence
+     * fingerprint makes repeat detection a silent no-op. A genuinely new
+     * divergence on the same case+field (different fingerprint) reopens the
+     * row because it is new information, not the same reviewed discrepancy.
+     */
     private static function recordFieldConflict(PDO $pdo, array $connection, string $caseId, string $externalId,
-                                                string $column, int $eventId, CanonicalCase $canonical, array $manual): void {
+                                                string $column, int $eventId, CanonicalCase $canonical, array $manual,
+                                                ?string $upstreamVal = null, ?string $localVal = null): void {
         try {
+            $fingerprint = self::divergenceFingerprint($column, $upstreamVal, $localVal);
+            $existing = $pdo->prepare("
+                SELECT id, status, resolved_fingerprint FROM integration_field_conflicts
+                WHERE connection_id = :conn AND case_id = :case AND field_name = :field LIMIT 1
+            ");
+            $existing->execute([':conn' => (int)$connection['id'], ':case' => $caseId, ':field' => $column]);
+            $row = $existing->fetch(PDO::FETCH_ASSOC);
+            if ($row && $row['status'] === 'resolved'
+                && !empty($row['resolved_fingerprint'])
+                && hash_equals((string)$row['resolved_fingerprint'], $fingerprint)) {
+                return; // unchanged, already-decided discrepancy
+            }
             $pdo->prepare("
                 INSERT INTO integration_field_conflicts
                     (connection_id, practice_id, case_id, external_id, field_name,
-                     first_seen_event_id, last_seen_event_id, local_last_manual_edit_at, upstream_tstamp)
+                     first_seen_event_id, last_seen_event_id, local_last_manual_edit_at, upstream_tstamp,
+                     divergence_fingerprint)
                 VALUES
-                    (:conn, :practice, :case, :external, :field, :event_first, :event_last, :manual_at, :tstamp)
+                    (:conn, :practice, :case, :external, :field, :event_first, :event_last, :manual_at, :tstamp,
+                     :fingerprint)
                 ON DUPLICATE KEY UPDATE
                      last_seen_event_id = VALUES(last_seen_event_id),
                      local_last_manual_edit_at = VALUES(local_last_manual_edit_at),
                      upstream_tstamp = VALUES(upstream_tstamp),
+                     divergence_fingerprint = VALUES(divergence_fingerprint),
                      occurrence_count = occurrence_count + 1,
                      last_seen_at = CURRENT_TIMESTAMP,
                      status = 'open',
                      resolved_at = NULL,
-                     resolution = NULL
+                     resolution = NULL,
+                     resolved_fingerprint = NULL,
+                     resolution_detail = NULL
             ")->execute([
                 ':conn' => (int)$connection['id'],
                 ':practice' => (int)$connection['practice_id'],
@@ -530,11 +633,76 @@ class IntegrationEvents {
                 ':event_last' => $eventId,
                 ':manual_at' => $manual['created_at'] ?? null,
                 ':tstamp' => $canonical->metadata['date_tstamp'] ?? null,
+                ':fingerprint' => $fingerprint,
             ]);
         } catch (Throwable $e) {
             // Pre-migration schema degrades to the prior overwrite behavior's
             // absence of conflict tracking; the skip still protects local data.
             error_log('[IntegrationEvents] field conflict record failed: ' . substr($e->getMessage(), 0, 180));
+        }
+    }
+
+    /**
+     * Record a deterministic ownership-rule resolution directly in the
+     * resolved state - the row is the audit trail, never a review item.
+     * Idempotent: repeat evaluations of an unchanged shape are no-ops, so
+     * resolutions cannot flap and never generate notification noise.
+     */
+    private static function recordDeterministicResolution(PDO $pdo, array $connection, string $caseId, string $externalId,
+                                                          string $column, string $resolution, ?string $detail,
+                                                          int $eventId, CanonicalCase $canonical,
+                                                          ?string $upstreamVal, ?string $localVal, array $manual = []): void {
+        try {
+            $fingerprint = self::divergenceFingerprint($column, $upstreamVal, $localVal);
+            $existing = $pdo->prepare("
+                SELECT id, status, resolution, resolved_fingerprint FROM integration_field_conflicts
+                WHERE connection_id = :conn AND case_id = :case AND field_name = :field LIMIT 1
+            ");
+            $existing->execute([':conn' => (int)$connection['id'], ':case' => $caseId, ':field' => $column]);
+            $row = $existing->fetch(PDO::FETCH_ASSOC);
+            if ($row && $row['status'] === 'resolved'
+                && $row['resolution'] === $resolution
+                && !empty($row['resolved_fingerprint'])
+                && hash_equals((string)$row['resolved_fingerprint'], $fingerprint)) {
+                return; // unchanged shape; the audit row already says this
+            }
+            $pdo->prepare("
+                INSERT INTO integration_field_conflicts
+                    (connection_id, practice_id, case_id, external_id, field_name,
+                     first_seen_event_id, last_seen_event_id, local_last_manual_edit_at, upstream_tstamp,
+                     divergence_fingerprint, status, resolved_at, resolution, resolved_fingerprint, resolution_detail)
+                VALUES
+                    (:conn, :practice, :case, :external, :field, :event_first, :event_last, :manual_at, :tstamp,
+                     :fingerprint, 'resolved', NOW(), :resolution, :fingerprint_res, :detail)
+                ON DUPLICATE KEY UPDATE
+                     last_seen_event_id = VALUES(last_seen_event_id),
+                     local_last_manual_edit_at = VALUES(local_last_manual_edit_at),
+                     upstream_tstamp = VALUES(upstream_tstamp),
+                     divergence_fingerprint = VALUES(divergence_fingerprint),
+                     occurrence_count = occurrence_count + 1,
+                     last_seen_at = CURRENT_TIMESTAMP,
+                     status = 'resolved',
+                     resolved_at = NOW(),
+                     resolution = VALUES(resolution),
+                     resolved_fingerprint = VALUES(resolved_fingerprint),
+                     resolution_detail = VALUES(resolution_detail)
+            ")->execute([
+                ':conn' => (int)$connection['id'],
+                ':practice' => (int)$connection['practice_id'],
+                ':case' => $caseId,
+                ':external' => $externalId,
+                ':field' => $column,
+                ':event_first' => $eventId,
+                ':event_last' => $eventId,
+                ':manual_at' => $manual['created_at'] ?? null,
+                ':tstamp' => $canonical->metadata['date_tstamp'] ?? null,
+                ':fingerprint' => $fingerprint,
+                ':fingerprint_res' => $fingerprint,
+                ':resolution' => $resolution,
+                ':detail' => $detail !== null ? substr($detail, 0, 250) : null,
+            ]);
+        } catch (Throwable $e) {
+            error_log('[IntegrationEvents] deterministic resolution record failed: ' . substr($e->getMessage(), 0, 180));
         }
     }
 
@@ -628,102 +796,313 @@ class IntegrationEvents {
         // Never-linked upstream records keep any stored date - offices
         // routinely enter appointment dates in DentaTrak before the case
         // is scheduled in OD, and clearing them caused real data loss.
+        // $priorMeta powers both removal detection below and the ownership
+        // provenance comparisons; parsed once for the whole event.
+        $priorMeta = json_decode((string)($mapping['metadata_json'] ?? ''), true);
+        if (!is_array($priorMeta)) {
+            $priorMeta = [];
+        }
+
         $appointmentClear = false;
         if ($canonical->appointmentDate === null) {
             if ($canonical->externalAppointmentId !== null && $canonical->externalAppointmentId !== '') {
                 $appointmentClear = true; // linked id, record gone upstream
-            } else {
-                $priorMeta = json_decode((string)($mapping['metadata_json'] ?? ''), true);
-                if (is_array($priorMeta)
-                    && (!empty($priorMeta['apt_num']) || !empty($priorMeta['planned_apt_num']))) {
-                    $appointmentClear = true; // previously linked, link now removed
-                }
+            } elseif (!empty($priorMeta['apt_num']) || !empty($priorMeta['planned_apt_num'])) {
+                $appointmentClear = true; // previously linked, link now removed
             }
         }
 
-        // column => [canonical value, is-encrypted, null-means-keep]
-        $fieldSpec = [
-            'due_date'                 => [$canonical->dueDate, false, false],
-            'patient_appointment_date' => [$canonical->appointmentDate, false, !$appointmentClear],
-            'notes'                    => [$canonical->instructions, true, false],
-            'dentist_name'             => [$canonical->providerName, true, true],
-        ];
-
+        // FIELD OWNERSHIP (Dec 2026 reconciliation redesign):
+        //
+        //   patient_appointment_date - Open Dental authoritative. Upstream
+        //     values write through even over intentional local overrides
+        //     (the appointment exists in OD; a divergent local date is
+        //     stale information, not ownership). A superseded user-authored
+        //     value is preserved encrypted in the case audit trail. Absent
+        //     upstream never clears local data without positive removal
+        //     evidence (see policy above); provable removal clears
+        //     non-authored values, while authored values are kept and
+        //     escalated as genuinely ambiguous for support review.
+        //
+        //   due_date - DentaTrak authoritative. Upstream absence never
+        //     overwrites locally maintained values (the office's scheduling
+        //     workflow lives here; most upstream records carry no due
+        //     date). An upstream value writes only onto non-authored local
+        //     content; authored local values win deterministically.
+        //     Provenance-tracked explicit upstream removal clears
+        //     non-authored local copies (mirroring reality) but never
+        //     authored ones.
+        //
+        //   notes - practice-owned after initial import. Never written
+        //     here, never conflicted. Upstream instruction changes after
+        //     the provenance baseline are audited (encrypted content in
+        //     case_activity_log) so they are visible, never silently lost.
+        //
+        //   dentist_name - upstream-owned display data; keep-on-absent,
+        //     authored divergence escalates for review.
+        //
+        // All comparisons are semantic (day-precision dates,
+        // whitespace-insensitive text) - textual format differences are not
+        // divergence. Deterministic outcomes record resolutions in the
+        // resolved state (audit rows, never review items) and only when an
+        // open row actually needs closing or a supersession needs an audit
+        // trail; healthy sync writes no bookkeeping noise.
         $changes = [];
         $clearedNonempty = [];
         $conflictedFields = [];
+        $supersededAudit = [];
+        $provenanceExtras = [];
         $activityFieldMap = [
             'due_date' => 'dueDate',
             'patient_appointment_date' => 'patientAppointmentDate',
             'notes' => 'notes',
             'dentist_name' => 'dentistName',
         ];
-        foreach ($fieldSpec as $column => [$newRaw, $encrypted, $nullKeeps]) {
-            $newVal = is_string($newRaw) ? trim($newRaw) : $newRaw;
-            if ($newVal === '') {
-                $newVal = null;
-            }
-            if ($newVal === null && $nullKeeps) {
-                continue;
-            }
+        $externalId = (string)($mapping['external_id'] ?? $canonical->externalCaseId);
 
-            $currentRaw = $row[$column] ?? null;
-            if ($encrypted && $currentRaw !== null && $currentRaw !== '') {
+        // Decrypt+normalize current values once; undecryptable fields are
+        // left untouched rather than overwritten blind (unchanged policy).
+        $encryptedCols = ['notes' => true, 'dentist_name' => true];
+        $currentValues = [];
+        foreach (['due_date', 'patient_appointment_date', 'notes', 'dentist_name'] as $col) {
+            $raw = $row[$col] ?? null;
+            if (!empty($encryptedCols[$col]) && $raw !== null && $raw !== '') {
                 try {
-                    $currentRaw = PIIEncryption::decrypt($currentRaw);
+                    $raw = PIIEncryption::decrypt($raw);
                 } catch (Throwable $e) {
-                    // Cannot safely compare undecryptable data - leave the
-                    // stored value untouched rather than overwriting blind.
+                    $currentValues[$col] = ['skip' => true];
                     continue;
                 }
             }
-            $currentVal = is_string($currentRaw) ? trim($currentRaw) : $currentRaw;
-            if ($currentVal === '') {
-                $currentVal = null;
+            $val = is_string($raw) ? trim($raw) : $raw;
+            if ($val === '') {
+                $val = null;
             }
+            $currentValues[$col] = ['value' => $val];
+        }
 
-            if ($currentVal === $newVal) {
-                try {
-                    $pdo->prepare("UPDATE integration_field_conflicts SET status = 'resolved', resolved_at = NOW(), resolution = 'values_converged' WHERE connection_id = :conn AND case_id = :case AND field_name = :field AND status <> 'resolved'")
-                        ->execute([':conn' => (int)$connection['id'], ':case' => $caseId, ':field' => $column]);
-                } catch (Throwable $ignored) {}
+        $normalizeUp = function ($raw): ?string {
+            $v = is_string($raw) ? trim($raw) : $raw;
+            return ($v === '' || $v === null) ? null : (string)$v;
+        };
+
+        // Authorship lookup: user-credited edits, falling back to
+        // creation-time entries on manually created cases (a field left
+        // blank at creation holds no intentional content).
+        $authorship = function (string $column) use ($pdo, $caseId, $activityFieldMap, $currentValues): ?array {
+            $field = $activityFieldMap[$column] ?? $column;
+            $manual = self::manualFieldEditInfo($pdo, $caseId, $field);
+            if ($manual === null && ($currentValues[$column]['value'] ?? null) !== null) {
+                $manual = self::creationTimeFieldEditInfo($pdo, $caseId, $field);
             }
-            if ($currentVal !== $newVal) {
-                // A user-authored edit to a provider-owned field is an
-                // intentional local divergence until reviewed. Never
-                // overwrite it silently; record a durable conflict and
-                // continue synchronizing the remaining fields.
-                $manual = self::manualFieldEditInfo($pdo, $caseId, $activityFieldMap[$column] ?? $column);
-                if ($manual === null && $currentVal !== null) {
-                    // Creation-time entries on manually created cases carry
-                    // the same authorship as later edits. The non-empty
-                    // requirement matters: a field left blank at creation
-                    // holds no intentional content, and filling it from
-                    // upstream is the legitimate purpose of linking.
-                    $manual = self::creationTimeFieldEditInfo($pdo, $caseId, $activityFieldMap[$column] ?? $column);
+            return $manual;
+        };
+
+        // Resolve open conflict rows when values have semantically
+        // converged; fingerprint-stamped so durability holds uniformly.
+        $resolveConverged = function (string $column, ?string $up, ?string $loc) use ($pdo, $connection, $caseId): void {
+            try {
+                $pdo->prepare("UPDATE integration_field_conflicts SET status = 'resolved', resolved_at = NOW(), resolution = 'values_converged', resolved_fingerprint = :fp WHERE connection_id = :conn AND case_id = :case AND field_name = :field AND status <> 'resolved'")
+                    ->execute([
+                        ':fp'   => self::divergenceFingerprint($column, $up, $loc),
+                        ':conn' => (int)$connection['id'],
+                        ':case' => $caseId,
+                        ':field' => $column,
+                    ]);
+            } catch (Throwable $ignored) {}
+        };
+
+        // Close an open row with a deterministic ownership-rule outcome.
+        // Never creates rows where nothing is open - a decided divergence
+        // that was never flagged needs no bookkeeping.
+        $closeOpenWithRule = function (string $column, string $resolution, ?string $detail, ?string $up, ?string $loc, array $manual = []) use ($pdo, $connection, $caseId, $externalId, $eventId, $canonical): void {
+            try {
+                $chk = $pdo->prepare("SELECT 1 FROM integration_field_conflicts WHERE connection_id = :conn AND case_id = :case AND field_name = :field AND status <> 'resolved' LIMIT 1");
+                $chk->execute([':conn' => (int)$connection['id'], ':case' => $caseId, ':field' => $column]);
+                if (!$chk->fetchColumn()) {
+                    return;
                 }
-                if ($manual !== null) {
-                    self::recordFieldConflict($pdo, $connection, $caseId,
-                        (string)($mapping['external_id'] ?? $canonical->externalCaseId),
-                        $column, $eventId, $canonical, $manual);
-                    $conflictedFields[] = $column;
-                    continue;
+            } catch (Throwable $e) {
+                return; // pre-migration schema - nothing to close
+            }
+            self::recordDeterministicResolution($pdo, $connection, $caseId, $externalId,
+                $column, $resolution, $detail, $eventId, $canonical, $up, $loc, $manual);
+        };
+
+        // ---- patient_appointment_date: Open Dental authoritative ---------
+        $column = 'patient_appointment_date';
+        $cur = $currentValues[$column];
+        if (empty($cur['skip'])) {
+            $curVal = $cur['value'];
+            $newVal = $normalizeUp($canonical->appointmentDate);
+            if (self::fieldValuesSemanticallyEqual($column, $curVal, $newVal)) {
+                $resolveConverged($column, $newVal, $curVal);
+            } elseif ($newVal !== null) {
+                // Upstream asserts a different appointment - it wins. A
+                // superseded user-authored local value is preserved in the
+                // case audit trail before overwrite.
+                $manual = $authorship($column);
+                if ($manual !== null && $curVal !== null) {
+                    $supersededAudit[$column] = $curVal;
+                    self::recordDeterministicResolution($pdo, $connection, $caseId, $externalId,
+                        $column, 'upstream_authoritative',
+                        'Open Dental is authoritative for appointments; superseded local value preserved in case audit.',
+                        $eventId, $canonical, $newVal, $curVal, $manual);
                 }
-                $changes[$column] = [$newVal, $encrypted];
-                // Visibility for the field-ownership policy: clearing a
-                // previously non-empty value with an absent upstream value
-                // is the most destructive sync outcome (upstream cannot
-                // distinguish "cleared" from "no data"), so it is called
-                // out distinctly in the audit detail.
-                if ($newVal === null && $currentVal !== null) {
-                    $clearedNonempty[] = $column;
+                $closeOpenWithRule($column, 'upstream_authoritative',
+                    'Open Dental is authoritative for appointments.', $newVal, $curVal, $manual ?? []);
+                $changes[$column] = [$newVal, false];
+            } else {
+                // Upstream absent: never overwrite locally maintained data
+                // without positive removal evidence.
+                if (!$appointmentClear) {
+                    $closeOpenWithRule($column, 'upstream_absent',
+                        'Upstream carries no appointment assertion; locally maintained value preserved.',
+                        null, $curVal);
+                } elseif ($curVal !== null) {
+                    $manual = $authorship($column);
+                    if ($manual !== null) {
+                        // Provable removal vs intentional local content -
+                        // genuinely ambiguous: support review, never silent.
+                        self::recordFieldConflict($pdo, $connection, $caseId, $externalId,
+                            $column, $eventId, $canonical, $manual, null, $curVal);
+                        $conflictedFields[] = $column;
+                    } else {
+                        $changes[$column] = [null, false];
+                        $clearedNonempty[] = $column;
+                        $closeOpenWithRule($column, 'upstream_removed',
+                            'Upstream appointment link provably removed; non-authored local copy cleared.',
+                            null, $curVal);
+                    }
                 }
             }
         }
 
+        // ---- due_date: DentaTrak authoritative ----------------------------
+        $column = 'due_date';
+        $cur = $currentValues[$column];
+        $provenanceExtras['due_date_present'] = $canonical->dueDate !== null;
+        if (empty($cur['skip'])) {
+            $curVal = $cur['value'];
+            $newVal = $normalizeUp($canonical->dueDate);
+            if (self::fieldValuesSemanticallyEqual($column, $curVal, $newVal)) {
+                $resolveConverged($column, $newVal, $curVal);
+            } elseif ($newVal !== null) {
+                $manual = $authorship($column);
+                if ($manual !== null) {
+                    // Practice-owned content wins deterministically.
+                    $closeOpenWithRule($column, 'local_authoritative',
+                        'Locally maintained due date preserved; DentaTrak is authoritative for due dates.',
+                        $newVal, $curVal, $manual);
+                } else {
+                    $changes[$column] = [$newVal, false];
+                    $closeOpenWithRule($column, 'upstream_applied',
+                        'Non-authored local value updated from upstream.',
+                        $newVal, $curVal);
+                }
+            } else {
+                // Upstream absent.
+                $explicitRemoval = ($priorMeta['due_date_present'] ?? null) === true;
+                if (!$explicitRemoval) {
+                    // Mere absence is not an assertion - never overwrite,
+                    // never conflict. Legacy rows close deterministically.
+                    $closeOpenWithRule($column, 'upstream_absent',
+                        'Upstream carries no due-date assertion; locally maintained value preserved.',
+                        null, $curVal);
+                } elseif ($curVal !== null) {
+                    $manual = $authorship($column);
+                    if ($manual !== null) {
+                        // Intentional local data survives even explicit
+                        // upstream removal - never overwrite user content.
+                        $closeOpenWithRule($column, 'local_authoritative',
+                            'Upstream due date explicitly removed; intentional local value preserved.',
+                            null, $curVal, $manual);
+                    } else {
+                        $changes[$column] = [null, false];
+                        $clearedNonempty[] = $column;
+                        $closeOpenWithRule($column, 'upstream_removed',
+                            'Upstream due date explicitly removed; non-authored local copy cleared.',
+                            null, $curVal);
+                    }
+                }
+            }
+        }
+
+        // ---- notes: practice-owned after initial import -------------------
+        // Never overwritten, never cleared, never conflicted. The single
+        // write-through case is a locally EMPTY notes field: with no
+        // intentional content to protect, adopting upstream instructions is
+        // pure gain (manually created cases linked after the fact). Once
+        // non-empty the field is practice-owned workflow data. Upstream
+        // instruction changes after the baseline are audited with encrypted
+        // content so they are visible in the case history rather than
+        // silently diverging. The baseline stamps silently: pre-feature
+        // cases cannot distinguish pre-existing divergence from an upstream
+        // change, and the reconciliation pass owns the legacy backlog.
+        $upInstructions = $normalizeUp($canonical->instructions);
+        $upHash = hash('sha256', (string)(self::semanticText($upInstructions) ?? ''));
+        $priorNotesHash = $priorMeta['upstream_baseline_hash'] ?? null;
+        $provenanceExtras['upstream_baseline_hash'] = $upHash;
+        $notesCur = $currentValues['notes'] ?? ['value' => null];
+        $notesAdopted = false;
+        if (empty($notesCur['skip']) && ($notesCur['value'] ?? null) === null && $upInstructions !== null) {
+            $changes['notes'] = [$upInstructions, true];
+            $notesAdopted = true;
+        }
+        // Legacy open notes rows close deterministically on contact:
+        // practice-owned divergence is by-design usage, never a conflict.
+        $closeOpenWithRule('notes', 'practice_owned',
+            'Notes are practice-owned workflow data after initial import; divergence is by design.',
+            $upInstructions, $notesCur['value'] ?? null);
+        // Blank-fill adoption is convergence, not divergence - no audit.
+        if (!$notesAdopted && $priorNotesHash !== null && !hash_equals((string)$priorNotesHash, $upHash) && function_exists('logCaseActivity')) {
+            try {
+                logCaseActivity($caseId, 'integration_upstream_note', null, $row['status'] ?? null, [
+                    'source'       => $source,
+                    'encrypted_note' => $upInstructions !== null ? PIIEncryption::encrypt($upInstructions) : null,
+                    'note'         => 'Upstream lab instructions changed; practice-owned DentaTrak notes were left unchanged.',
+                ]);
+            } catch (Throwable $e) {
+                error_log('[IntegrationEvents] upstream-note audit failed: ' . substr($e->getMessage(), 0, 180));
+            }
+        }
+
+        // ---- dentist_name: upstream-owned, keep-on-absent -----------------
+        $column = 'dentist_name';
+        $cur = $currentValues[$column];
+        if (empty($cur['skip'])) {
+            $curVal = $cur['value'];
+            $newVal = $normalizeUp($canonical->providerName);
+            if ($newVal !== null) {
+                if (self::fieldValuesSemanticallyEqual($column, $curVal, $newVal)) {
+                    $resolveConverged($column, $newVal, $curVal);
+                } else {
+                    $manual = $authorship($column);
+                    if ($manual !== null) {
+                        self::recordFieldConflict($pdo, $connection, $caseId, $externalId,
+                            $column, $eventId, $canonical, $manual, $newVal, $curVal);
+                        $conflictedFields[] = $column;
+                    } else {
+                        $changes[$column] = [$newVal, true];
+                        $closeOpenWithRule($column, 'upstream_applied',
+                            'Non-authored local value updated from upstream.',
+                            $newVal, $curVal);
+                    }
+                }
+            } elseif ($curVal !== null) {
+                // Keep-on-absent, unchanged policy; legacy rows close.
+                $closeOpenWithRule($column, 'upstream_absent',
+                    'Upstream carries no provider assertion; locally maintained value preserved.',
+                    null, $curVal);
+            }
+        }
+
+
         // Provenance (mapping metadata_json) updates even on a no-op event -
-        // it is integration bookkeeping, not a case write.
-        self::updateMappingProvenance($pdo, (int)$mapping['id'], $canonical, $eventId);
+        // it is integration bookkeeping, not a case write. Extras carry the
+        // ownership-tracking keys (due-date presence, upstream-instructions
+        // baseline hash) that removal detection depends on.
+        self::updateMappingProvenance($pdo, (int)$mapping['id'], $canonical, $eventId, $provenanceExtras);
         SyncEngine::touchMapping($pdo, (int)$mapping['id']);
         // Same opportunistic identity-key attachment as the import path:
         // updates keep patient/provider local-key mappings populated as
@@ -806,14 +1185,25 @@ class IntegrationEvents {
         // credited to the integration (actor null = system), field names
         // only - never values.
         if (function_exists('logCaseActivity')) {
-            logCaseActivity($caseId, 'case_updated', null, $row['status'] ?? null, [
+            $activityMeta = [
                 'changed_fields'    => $changedFields,
                 'fields_count'      => count($changedFields),
                 'cleared_nonempty'  => $clearedNonempty,
                 'source'            => $source,
                 'integration'       => $provider,
                 'external_event_id' => $eventId,
-            ]);
+            ];
+            // Superseded user-authored values (upstream-wins ownership) are
+            // preserved encrypted in the audit trail - never plaintext,
+            // never lost. Support can decrypt with the application key.
+            if (!empty($supersededAudit)) {
+                $superseded = [];
+                foreach ($supersededAudit as $col => $val) {
+                    $superseded[$activityFieldMap[$col] ?? $col] = PIIEncryption::encrypt($val);
+                }
+                $activityMeta['superseded_local_encrypted'] = $superseded;
+            }
+            logCaseActivity($caseId, 'case_updated', null, $row['status'] ?? null, $activityMeta);
             if ($wasReviewed) {
                 logCaseActivity($caseId, 'review_status_changed', 'reviewed', 'needs_review', [
                     'review_status' => 'needs_review',
@@ -1770,7 +2160,7 @@ class IntegrationEvents {
      * lifecycle timestamps + linked entity ids). Sentinels arrive already
      * normalized to null by the adapter.
      */
-    private static function updateMappingProvenance(PDO $pdo, int $mappingId, CanonicalCase $canonical, int $eventId): void {
+    private static function updateMappingProvenance(PDO $pdo, int $mappingId, CanonicalCase $canonical, int $eventId, array $extras = []): void {
         $meta = $canonical->metadata;
         $provenance = array_filter([
             'pat_num'           => $canonical->externalPatientId,
@@ -1788,6 +2178,18 @@ class IntegrationEvents {
         ], function ($v) { return $v !== null; });
 
         try {
+            // Merge over the existing metadata: keys this writer does not
+            // own (outbound_sync echo suppression, upstream_baseline_hash
+            // baselines, due_date_present tracking) must survive every
+            // update, and the caller's extras layer on top.
+            $existing = [];
+            $stmt = $pdo->prepare("SELECT metadata_json FROM integration_entity_mappings WHERE id = :id");
+            $stmt->execute(['id' => $mappingId]);
+            $decoded = json_decode((string)$stmt->fetchColumn(), true);
+            if (is_array($decoded)) {
+                $existing = $decoded;
+            }
+            $provenance = array_merge($existing, $provenance, array_filter($extras, function ($v) { return $v !== null; }));
             SyncEngine::assertDetailSafe($provenance);
             $pdo->prepare("UPDATE integration_entity_mappings SET metadata_json = :meta WHERE id = :id")
                 ->execute(['meta' => json_encode($provenance), 'id' => $mappingId]);

@@ -5504,6 +5504,9 @@ document.addEventListener('DOMContentLoaded', function () {
             description = t(evKey + 'source_deleted');
           }
           break;
+        case 'integration_upstream_note':
+          description = t(evKey + 'upstream_note_changed');
+          break;
         case 'lab_ack_requested':
           description = t(evKey + 'lab_ack_requested', { lab: (evt.meta && evt.meta.lab_display_name) || t('cases.lab_ack.the_lab') });
           break;

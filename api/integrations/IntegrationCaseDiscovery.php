@@ -28,7 +28,7 @@ class IntegrationCaseDiscovery {
     // design already rides through them, so transient interruptions are not
     // alertable. The safety net is only genuinely degraded when NO scan has
     // completed for a sustained period spanning normal business cycles.
-    const DEFAULT_ALERT_AFTER_SECONDS = 172800; // 48h without scan completion
+    const DEFAULT_ALERT_AFTER_SECONDS = 86400; // 24h without scan completion
 
     private static function config(array $connection): array {
         $cfg = json_decode((string)($connection['config_json'] ?? ''), true);

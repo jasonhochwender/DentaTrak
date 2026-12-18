@@ -882,9 +882,9 @@ class IntegrationHealth {
             if ($conflictCount > 0) {
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                     self::ALERT_FIELD_CONFLICTS, IntegrationAlerts::SEVERITY_WARNING,
-                    'Integration field conflicts need review',
-                    $conflictCount . ' provider-owned field(s) differ from intentional local edits and are being preserved pending review.',
-                    'Review the integration field conflicts in Practice Administration; resolve the upstream or local value deliberately.');
+                    'Integration field conflicts need support review',
+                    $conflictCount . ' genuinely ambiguous field discrepancy(ies) are preserved pending DentaTrak support review. Deterministic ownership rules resolve routine divergence automatically; only true ambiguity reaches this queue.',
+                    'Internal: review open rows in integration_field_conflicts via the platform administration surface, determine the correct value with upstream evidence, and correct deliberately. Never involves the practice.');
             } else {
                 self::resolveWithRecovery($pdo, $connectionId, $practiceId,
                     self::ALERT_FIELD_CONFLICTS,
