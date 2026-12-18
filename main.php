@@ -675,6 +675,8 @@ if ($currentPracticeId) {
     }
 }
 
+$analyticsSignupMethod = $_SESSION['analytics_signup_method'] ?? null;
+unset($_SESSION['analytics_signup_method']);
 
 ?><!DOCTYPE html>
 <html lang="<?php echo getHtmlLang(); ?>">
@@ -690,6 +692,9 @@ if ($currentPracticeId) {
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-MBJDENR3H2');
+    <?php if ($analyticsSignupMethod === 'google'): ?>
+    gtag('event', 'sign_up', { method: 'google' });
+    <?php endif; ?>
   </script>
   <?php
 // Safely get app name to prevent warnings

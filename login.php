@@ -41,6 +41,8 @@ if (preg_match('/^[A-Z]{2}$/', $signupCountryParam)) {
     $_SESSION['signup_country'] = $signupCountryParam;
 }
 
+$signupIntent = in_array(strtolower((string)($_GET['signup'] ?? '')), ['1', 'true'], true);
+
 // ============================================
 // REDIRECT IF ALREADY LOGGED IN
 // ============================================
@@ -210,8 +212,8 @@ $sessionRevoked = isset($_GET['revoked']) && $_GET['revoked'] == '1';
         echo renderLanguageSelector('api/set-session-locale.php', getResolvedLocale(), false);
         ?>
         <div class="login-card-header">
-          <h2><?php echo t('auth.login.title'); ?></h2>
-          <p><?php echo t('auth.login.subtitle'); ?></p>
+          <h2><?php echo t($signupIntent ? 'auth.login.signup_title' : 'auth.login.title'); ?></h2>
+          <p><?php echo t($signupIntent ? 'auth.login.signup_subtitle' : 'auth.login.subtitle'); ?></p>
         </div>
         
         <?php if ($sessionTimeout): ?>
@@ -268,7 +270,7 @@ $sessionRevoked = isset($_GET['revoked']) && $_GET['revoked'] == '1';
         </div>
         
         <!-- Progressive Email Authentication -->
-        <div class="email-signin-toggle">
+        <div class="email-signin-toggle"<?php echo $signupIntent ? ' style="display: none;"' : ''; ?>>
           <button type="button" id="showEmailSignIn" class="email-toggle-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
@@ -279,7 +281,7 @@ $sessionRevoked = isset($_GET['revoked']) && $_GET['revoked'] == '1';
         </div>
         
         <!-- Step 1: Email Entry -->
-        <div id="emailEntryForm" class="email-signin-form" style="<?php echo $rememberedEmail ? 'display: block;' : 'display: none;'; ?>">
+        <div id="emailEntryForm" class="email-signin-form" style="<?php echo ($rememberedEmail || $signupIntent) ? 'display: block;' : 'display: none;'; ?>">
           <form id="emailCheckForm" class="email-form">
             <div class="form-group">
               <label for="checkEmail"><?php echo t('auth.login.email_label'); ?></label>
@@ -502,7 +504,7 @@ $sessionRevoked = isset($_GET['revoked']) && $_GET['revoked'] == '1';
         </div>
         
         <p class="login-disclaimer">
-          <?php echo t('auth.login.disclaimer', ['privacy' => '<a href="privacy.php" id="privacyLink" class="legal-link">' . t('auth.login.privacy_policy') . '</a>', 'terms' => '<a href="terms.php" id="termsLink" class="legal-link">' . t('auth.login.terms_of_use') . '</a>']); ?>
+          <?php echo t($signupIntent ? 'auth.login.signup_disclaimer' : 'auth.login.disclaimer', ['privacy' => '<a href="privacy.php" id="privacyLink" class="legal-link">' . t('auth.login.privacy_policy') . '</a>', 'terms' => '<a href="terms.php" id="termsLink" class="legal-link">' . t('auth.login.terms_of_use') . '</a>']); ?>
         </p>
       </div>
       
@@ -632,6 +634,20 @@ document.addEventListener('DOMContentLoaded', function() {
   let currentEmail = '';
   let currentFlow = '';
   let lastEnteredPassword = ''; // Store password for potential reuse in registration
+  const signupIntent = <?php echo $signupIntent ? 'true' : 'false'; ?>;
+  let beginRegistrationTracked = false;
+
+  function trackAuthEvent(name, params) {
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', name, params || {});
+    }
+  }
+
+  if (signupIntent) {
+    document.getElementById('googleSignInBtn')?.addEventListener('click', function() {
+      trackAuthEvent('begin_registration', { method: 'google' });
+    }, { once: true });
+  }
   
   // Resend verification email function
   function resendVerificationEmail(email) {
@@ -800,6 +816,10 @@ document.addEventListener('DOMContentLoaded', function() {
             updateRegisterButton();
           }
           emailRegisterForm.style.display = 'block';
+          if (!beginRegistrationTracked) {
+            beginRegistrationTracked = true;
+            trackAuthEvent('begin_registration', { method: 'email' });
+          }
           // Focus on first name if password is pre-filled, otherwise focus on first name anyway
           document.getElementById('regFirstName').focus();
         }
@@ -1100,6 +1120,7 @@ document.addEventListener('DOMContentLoaded', function() {
       .then(response => response.json())
       .then(data => {
         if (data.success) {
+          trackAuthEvent('sign_up', { method: 'email' });
           // Clear stored password on successful registration
           lastEnteredPassword = '';
           // Offer the new credential to the browser's password manager

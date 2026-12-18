@@ -3002,8 +3002,8 @@
             "verify_email_message": "Please check your email to verify your account before signing in.",
             "resend_verification": "Resend verification email",
             "password_set": "Password set! Sign in below.",
-            "benefit_1": "Prevent costly remakes",
-            "benefit_2": "Free to start, no credit card",
+            "benefit_1": "Protect chair time and reduce appointment disruption",
+            "benefit_2": "90-day free trial · No credit card required to start",
             "disclaimer": "By signing in, you agree to our {privacy} and {terms}",
             "privacy_policy": "Privacy Policy",
             "terms_of_use": "Terms of Use",
@@ -3018,7 +3018,10 @@
             "2fa_invalid_code": "Please enter a valid 6-digit code.",
             "2fa_verifying": "Verifying...",
             "resend_success": "Verification email sent. Please check your inbox.",
-            "resend_failed": "Failed to resend verification email. Please try again."
+            "resend_failed": "Failed to resend verification email. Please try again.",
+            "signup_title": "Start your 90-day free trial",
+            "signup_subtitle": "Enter your email to begin. If you already use DentaTrak, we will guide you to sign in.",
+            "signup_disclaimer": "By creating an account, you agree to our {privacy} and {terms}"
         },
         "sign_in_required": {
             "title": "Sign In Required",
@@ -4575,8 +4578,8 @@
             "pricing": "Pricing",
             "sign_in": "Sign In",
             "log_in": "Log In",
-            "start_free": "Start Free",
-            "start_trial": "Try DentaTrak Free",
+            "start_free": "Start Free Trial",
+            "start_trial": "Start Free Trial",
             "home": "Home",
             "about": "About",
             "support": "Support",
@@ -6527,10 +6530,11 @@
             }
         },
         "hero": {
-            "title": "Keep your lab cases moving without chasing updates.",
-            "lead": "Track each case from the practice to the lab and back. See appointment risks, outstanding handoffs, and lab delays, with patient details, files, and conversations connected to the case.",
-            "start_free": "Try DentaTrak Free",
-            "see_how": "See How It Works"
+            "title": "Protect chair time by staying ahead of lab case delays.",
+            "lead": "DentaTrak shows what is due, what is late, and what could disrupt a patient appointment—so your team can act early and spend less time chasing lab updates.",
+            "start_free": "Start Your 90-Day Free Trial",
+            "see_how": "Watch the Overview",
+            "screenshot_alt": "DentaTrak case board showing lab cases organized by workflow stage, due dates, assignments, and appointment risk indicators."
         },
         "video": {
             "heading": "See How DentaTrak Works",
@@ -6538,14 +6542,15 @@
             "play_aria": "Play the DentaTrak overview video",
             "iframe_title": "DentaTrak overview video",
             "youtube_link": "Watch on YouTube",
-            "cta": "Try DentaTrak Free"
+            "cta": "Start Your 90-Day Free Trial"
         },
         "problem": {
             "eyebrow": "The Problem",
-            "title": "Your case information gets scattered.",
-            "lead": "Appointments, lab updates, files, shipping, and team knowledge each live separately. When the case story is split across texts, emails, spreadsheets, and memory, no one sees the full picture.",
+            "title": "Scattered case updates put appointments at risk.",
+            "lead": "Lab status, due dates, files, shipping, and team notes often live in different places. When no one can see the full case picture, small delays become last-minute schedule disruption.",
             "anim_pause": "Pause motion",
-            "anim_resume": "Resume motion"
+            "anim_resume": "Resume motion",
+            "outcome": "DentaTrak brings the case story into one current view, helping your team protect chair time, act before appointments are disrupted, and spend less time chasing updates."
         },
         "workflow": {
             "eyebrow": "Flexible Workflow",
@@ -6574,7 +6579,8 @@
         "founder": {
             "eyebrow": "Built from Real Experience",
             "title": "Built by a dentist who wanted a better way to manage cases.",
-            "lead": "Dr. William Verrillo, a practicing dentist, developed DentaTrak to give dental teams one current picture of every case, from the practice to the lab and back to the patient."
+            "lead": "Dr. William Verrillo, a practicing dentist, developed DentaTrak to give dental teams one current picture of every case, from the practice to the lab and back to the patient.",
+            "role": "Practicing Dentist"
         },
         "pricing": {
             "eyebrow": "Pricing",
@@ -6592,7 +6598,7 @@
             "scale_price_month": "$799",
             "scale_annual": "$7,990/year billed annually",
             "most_popular": "Most Popular",
-            "start_free": "Start Free",
+            "start_free": "Start Free Trial",
             "per_month": "/month",
             "operate_description": "For independent dental practices that want to organize cases, track progress, and improve communication with dental labs.",
             "operate_features_1": "Unlimited cases",
@@ -6617,7 +6623,7 @@
             "operate_features_4": "Flexible workflow stages and Board/List views",
             "operate_features_5": "Comments, @mentions, and notifications",
             "operate_features_6": "Ask DentaTrak in-product help",
-            "scanner_available": "Primescan / DS Core and Medit Link scan import"
+            "scanner_available": "Primescan / DS Core and Medit Link scan import (in development)"
         },
         "plan_features": {
             "title": "Plan features",
@@ -6664,10 +6670,10 @@
             "google_sign_in": "Google sign-in supported"
         },
         "cta": {
-            "final_title": "See DentaTrak your way.",
-            "final_lead": "We would be happy to give you a personal walkthrough. Prefer to explore on your own? DentaTrak was designed so you can begin immediately without sitting through a required demo.",
-            "no_credit_card": "No credit card required.",
-            "start_free": "Try DentaTrak Free",
+            "final_title": "Start your 90-day free trial.",
+            "final_lead": "Create your account, set up your practice, and see whether DentaTrak fits your workflow. Want to learn more first? Watch the overview or schedule a personal walkthrough.",
+            "no_credit_card": "90-day free trial · No credit card required to start.",
+            "start_free": "Start Your 90-Day Free Trial",
             "sign_in": "Sign In",
             "ready_title": "Ready to track your cases?",
             "ready_lead": "Try DentaTrak free. No credit card required. Set up your practice and begin tracking cases in minutes.",
@@ -7038,17 +7044,17 @@
         },
         "pms": {
             "eyebrow": "INTEGRATIONS",
-            "title": "Connect your practice software and digital scanners.",
-            "lead": "Bring case information and digital scans into DentaTrak with less manual entry. Connect supported practice management systems and scanner platforms to keep your case workflows organized.",
+            "title": "Connect Open Dental today. Scanner import is in development.",
+            "lead": "DentaTrak complements the systems your practice already uses. Connect Open Dental today to reduce re-entry while scheduling, charting, and billing remain in your practice management software. Scanner import is being developed for supported intraoral scanner platforms.",
             "card_od_cat": "Practice management software",
             "card_od_title": "Open Dental",
             "card_od_body": "Import supported lab cases and keep connected information in sync. Optional two-way sync sends status milestones back to the Open Dental lab case.",
             "card_scan_cat": "Intraoral scans",
-            "card_scan_title": "Primescan / DS Core",
-            "card_scan_body": "Bring scans into your Incoming Scans inbox from supported intraoral scanners, preview the files, and create a case or attach them to an existing one.",
+            "card_scan_title": "Scanner import",
+            "card_scan_body": "Import support for Primescan / DS Core and Medit Link is in development. The Incoming Scans workflow is designed to preview files and create a case or attach them to an existing one.",
             "more": "We’re working on additional integrations.",
-            "plan_note": "Open Dental and Primescan / DS Core are included on Control and Scale plans.",
-            "flow_aria": "Diagram showing practice management software and digital scanners connecting into DentaTrak.",
+            "plan_note": "Open Dental is included on Control and Scale plans. Scanner integrations are in development.",
+            "flow_aria": "Diagram showing practice management software and planned scanner import connecting into DentaTrak.",
             "col_sources": "Your tools",
             "col_pms_sub": "Practice management",
             "col_scan_sub": "Intraoral scanners",

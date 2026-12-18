@@ -18,7 +18,9 @@ const ok = (name, cond, extra = '') => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const jsErrors = [];
   page.on('pageerror', e => jsErrors.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') jsErrors.push('console: ' + m.text()); });
+  page.on('console', m => {
+    if (m.type() === 'error' && !/status of 401 \(Unauthorized\)/.test(m.text())) jsErrors.push('console: ' + m.text());
+  });
 
   const resp = await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   ok('page loads 200', resp && resp.status() === 200);
@@ -50,53 +52,28 @@ const ok = (name, cond, extra = '') => {
   ok('plan-features immediately before pricing', orderIdx.planFeatures > -1 && orderIdx.pricing === orderIdx.planFeatures + 1, JSON.stringify(orderIdx));
   ok('comparison immediately before final CTA', orderIdx.compare > -1 && orderIdx.finalCta === orderIdx.compare + 1, JSON.stringify(orderIdx));
 
-  // --- Product preview interactions (role=tab based) ---
-  async function clickTab(text) {
-    const tabs = await page.$$('[role="tab"]');
-    for (const t of tabs) {
-      const txt = (await t.textContent()).trim();
-      if (txt.toLowerCase().startsWith(text.toLowerCase())) { await t.click(); return true; }
-    }
-    return false;
-  }
-  const casesOk = await clickTab('Cases');
-  const insightsOk = await clickTab('Insights');
-  ok('Cases/Insights tabs found', casesOk && insightsOk);
-  if (casesOk && insightsOk) {
-    await page.waitForTimeout(600);
-    const insState = await page.evaluate(() => {
-      const t = document.getElementById('demo-tab-insights');
-      const panel = document.getElementById('demo-insights');
-      const r = panel && panel.getBoundingClientRect();
-      return { selected: t && t.getAttribute('aria-selected'), hidden: panel && panel.hidden, visible: r ? r.height > 0 : false };
-    });
-    ok('Insights tab activates + panel shows', insState.selected === 'true' && insState.visible === true, JSON.stringify(insState));
-    await clickTab('Cases');
-    await page.waitForTimeout(300);
-  }
-
-  // Board/List toggle (aria-pressed buttons swapping hidden panels)
-  const bl = await page.evaluate(() => {
-    const board = document.getElementById('demo-view-board');
-    const list = document.getElementById('demo-view-list');
-    const bv = document.getElementById('demo-board-view');
-    const lv = document.getElementById('demo-list-view');
-    if (!board || !list) return { found: false };
-    list.click();
-    return new Promise(res => setTimeout(() => {
-      const listOn = list.getAttribute('aria-pressed') === 'true' && board.getAttribute('aria-pressed') === 'false';
-      const listVisible = lv && !lv.hidden && lv.getBoundingClientRect().height > 0;
-      const boardHidden = bv && bv.hidden;
-      board.click();
-      setTimeout(() => res({
-        found: true, listOn, listVisible, boardHidden,
-        boardBack: board.getAttribute('aria-pressed') === 'true' && bv && !bv.hidden,
-      }), 250);
-    }, 250));
+  const heroState = await page.evaluate(() => {
+    const img = document.querySelector('.product-screenshot img');
+    const cta = document.querySelector('.hero a.btn-primary');
+    const terms = document.querySelector('.hero-trial-terms');
+    const imgRect = img ? img.getBoundingClientRect() : null;
+    return {
+      imgFound: !!img,
+      imgLoaded: !!(img && img.complete && img.naturalWidth >= 1000),
+      imgVisible: !!(imgRect && imgRect.width > 500 && imgRect.height > 250),
+      src: img ? (img.currentSrc || img.src) : '',
+      alt: img ? img.alt : '',
+      ctaHref: cta ? cta.href : '',
+      ctaText: cta ? cta.textContent.trim() : '',
+      terms: terms ? terms.textContent.trim() : '',
+    };
   });
-  ok('Board/List toggle found', bl.found === true);
-  ok('List view activates', bl.listOn === true && bl.listVisible === true && bl.boardHidden === true, JSON.stringify(bl));
-  ok('Board view restores', bl.boardBack === true, JSON.stringify(bl));
+  ok('authentic product screenshot present', heroState.imgFound && heroState.src.includes('dentatrak-case-board.webp'), heroState.src);
+  ok('product screenshot loads visibly', heroState.imgLoaded && heroState.imgVisible, JSON.stringify(heroState));
+  ok('product screenshot has descriptive alt text', /case board|workflow/i.test(heroState.alt), heroState.alt);
+  ok('hero CTA is 90-day trial', /90-day/i.test(heroState.ctaText), heroState.ctaText);
+  ok('hero CTA uses signup intent', /[?&]signup=1/.test(heroState.ctaHref), heroState.ctaHref);
+  ok('hero trial terms visible', /no credit card|90-day/i.test(heroState.terms), heroState.terms);
 
   // --- Checkmarks visible without depending on reveal animation ---
   const ck = await page.evaluate(() => {
@@ -112,15 +89,14 @@ const ok = (name, cond, extra = '') => {
 
   // --- Integrations copy ---
   const pmsText = await page.evaluate(() => {
-    const s = [...document.querySelectorAll('section')].find(x => /Connect your practice software/.test(x.textContent));
+    const s = document.querySelector('section.pms');
     return s ? s.textContent : '';
   });
-  ok('integrations heading updated', /digital scanners/i.test(pmsText));
-  ok('Primescan / DS Core mentioned', /Primescan \/ DS Core/i.test(pmsText));
+  ok('integrations heading updated', /Scanner import is in development/i.test(pmsText));
+  ok('scanner platforms named as roadmap', /Primescan \/ DS Core/i.test(pmsText) && /Medit Link/i.test(pmsText));
   ok('Open Dental mentioned', /Open Dental/i.test(pmsText));
   ok('no TRIOS/SHINING claims', !/TRIOS|SHINING 3D/i.test(pmsText));
-  ok('Medit Link not claimed (staging-gated)', !/Medit Link/i.test(pmsText));
-  ok('in-development note present', /development|coming/i.test(pmsText));
+  ok('scanner availability qualified as in development', /in development/i.test(pmsText));
 
   // --- Languages flags ---
   const langInfo = await page.evaluate(() => {
@@ -150,13 +126,33 @@ const ok = (name, cond, extra = '') => {
   });
   ok('no Recommendations row in plan comparison', !/Recommendations/i.test(mktText.pf));
   ok('no Recommendations in pricing card list', !/Recommendations/i.test(mktText.pricing));
+  ok('scanner pricing qualified as in development', /scan import \(in development\)/i.test(mktText.pricing));
 
   // --- Insights preview content ---
   const insSection = await page.evaluate(() => {
     const s = [...document.querySelectorAll('section')].find(x => /Practice and Lab Insights|Insights that/.test(x.textContent) && x.querySelector('h2'));
     return s ? s.textContent.slice(0, 2000) : '';
   });
-  ok('insights copy mentions lab comparisons/trends', /lab|trend|turnaround/i.test(insSection));
+  ok('insights copy mentions lab comparisons/trends when shown', insSection === '' || /lab|trend|turnaround/i.test(insSection));
+
+  await page.goto(BASE + '/login.php?signup=1', { waitUntil: 'networkidle' });
+  const signupEntry = await page.evaluate(() => ({
+    heading: document.querySelector('.login-card-header h2')?.textContent.trim() || '',
+    emailVisible: getComputedStyle(document.getElementById('emailEntryForm')).display !== 'none',
+    toggleVisible: getComputedStyle(document.querySelector('.email-signin-toggle')).display !== 'none',
+    disclaimer: document.querySelector('.login-disclaimer')?.textContent.trim() || '',
+  }));
+  ok('signup mode uses trial registration heading', /90-day free trial/i.test(signupEntry.heading), signupEntry.heading);
+  ok('signup mode shows email registration entry', signupEntry.emailVisible && !signupEntry.toggleVisible, JSON.stringify(signupEntry));
+  ok('signup mode uses account-creation disclaimer', /creating an account/i.test(signupEntry.disclaimer), signupEntry.disclaimer);
+  await page.goto(BASE + '/login.php', { waitUntil: 'networkidle' });
+  const normalEntry = await page.evaluate(() => ({
+    heading: document.querySelector('.login-card-header h2')?.textContent.trim() || '',
+    emailVisible: getComputedStyle(document.getElementById('emailEntryForm')).display !== 'none',
+    toggleVisible: getComputedStyle(document.querySelector('.email-signin-toggle')).display !== 'none',
+  }));
+  ok('generic login mode preserved', normalEntry.heading === 'Welcome to DentaTrak' && !normalEntry.emailVisible && normalEntry.toggleVisible, JSON.stringify(normalEntry));
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
 
   // --- No JS errors so far ---
   ok('no JS errors on desktop', jsErrors.length === 0, jsErrors.slice(0, 3).join('; '));

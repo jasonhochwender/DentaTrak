@@ -252,6 +252,7 @@ $_SESSION['user_role'] = $dbUser['role'];
 // Set first login flag if this is a new user
 if ($isNewUser) {
     $_SESSION['first_login'] = true;
+    $_SESSION['analytics_signup_method'] = 'google';
 }
 
 // Record the login activity

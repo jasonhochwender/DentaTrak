@@ -32,7 +32,11 @@ $showLandingPms = isFeatureEnabled('LANDING_SHOW_PMS');
 $showLandingTestimonials = isFeatureEnabled('LANDING_SHOW_TESTIMONIALS') && isFeatureEnabled('CUSTOMER_FEEDBACK');
 $appName = $appConfig['appName'] ?? 'DentaTrak';
 $baseUrl = rtrim($appConfig['baseUrl'], '/') . '/';
-$signupUrl = $baseUrl . 'login.php' . ($marketCountry !== '' ? '?country=' . $marketCountry : '');
+$signupParams = ['signup' => '1'];
+if ($marketCountry !== '') {
+    $signupParams['country'] = $marketCountry;
+}
+$signupUrl = $baseUrl . 'login.php?' . http_build_query($signupParams);
 $articleUrls = $appConfig['public_urls'] ?? [];
 require_once __DIR__ . '/api/csrf.php';
 $csrfToken = generateCsrfToken();
@@ -216,10 +220,13 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     .hero { padding: 150px 0 80px; text-align: center; }
     .hero h1 { font-size: clamp(2rem, 4.6vw, 3.6rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; max-width: 880px; margin: 0 auto 24px; }
     .hero .lead { margin: 0 auto 34px; }
-    .hero-actions { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-bottom: 44px; }
+    .hero-actions { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+    .hero-trial-terms { margin: 0 auto 38px; font-size: 0.94rem; font-weight: 600; color: var(--dt-ink-secondary); }
 
     /* Product board */
     .product-preview { background: #fff; border: 1px solid var(--dt-border); border-radius: 24px; box-shadow: var(--dt-shadow); overflow: hidden; text-align: left; }
+    .product-screenshot { background: #f8fafc; }
+    .product-screenshot img { width: 100%; height: clamp(340px, 43vw, 560px); object-fit: cover; object-position: top center; }
     .app-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: #fafafa; border-bottom: 1px solid var(--dt-border); }
     .app-brand { display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 700; }
     .app-brand img { height: auto; width: auto; max-width: 105px; object-fit: contain; display: block; }
@@ -340,6 +347,8 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     .di-smart h4 { font-size: 0.8rem; font-weight: 700; margin-bottom: 4px; }
     .di-smart p { font-size: 0.75rem; color: var(--dt-ink-secondary); line-height: 1.5; }
     .di-kpi-note { font-size: 0.72rem; font-weight: 600; color: #15803d; }
+
+    .problem-outcome { margin-top: 22px; padding: 16px 18px; background: #fff; border: 1px solid var(--dt-border); border-left: 4px solid var(--dt-blue); border-radius: 12px; color: var(--dt-ink); font-weight: 600; line-height: 1.55; box-shadow: 0 8px 24px -18px rgba(15,23,42,0.18); }
 
     /* Problem visual animation */
     .problem-connections { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
@@ -468,7 +477,8 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     /* Founder */
     .founder { background: #fff; }
     .founder-grid { display: grid; grid-template-columns: 0.45fr 0.55fr; gap: 64px; align-items: center; }
-    .founder-card { background: var(--dt-warm); border: 1px solid var(--dt-border); border-radius: var(--dt-radius); padding: 40px; text-align: center; }
+    .founder-card { background: var(--dt-warm); border: 1px solid var(--dt-border); border-radius: var(--dt-radius); padding: 24px; text-align: center; }
+    .founder-portrait { width: 100%; height: auto; border-radius: 16px; margin-bottom: 18px; object-fit: cover; }
     .founder-initials { font-size: 4.5rem; font-weight: 700; letter-spacing: -0.04em; margin-bottom: 16px; }
     .founder-initials span { color: var(--dt-cyan); }
     .founder-name { font-size: 1.4rem; font-weight: 700; }
@@ -859,6 +869,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       .hero-actions .btn { width: 100%; justify-content: center; }
     }
 
+    .pricing-trial-note { font-size: 0.95rem; font-weight: 600; color: var(--dt-blue); margin: 8px auto 0; }
     .pricing-transparency { font-size: 0.98rem; color: var(--dt-ink-secondary); max-width: 760px; margin: 20px auto 0; line-height: 1.6; }
     .pricing-transparency strong { display: block; font-size: 1.1rem; color: var(--dt-ink); margin-bottom: 6px; }
 
@@ -1747,355 +1758,15 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <a href="<?= $signupUrl ?>" class="btn btn-primary"><?php echo t('marketing.hero.start_free'); ?></a>
         <a href="#how-it-works" class="btn btn-secondary"><?php echo t('marketing.hero.see_how'); ?></a>
       </div>
+      <?php if ($marketLanding === ''): ?>
+      <p class="hero-trial-terms"><?php echo t('marketing.cta.no_credit_card'); ?></p>
+      <?php endif; ?>
       <?php if ($marketLanding !== ''): ?>
       <p class="market-note"><?php echo t('market_landing.shared.' . $marketLanding . '_note'); ?></p>
       <?php endif; ?>
 
-      <div class="product-preview">
-        <div class="app-header">
-          <div class="app-brand">
-            <img src="<?= htmlspecialchars(brandAssetUrl('logo_standard')) ?>" alt="" aria-hidden="true">
-          </div>
-          <span class="app-header-right">
-            <span class="app-practice">Demo Dental Practice</span>
-          </span>
-        </div>
-        <div class="app-tabs" role="tablist" aria-label="Product preview">
-          <button class="app-tab active" id="demo-tab-cases" role="tab" aria-selected="true" aria-controls="demo-cases">Cases</button>
-          <button class="app-tab" id="demo-tab-insights" role="tab" aria-selected="false" aria-controls="demo-insights" tabindex="-1">Insights</button>
-          <span class="app-filter" id="demo-filter">Filters: All Cases</span>
-        </div>
-        <div class="app-views" id="demo-views">
-          <div class="app-view active" id="demo-cases" role="tabpanel" aria-labelledby="demo-tab-cases">
-            <div class="app-board">
-              <div class="demo-toolbar">
-                <div class="demo-view-toggle" role="group" aria-label="Case view">
-                  <button type="button" id="demo-view-board" class="active" aria-pressed="true">Board</button>
-                  <button type="button" id="demo-view-list" aria-pressed="false">List</button>
-                </div>
-              </div>
-              <div id="demo-board-view">
-              <div class="board">
-                <div class="board-col">
-                  <div class="board-stage stage-originated"><span>Originated</span><span class="stage-count">2</span></div>
-                  <div class="case-card appt">
-                    <h4>Hannah Lindqvist</h4>
-                    <div class="case-type">Crown</div>
-                    <div class="case-meta">Due: Mar 12</div>
-                    <div class="case-meta">Patient Appt: Mar 10</div>
-                    <div class="case-meta">Precision Dental Lab &middot; Dr. Rivera</div>
-                    <span class="case-flag flag-appt">Appt Risk</span>
-                  </div>
-                  <div class="case-card">
-                    <h4>Michael Torres</h4>
-                    <div class="case-type">Implant</div>
-                    <div class="case-meta">Due: Mar 18</div>
-                    <div class="case-meta">Front Desk &middot; Atlas Dental Lab</div>
-                  </div>
-                </div>
-
-                <div class="board-col">
-                  <div class="board-stage stage-lab"><span>Sent To External Lab</span><span class="stage-count">2</span></div>
-                  <div class="case-card late">
-                    <h4>Justin Vance</h4>
-                    <div class="case-type">Partial</div>
-                    <div class="case-meta">Due: Mar 16</div>
-                    <div class="case-meta">Precision Dental Lab</div>
-                    <div class="case-meta">Revision 2</div>
-                    <span class="case-flag flag-late">Late</span>
-                  </div>
-                  <div class="case-card">
-                    <h4>Emily Sanders</h4>
-                    <div class="case-type">Bridge</div>
-                    <div class="case-meta">Due: Mar 18</div>
-                    <div class="case-meta">Dr. Chen &middot; SmileCraft Lab</div>
-                    <span class="case-flag flag-needs-review">Needs Review</span>
-                  </div>
-                </div>
-
-                <div class="board-col hide-mobile">
-                  <div class="board-stage stage-designed"><span>Designed</span><span class="stage-count">2</span></div>
-                  <div class="case-card appt">
-                    <h4>Sofia Patel</h4>
-                    <div class="case-type">Veneer</div>
-                    <div class="case-meta">Due: Mar 22</div>
-                    <div class="case-meta">Patient Appt: Mar 14</div>
-                    <div class="case-meta">Design Team</div>
-                    <span class="case-flag flag-appt">Appt Risk</span>
-                  </div>
-                  <div class="case-card">
-                    <h4>David Okafor</h4>
-                    <div class="case-type">Crown</div>
-                    <div class="case-meta">Due: Mar 23</div>
-                    <div class="case-meta">Dr. Lin</div>
-                  </div>
-                </div>
-
-                <div class="board-col hide-mobile">
-                  <div class="board-stage stage-manufactured"><span>Manufactured</span><span class="stage-count">3</span></div>
-                  <div class="case-card">
-                    <h4>Ava Moreno</h4>
-                    <div class="case-type">Crown</div>
-                    <div class="case-meta">Due: Mar 24</div>
-                    <div class="case-meta">Precision Dental Lab</div>
-                  </div>
-                  <div class="case-card due">
-                    <h4>Noah Kim</h4>
-                    <div class="case-type">Inlay</div>
-                    <div class="case-meta">Due: Mar 26</div>
-                    <div class="case-meta">Dr. Ortiz</div>
-                    <span class="case-flag flag-due">Due Soon</span>
-                  </div>
-                  <div class="case-card">
-                    <h4>Olivia Brooks</h4>
-                    <div class="case-type">Onlay</div>
-                    <div class="case-meta">Due: Mar 28</div>
-                    <div class="case-meta">Dr. Patel</div>
-                  </div>
-                </div>
-
-                <div class="board-col hide-mobile">
-                  <div class="board-stage stage-received"><span>Received From External Lab</span><span class="stage-count">2</span></div>
-                  <div class="case-card">
-                    <h4>Marcus Webb</h4>
-                    <div class="case-type">Implant</div>
-                    <div class="case-meta">Seat: Mar 27</div>
-                    <div class="case-meta">Patient Appt: Mar 19</div>
-                    <div class="case-meta">Dr. Patel</div>
-                  </div>
-                  <div class="case-card">
-                    <h4>Grace Hall</h4>
-                    <div class="case-type">Bridge</div>
-                    <div class="case-meta">Seat: Mar 29</div>
-                    <div class="case-meta">Dr. Chen</div>
-                  </div>
-                </div>
-
-                <div class="board-col hide-mobile">
-                  <div class="board-stage stage-delivered"><span>Delivered</span><span class="stage-count">1</span></div>
-                  <div class="case-card">
-                    <h4>Isabella Reed</h4>
-                    <div class="case-type">Crown</div>
-                    <div class="case-meta">Delivered: Mar 4</div>
-                    <div class="case-meta">Dr. Chen</div>
-                    <span class="case-flag flag-reviewed">Reviewed</span>
-                  </div>
-                </div>
-              </div>
-              </div>
-
-              <div id="demo-list-view" hidden>
-                <div class="demo-list" role="table" aria-label="Case list preview">
-                  <div class="demo-list-row demo-list-head" role="row">
-                    <span aria-hidden="true"></span>
-                    <span role="columnheader">Patient</span>
-                    <span role="columnheader">Type</span>
-                    <span role="columnheader" class="optional">Status</span>
-                    <span role="columnheader" class="optional">Due</span>
-                    <span role="columnheader">Review</span>
-                  </div>
-                  <div class="demo-list-row" role="row">
-                    <span class="demo-caret" aria-hidden="true">&#9662;</span>
-                    <span class="demo-list-name">Justin Vance</span>
-                    <span>Partial</span>
-                    <span class="optional"><span class="demo-list-status is-late">Sent To External Lab</span></span>
-                    <span class="optional">Mar 16</span>
-                    <span><span class="review-chip needs-review">Needs Review</span></span>
-                  </div>
-                  <div class="demo-list-detail">
-                    <span><strong>Created</strong> Mar 2 &middot; Dr. Rivera</span>
-                    <span><strong>Status Changed</strong> Mar 6</span>
-                    <span><strong>Lab</strong> Precision Dental Lab</span>
-                    <span><strong>Files</strong> shade_photo.jpg &middot; rx_form.pdf</span>
-                    <span><strong>Notes</strong> Shade mismatch &mdash; verify photos before remake.</span>
-                    <span><strong>Latest comment</strong> Front Desk: &ldquo;Lab confirmed the revision ships Mar 12.&rdquo;</span>
-                  </div>
-                  <div class="demo-list-row" role="row">
-                    <span class="demo-caret" aria-hidden="true">&#9656;</span>
-                    <span class="demo-list-name">Hannah Lindqvist</span>
-                    <span>Crown</span>
-                    <span class="optional"><span class="demo-list-status is-due">Originated</span></span>
-                    <span class="optional">Mar 12</span>
-                    <span><span class="review-chip needs-review">Needs Review</span></span>
-                  </div>
-                  <div class="demo-list-row" role="row">
-                    <span class="demo-caret" aria-hidden="true">&#9656;</span>
-                    <span class="demo-list-name">Sofia Patel</span>
-                    <span>Veneer</span>
-                    <span class="optional"><span class="demo-list-status">Designed</span></span>
-                    <span class="optional">Mar 22</span>
-                    <span><span class="review-chip reviewed">Reviewed</span></span>
-                  </div>
-                  <div class="demo-list-row" role="row">
-                    <span class="demo-caret" aria-hidden="true">&#9656;</span>
-                    <span class="demo-list-name">Marcus Webb</span>
-                    <span>Implant</span>
-                    <span class="optional"><span class="demo-list-status">Received</span></span>
-                    <span class="optional">Mar 27</span>
-                    <span><span class="review-chip reviewed">Reviewed</span></span>
-                  </div>
-                  <div class="demo-list-row" role="row">
-                    <span class="demo-caret" aria-hidden="true">&#9656;</span>
-                    <span class="demo-list-name">Isabella Reed</span>
-                    <span>Crown</span>
-                    <span class="optional"><span class="demo-list-status">Delivered</span></span>
-                    <span class="optional">Mar 4</span>
-                    <span><span class="review-chip reviewed">Reviewed</span></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="app-view" id="demo-insights" role="tabpanel" aria-labelledby="demo-tab-insights" aria-hidden="true">
-            <div class="demo-insights">
-              <div class="di-header">
-                <h3>Insights</h3>
-                <p>Practice and lab performance in one place</p>
-              </div>
-
-              <div class="di-metrics" id="di-metrics">
-                <div class="di-metric" data-target="11" data-prefix="">
-                  <div class="di-metric-value" data-value="11">0</div>
-                  <div class="di-metric-label">Active Cases</div>
-                </div>
-                <div class="di-metric due" data-target="1" data-prefix="">
-                  <div class="di-metric-value" data-value="1">0</div>
-                  <div class="di-metric-label">Due Soon</div>
-                </div>
-                <div class="di-metric late" data-target="1" data-prefix="">
-                  <div class="di-metric-value" data-value="1">0</div>
-                  <div class="di-metric-label">Late</div>
-                </div>
-                <div class="di-metric delivered" data-target="1" data-prefix="">
-                  <div class="di-metric-value" data-value="1">0</div>
-                  <div class="di-metric-label">Delivered</div>
-                </div>
-              </div>
-
-              <div class="di-charts">
-                <div class="di-chart">
-                  <div class="di-chart-title">Case Flow Status</div>
-                  <div class="di-donut" id="di-donut">
-                    <svg viewBox="0 0 100 100" aria-label="Case flow status donut chart">
-                      <circle class="di-donut-track" cx="50" cy="50" r="40"></circle>
-                      <circle class="di-donut-seg" cx="50" cy="50" r="40" stroke="#22c55e" stroke-dasharray="0 251.2" data-pct="59" transform="rotate(-90 50 50)"></circle>
-                      <circle class="di-donut-seg" cx="50" cy="50" r="40" stroke="#3b82f6" stroke-dasharray="0 251.2" data-pct="8" transform="rotate(-90 50 50)"></circle>
-                      <circle class="di-donut-seg" cx="50" cy="50" r="40" stroke="#8b5cf6" stroke-dasharray="0 251.2" data-pct="17" transform="rotate(-90 50 50)"></circle>
-                      <circle class="di-donut-seg" cx="50" cy="50" r="40" stroke="#dc2626" stroke-dasharray="0 251.2" data-pct="8" transform="rotate(-90 50 50)"></circle>
-                      <circle class="di-donut-seg" cx="50" cy="50" r="40" stroke="#14b8a6" stroke-dasharray="0 251.2" data-pct="8" transform="rotate(-90 50 50)"></circle>
-                    </svg>
-                  </div>
-                  <div class="di-legend" aria-hidden="true">
-                    <span><span class="di-legend-dot" style="background:#22c55e"></span>On Track (7)</span>
-                    <span><span class="di-legend-dot" style="background:#3b82f6"></span>Due Soon (1)</span>
-                    <span><span class="di-legend-dot" style="background:#8b5cf6"></span>Appt Risk (2)</span>
-                    <span><span class="di-legend-dot" style="background:#dc2626"></span>Late (1)</span>
-                    <span><span class="di-legend-dot" style="background:#14b8a6"></span>Delivered (1)</span>
-                  </div>
-                </div>
-
-                <div class="di-chart">
-                  <div class="di-chart-title">Monthly Case Volume</div>
-                  <div class="di-line-chart" id="di-line-chart">
-                    <svg viewBox="0 0 240 140" aria-label="Monthly case volume chart">
-                      <defs>
-                        <linearGradient id="diAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stop-color="rgba(30,64,175,0.18)"></stop>
-                          <stop offset="100%" stop-color="rgba(30,64,175,0)"></stop>
-                        </linearGradient>
-                      </defs>
-                      <line class="di-line-grid" x1="0" y1="35" x2="240" y2="35"></line>
-                      <line class="di-line-grid" x1="0" y1="70" x2="240" y2="70"></line>
-                      <line class="di-line-grid" x1="0" y1="105" x2="240" y2="105"></line>
-                      <path class="di-line-area" d="M0,140 L0,110 C40,100 80,90 120,70 S200,40 240,20 L240,140 Z" style="fill:url(#diAreaGradient)"></path>
-                      <path class="di-line-path" d="M0,110 C40,100 80,90 120,70 S200,40 240,20"></path>
-                      <circle class="di-line-dot" cx="0" cy="110" r="3"></circle>
-                      <circle class="di-line-dot" cx="120" cy="70" r="3"></circle>
-                      <circle class="di-line-dot" cx="240" cy="20" r="3"></circle>
-                      <text x="0" y="135" font-size="8" fill="#6b7280">Jan</text>
-                      <text x="110" y="135" font-size="8" fill="#6b7280">Feb</text>
-                      <text x="225" y="135" font-size="8" fill="#6b7280">Mar</text>
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div class="di-split">
-                <div class="di-card">
-                  <h4>Practice &amp; Lab Performance</h4>
-                  <div class="di-kpis">
-                    <div class="di-kpi">
-                      <div class="di-kpi-value">2</div>
-                      <div class="di-kpi-label">Appointment Risk</div>
-                    </div>
-                    <div class="di-kpi">
-                      <div class="di-kpi-value">8.2 <small style="font-size:0.65rem;font-weight:500;color:var(--dt-ink-muted)">days</small></div>
-                      <div class="di-kpi-label">Avg. Lab Turnaround</div>
-                    </div>
-                  </div>
-                  <div style="margin-top:12px;">
-                    <div class="di-bar">
-                      <div class="di-bar-label">Precision</div>
-                      <div class="di-bar-track"><div class="di-bar-fill" style="background:#3b82f6;" data-width="45"></div></div>
-                      <div class="di-bar-value">5</div>
-                    </div>
-                    <div class="di-bar">
-                      <div class="di-bar-label">Atlas</div>
-                      <div class="di-bar-track"><div class="di-bar-fill" style="background:#8b5cf6;" data-width="18"></div></div>
-                      <div class="di-bar-value">2</div>
-                    </div>
-                    <div class="di-bar">
-                      <div class="di-bar-label">SmileCraft</div>
-                      <div class="di-bar-track"><div class="di-bar-fill" style="background:#14b8a6;" data-width="18"></div></div>
-                      <div class="di-bar-value">2</div>
-                    </div>
-                    <div class="di-bar">
-                      <div class="di-bar-label">In-House</div>
-                      <div class="di-bar-track"><div class="di-bar-fill" style="background:#f59e0b;" data-width="18"></div></div>
-                      <div class="di-bar-value">2</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="di-card">
-                  <h4>Turnaround Trend</h4>
-                  <div class="di-line-chart" id="di-trend-chart" style="height:120px;">
-                    <svg viewBox="0 0 200 120" aria-label="Average turnaround trend">
-                      <line class="di-line-grid" x1="0" y1="30" x2="200" y2="30"></line>
-                      <line class="di-line-grid" x1="0" y1="60" x2="200" y2="60"></line>
-                      <line class="di-line-grid" x1="0" y1="90" x2="200" y2="90"></line>
-                      <defs>
-                        <linearGradient id="diAreaGradient2" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stop-color="rgba(30,64,175,0.18)"></stop>
-                          <stop offset="100%" stop-color="rgba(30,64,175,0)"></stop>
-                        </linearGradient>
-                      </defs>
-                      <path class="di-line-area" d="M0,120 L0,100 C50,95 100,85 150,55 S175,35 200,25 L200,120 Z" style="fill:url(#diAreaGradient2)"></path>
-                      <path class="di-line-path" d="M0,100 C50,95 100,85 150,55 S175,35 200,25"></path>
-                      <circle class="di-line-dot" cx="0" cy="100" r="3"></circle>
-                      <circle class="di-line-dot" cx="100" cy="85" r="3"></circle>
-                      <circle class="di-line-dot" cx="200" cy="25" r="3"></circle>
-                      <text x="0" y="115" font-size="8" fill="#6b7280">Wk 1</text>
-                      <text x="90" y="115" font-size="8" fill="#6b7280">Wk 2</text>
-                      <text x="180" y="115" font-size="8" fill="#6b7280">Wk 3</text>
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div class="di-smart">
-                <div class="di-smart-icon">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
-                </div>
-                <div>
-                  <h4>On-Time Delivery</h4>
-                  <p>94% of cases delivered on or before the due date this month. Average lab turnaround is 8.2 days, with Precision Dental Lab the fastest at 6.9.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="product-preview product-screenshot">
+        <img src="<?= $baseUrl ?>images/dentatrak-case-board.webp" alt="<?php echo htmlspecialchars(t('marketing.hero.screenshot_alt')); ?>" width="1440" height="900" loading="eager" fetchpriority="high" decoding="async">
       </div>
     </div>
   </section>
@@ -2107,6 +1778,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
           <span class="eyebrow"><?php echo t('marketing.problem.eyebrow'); ?></span>
           <h2><?php echo t('marketing.problem.title'); ?></h2>
           <p class="lead"><?php echo t('marketing.problem.lead'); ?></p>
+          <p class="problem-outcome"><?php echo t('marketing.problem.outcome'); ?></p>
         </div>
         <div class="problem-visual" id="problem-visual">
           <div class="pv-stage" aria-hidden="true">
@@ -2700,9 +2372,9 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     <div class="container">
       <div class="founder-grid">
         <div class="founder-card" data-reveal data-reveal-dir="left">
-          <div class="founder-initials">D<span>r.</span> V</div>
-          <div class="founder-name">Dr. William Verrillo</div>
-          <div class="founder-role">Practicing Dentist &middot; DentaTrak Co-Founder</div>
+          <img src="<?= $baseUrl ?>images/dr-william-verrillo-dds.webp" alt="<?php echo htmlspecialchars(t('marketing.about.founder_name')); ?>" width="664" height="784" loading="lazy" decoding="async" class="founder-portrait">
+          <div class="founder-name"><?php echo t('marketing.about.founder_name'); ?></div>
+          <div class="founder-role"><?php echo t('marketing.founder.role'); ?></div>
         </div>
         <div class="founder-copy" data-reveal data-reveal-dir="right" data-reveal-delay="100">
           <span class="eyebrow"><?php echo t('marketing.founder.eyebrow'); ?></span>
@@ -3091,6 +2763,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <span class="eyebrow"><?php echo t('marketing.pricing.eyebrow'); ?></span>
         <h2><?php echo t('marketing.pricing.title'); ?></h2>
         <p class="lead"><?php echo t('marketing.pricing.lead'); ?></p>
+        <p class="pricing-trial-note"><?php echo t('marketing.cta.no_credit_card'); ?></p>
         <p class="pricing-transparency"><strong><?php echo t('marketing.pricing.transparency_title'); ?></strong> <?php echo t('marketing.pricing.transparency_body'); ?></p>
       </div>
       <div class="plans">
@@ -3241,216 +2914,6 @@ endif; ?>
   <script>
     (function() {
       'use strict';
-
-      // ============================================================
-      // Product preview demo: Cases / Insights
-      // ============================================================
-      var demoViews = document.getElementById('demo-views');
-      var demoCases = document.getElementById('demo-cases');
-      var demoInsights = document.getElementById('demo-insights');
-      var tabCases = document.getElementById('demo-tab-cases');
-      var tabInsights = document.getElementById('demo-tab-insights');
-      var demoFilter = document.getElementById('demo-filter');
-      var appTabs = document.querySelectorAll('.app-tab');
-      var appViews = document.querySelectorAll('.app-view');
-      var insightsAnimated = false;
-      var demoInView = false;
-
-      function setViewHeight() {
-        if (!demoViews || !demoCases || !demoInsights) return;
-        var active = document.querySelector('.app-view.active');
-        if (!active) return;
-        // Measure the active panel's natural height
-        demoViews.style.height = active.scrollHeight + 'px';
-      }
-
-      function animateMetricValue(el, target, duration) {
-        var start = 0;
-        var startTime = null;
-        function step(timestamp) {
-          if (!startTime) startTime = timestamp;
-          var progress = Math.min((timestamp - startTime) / duration, 1);
-          var current = Math.floor(start + (target - start) * progress);
-          el.textContent = current;
-          if (progress < 1) {
-            requestAnimationFrame(step);
-          } else {
-            el.textContent = target;
-          }
-        }
-        requestAnimationFrame(step);
-      }
-
-      function animateDemoInsights() {
-        if (insightsAnimated) return;
-        insightsAnimated = true;
-
-        // Animate metric values
-        var metricValues = document.querySelectorAll('#di-metrics .di-metric-value');
-        metricValues.forEach(function(el) {
-          var target = parseInt(el.getAttribute('data-value'), 10) || 0;
-          el.textContent = '0';
-          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            animateMetricValue(el, target, 700);
-          } else {
-            el.textContent = target;
-          }
-        });
-
-        // Animate donut chart segments
-        var donut = document.getElementById('di-donut');
-        if (donut) {
-          var segs = donut.querySelectorAll('.di-donut-seg');
-          var cumulative = 0;
-          var circumference = 2 * Math.PI * 40; // ~251.2
-          segs.forEach(function(seg) {
-            var pct = parseFloat(seg.getAttribute('data-pct')) || 0;
-            var offset = -cumulative * circumference / 100;
-            var visible = pct * circumference / 100;
-            // Start hidden (dash length 0) with the correct offset so the
-            // final arc starts at the right point around the circle.
-            seg.style.strokeDasharray = '0 ' + circumference;
-            seg.style.strokeDashoffset = offset;
-            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-              setTimeout(function() {
-                seg.style.strokeDasharray = visible + ' ' + circumference;
-              }, 50);
-            } else {
-              seg.style.strokeDasharray = visible + ' ' + circumference;
-            }
-            cumulative += pct;
-          });
-        }
-
-        // Animate line charts
-        var lineCharts = demoInsights.querySelectorAll('.di-line-chart');
-        lineCharts.forEach(function(chart) {
-          chart.classList.add('animated');
-        });
-
-        // Animate bars
-        var fills = demoInsights.querySelectorAll('.di-bar-fill');
-        fills.forEach(function(fill) {
-          var width = fill.getAttribute('data-width') || '0';
-          fill.style.width = '0';
-          if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            setTimeout(function() {
-              fill.style.width = width + '%';
-            }, 100);
-          } else {
-            fill.style.width = width + '%';
-          }
-        });
-      }
-
-      function switchDemoView(viewName) {
-        var nextView = viewName === 'insights' ? demoInsights : demoCases;
-        var nextTab = viewName === 'insights' ? tabInsights : tabCases;
-        if (!nextView || !nextTab) return;
-        if (nextTab.classList.contains('active')) return;
-
-        if (demoFilter) {
-          demoFilter.textContent = viewName === 'insights' ? 'Last 30 days' : 'Filters: All Cases';
-        }
-        appTabs.forEach(function(tab) {
-          var isNext = tab === nextTab;
-          tab.classList.toggle('active', isNext);
-          tab.setAttribute('aria-selected', isNext ? 'true' : 'false');
-          tab.setAttribute('tabindex', isNext ? '0' : '-1');
-        });
-
-        appViews.forEach(function(view) {
-          var isNext = view === nextView;
-          view.classList.toggle('active', isNext);
-          view.setAttribute('aria-hidden', isNext ? 'false' : 'true');
-        });
-
-        setViewHeight();
-
-        if (viewName === 'insights' && demoInView) {
-          setTimeout(function() {
-            animateDemoInsights();
-          }, 100);
-        }
-      }
-
-      if (tabCases && tabInsights) {
-        tabCases.addEventListener('click', function() { switchDemoView('cases'); });
-        tabInsights.addEventListener('click', function() { switchDemoView('insights'); });
-
-        // Keyboard support: Left/Right arrows, Home/End
-        appTabs.forEach(function(tab) {
-          tab.addEventListener('keydown', function(e) {
-            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-              e.preventDefault();
-              switchDemoView(tab === tabCases ? 'insights' : 'cases');
-            } else if (e.key === 'Home') {
-              e.preventDefault();
-              switchDemoView('cases');
-            } else if (e.key === 'End') {
-              e.preventDefault();
-              switchDemoView('insights');
-            }
-          });
-        });
-      }
-
-      // Board / List toggle inside the demo Cases panel
-      var demoViewBoardBtn = document.getElementById('demo-view-board');
-      var demoViewListBtn = document.getElementById('demo-view-list');
-      var demoBoardView = document.getElementById('demo-board-view');
-      var demoListView = document.getElementById('demo-list-view');
-
-      function setDemoCaseView(mode) {
-        if (!demoBoardView || !demoListView) return;
-        var isList = mode === 'list';
-        demoBoardView.hidden = isList;
-        demoListView.hidden = !isList;
-        if (demoViewBoardBtn) {
-          demoViewBoardBtn.classList.toggle('active', !isList);
-          demoViewBoardBtn.setAttribute('aria-pressed', isList ? 'false' : 'true');
-        }
-        if (demoViewListBtn) {
-          demoViewListBtn.classList.toggle('active', isList);
-          demoViewListBtn.setAttribute('aria-pressed', isList ? 'true' : 'false');
-        }
-        setViewHeight();
-      }
-      if (demoViewBoardBtn && demoViewListBtn) {
-        demoViewBoardBtn.addEventListener('click', function() { setDemoCaseView('board'); });
-        demoViewListBtn.addEventListener('click', function() { setDemoCaseView('list'); });
-      }
-
-      // Observe demo visibility to pause/resume animations
-      if ('IntersectionObserver' in window) {
-        var demoObserver = new IntersectionObserver(function(entries) {
-          entries.forEach(function(entry) {
-            demoInView = entry.isIntersecting;
-            if (entry.isIntersecting && demoInsights && demoInsights.classList.contains('active') && !insightsAnimated) {
-              animateDemoInsights();
-            }
-          });
-        }, { threshold: 0.3 });
-        if (demoViews) demoObserver.observe(demoViews);
-      } else {
-        demoInView = true;
-      }
-
-      // Set initial view height once fonts/rendering settle
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(function() {
-          setViewHeight();
-          if (demoInsights) {
-            // Pre-animate on initial load if prefers-reduced-motion is on
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-              animateDemoInsights();
-            }
-          }
-        });
-      } else {
-        setViewHeight();
-      }
-      window.addEventListener('resize', setViewHeight);
 
       // ============================================================
       // Problem illustration: fragmented information becomes one case
@@ -4214,6 +3677,36 @@ endif; ?>
     });
     if (reduced) { renderStatic(0); }
     sync();
+  })();
+  </script>
+  <script>
+  (function () {
+    if (typeof window.gtag !== 'function') return;
+    function track(name, params) {
+      window.gtag('event', name, params || {});
+    }
+    document.querySelectorAll('a[href*="signup=1"]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        var location = 'other';
+        if (link.closest('.hero')) location = 'hero';
+        else if (link.closest('#pricing')) location = 'pricing';
+        else if (link.closest('.final-cta')) location = 'final_cta';
+        else if (link.closest('.video-section')) location = 'overview_video';
+        else if (link.closest('.site-header')) location = 'navigation';
+        track('trial_cta_click', { cta_location: location });
+      });
+    });
+    document.querySelectorAll('a[href*="calendar.app.google"]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        track('walkthrough_cta_click', { cta_location: link.closest('.final-cta') ? 'final_cta' : 'other' });
+      });
+    });
+    var poster = document.getElementById('videoPoster');
+    if (poster) {
+      poster.addEventListener('click', function () {
+        track('overview_video_play');
+      }, { once: true });
+    }
   })();
   </script>
   <script>

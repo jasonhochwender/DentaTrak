@@ -1763,8 +1763,8 @@
             "verify_email_message": "Bitte prüfen Sie Ihre E-Mails, um Ihr Konto zu verifizieren, bevor Sie sich anmelden.",
             "resend_verification": "Verifizierungs-E-Mail erneut senden",
             "password_set": "Passwort festgelegt! Melden Sie sich unten an.",
-            "benefit_1": "Kostspielige Neuanfertigungen vermeiden",
-            "benefit_2": "Kostenlos starten, keine Kreditkarte",
+            "benefit_1": "Schützen Sie Stuhlzeit und reduzieren Sie Terminstörungen",
+            "benefit_2": "90 Tage kostenlos testen · Für den Start ist keine Kreditkarte erforderlich",
             "disclaimer": "Mit der Anmeldung stimmen Sie unserer {privacy} und unseren {terms} zu",
             "privacy_policy": "Datenschutzerklärung",
             "terms_of_use": "Nutzungsbedingungen",
@@ -1779,7 +1779,10 @@
             "2fa_invalid_code": "Bitte geben Sie einen gültigen 6-stelligen Code ein.",
             "2fa_verifying": "Wird verifiziert...",
             "resend_success": "Verifizierungs-E-Mail gesendet. Bitte prüfen Sie Ihren Posteingang.",
-            "resend_failed": "Verifizierungs-E-Mail konnte nicht erneut gesendet werden. Bitte versuchen Sie es erneut."
+            "resend_failed": "Verifizierungs-E-Mail konnte nicht erneut gesendet werden. Bitte versuchen Sie es erneut.",
+            "signup_title": "Starten Sie Ihre kostenlose 90-Tage-Testversion",
+            "signup_subtitle": "Geben Sie Ihre E-Mail-Adresse ein, um zu beginnen. Wenn Sie DentaTrak bereits nutzen, führen wir Sie zur Anmeldung.",
+            "signup_disclaimer": "Mit der Erstellung eines Kontos stimmen Sie unserer {privacy} und unseren {terms} zu"
         },
         "sign_in_required": {
             "title": "Anmeldung erforderlich",
@@ -4567,8 +4570,8 @@
             "pricing": "Preise",
             "sign_in": "Anmelden",
             "log_in": "Einloggen",
-            "start_free": "Kostenlos starten",
-            "start_trial": "DentaTrak kostenlos testen",
+            "start_free": "Kostenlose Testversion starten",
+            "start_trial": "Kostenlose Testversion starten",
             "home": "Startseite",
             "about": "Über uns",
             "support": "Support",
@@ -4611,10 +4614,11 @@
             "needs_review": "Prüfung nötig"
         },
         "hero": {
-            "title": "Halten Sie Ihre Laborfälle in Bewegung – ohne Nachfassen.",
-            "lead": "Verfolgen Sie jeden Fall von der Praxis zum Labor und zurück. Sehen Sie Terminrisiken, offene Übergaben und Laborverzögerungen, mit Patientendaten, Dateien und Gesprächen direkt am Fall.",
-            "start_free": "Testen Sie DentaTrak kostenlos",
-            "see_how": "So funktioniert's"
+            "title": "Schützen Sie die Stuhlzeit, indem Sie Verzögerungen bei Laborfällen früh erkennen.",
+            "lead": "DentaTrak zeigt, was fällig ist, was verspätet ist und was einen Patiententermin gefährden könnte – damit Ihr Team früh handeln und weniger Zeit mit Nachfragen beim Labor verbringen kann.",
+            "start_free": "Starten Sie Ihre kostenlose 90-Tage-Testversion",
+            "see_how": "Übersicht ansehen",
+            "screenshot_alt": "DentaTrak-Fallübersicht mit Laborfällen, organisiert nach Workflow-Phase, Fälligkeiten, Zuweisungen und Terminrisiko-Indikatoren."
         },
         "video": {
             "heading": "Sehen Sie, wie DentaTrak funktioniert",
@@ -4622,14 +4626,15 @@
             "play_aria": "DentaTrak-Übersichtsvideo abspielen",
             "iframe_title": "DentaTrak-Übersichtsvideo",
             "youtube_link": "Auf YouTube ansehen",
-            "cta": "Testen Sie DentaTrak kostenlos"
+            "cta": "Starten Sie Ihre kostenlose 90-Tage-Testversion"
         },
         "problem": {
             "eyebrow": "Das Problem",
-            "title": "Ihre Fallinformationen geraten durcheinander.",
-            "lead": "Termine, Laboraktualisierungen, Dateien, Versand und Teamwissen existieren jeweils getrennt. Wenn die Fallgeschichte auf Textnachrichten, E-Mails, Tabellen und Erinnerungen verteilt ist, sieht niemand das ganze Bild.",
+            "title": "Verstreute Fallinformationen gefährden Termine.",
+            "lead": "Laborstatus, Fälligkeiten, Dateien, Versand und Teamnotizen liegen oft an verschiedenen Orten. Wenn niemand den vollständigen Fall überblickt, werden kleine Verzögerungen zu Last-Minute-Störungen im Terminplan.",
             "anim_pause": "Bewegung pausieren",
-            "anim_resume": "Bewegung fortsetzen"
+            "anim_resume": "Bewegung fortsetzen",
+            "outcome": "DentaTrak bringt die Fallgeschichte in einer aktuellen Ansicht zusammen und hilft Ihrem Team, Stuhlzeit zu schützen, zu handeln, bevor Termine beeinträchtigt werden, und weniger Zeit mit der Suche nach Updates zu verbringen."
         },
         "workflow": {
             "eyebrow": "Flexibler Workflow",
@@ -4649,13 +4654,14 @@
         "founder": {
             "eyebrow": "Aus echter Erfahrung entstanden",
             "title": "Entwickelt von einem Zahnarzt, der einen besseren Weg zur Fallverwaltung suchte.",
-            "lead": "Dr. William Verrillo, praktizierender Zahnarzt, entwickelte DentaTrak, um Dentalteams ein aktuelles Bild jedes Falls zu geben: von der Praxis zum Labor und zurück zum Patienten."
+            "lead": "Dr. William Verrillo, praktizierender Zahnarzt, entwickelte DentaTrak, um Dentalteams ein aktuelles Bild jedes Falls zu geben: von der Praxis zum Labor und zurück zum Patienten.",
+            "role": "Praktizierender Zahnarzt"
         },
         "cta": {
-            "final_title": "Sehen Sie DentaTrak auf Ihre Weise.",
-            "final_lead": "Wir zeigen Ihnen DentaTrak gerne in einer persönlichen Führung. Möchten Sie lieber selbst erkunden? DentaTrak wurde so gestaltet, dass Sie sofort beginnen können, ohne Pflicht-Demo.",
-            "no_credit_card": "Keine Kreditkarte erforderlich.",
-            "start_free": "Testen Sie DentaTrak kostenlos",
+            "final_title": "Starten Sie Ihre kostenlose 90-Tage-Testversion.",
+            "final_lead": "Erstellen Sie Ihr Konto, richten Sie Ihre Praxis ein und prüfen Sie, ob DentaTrak zu Ihrem Arbeitsablauf passt. Möchten Sie sich zuerst weiter informieren? Sehen Sie sich die Übersicht an oder vereinbaren Sie eine persönliche Produktdemo.",
+            "no_credit_card": "90 Tage kostenlos testen · Für den Start ist keine Kreditkarte erforderlich.",
+            "start_free": "Starten Sie Ihre kostenlose 90-Tage-Testversion",
             "sign_in": "Anmelden",
             "ready_title": "Bereit, Ihre Fälle zu verfolgen?",
             "ready_lead": "Testen Sie DentaTrak kostenlos. Keine Kreditkarte erforderlich. Richten Sie Ihre Praxis ein und beginnen Sie in wenigen Minuten mit der Fallverfolgung.",
@@ -4814,7 +4820,7 @@
             "scale_price_month": "799 $",
             "scale_annual": "7.990 $/Jahr bei jährlicher Abrechnung",
             "most_popular": "Am beliebtesten",
-            "start_free": "Kostenlos starten",
+            "start_free": "Kostenlose Testversion starten",
             "per_month": "/Monat",
             "operate_description": "Für unabhängige Zahnarztpraxen, die Fälle organisieren, den Fortschritt verfolgen und die Kommunikation mit Dentallaboren verbessern möchten.",
             "operate_features_1": "Unbegrenzte Fälle",
@@ -4839,7 +4845,7 @@
             "operate_features_4": "Flexible Workflow-Phasen und Board-/Listenansicht",
             "operate_features_5": "Kommentare, @Erwähnungen und Benachrichtigungen",
             "operate_features_6": "Ask DentaTrak: Hilfe im Produkt",
-            "scanner_available": "Scanimport über Primescan / DS Core und Medit Link"
+            "scanner_available": "Scan-Import aus Primescan / DS Core und Medit Link (in Entwicklung)"
         },
         "security_section": {
             "eyebrow": "Sicherheit",
@@ -6992,17 +6998,17 @@
         },
         "pms": {
             "eyebrow": "INTEGRATIONEN",
-            "title": "Verbinden Sie Ihre Praxissoftware und digitalen Scanner.",
-            "lead": "Übernehmen Sie Falldaten und digitale Scans mit weniger manueller Eingabe in DentaTrak. Verbinden Sie unterstützte Praxisverwaltungssysteme und Scanner-Plattformen, damit Ihre Fallworkflows organisiert bleiben.",
+            "title": "Verbinden Sie Open Dental noch heute. Scanner-Import ist in Entwicklung.",
+            "lead": "DentaTrak ergänzt die Systeme, die Ihre Praxis bereits nutzt. Verbinden Sie Open Dental noch heute, um erneute Dateneingabe zu reduzieren, während Terminplanung, Kartei und Abrechnung in Ihrer Praxisverwaltung bleiben. Der Scanner-Import wird für unterstützte intraorale Scannerplattformen entwickelt.",
             "card_od_cat": "Praxisverwaltungssoftware",
             "card_od_title": "Open Dental",
             "card_od_body": "Unterstützte Laborfälle importieren und verknüpfte Informationen synchron halten. Die optionale Zwei-Wege-Synchronisation sendet Statusmeilensteine an den Open-Dental-Laborfall zurück.",
             "card_scan_cat": "Intraoralscans",
-            "card_scan_title": "Primescan / DS Core",
-            "card_scan_body": "Scans unterstützter intraoraler Scanner landen in Ihrem Posteingang „Eingehende Scans“, können in der Vorschau angesehen und einem Fall zugeordnet oder als neuer Fall angelegt werden.",
+            "card_scan_title": "Scanner-Import",
+            "card_scan_body": "Die Importunterstützung für Primescan / DS Core und Medit Link befindet sich in Entwicklung. Der Workflow „Eingehende Scans“ ist dafür ausgelegt, Dateien in der Vorschau anzusehen und einen Fall zu erstellen oder sie einem bestehenden Fall hinzuzufügen.",
             "more": "Wir arbeiten an weiteren Integrationen.",
-            "plan_note": "Open Dental und Primescan / DS Core sind in den Tarifen Control und Scale enthalten.",
-            "flow_aria": "Diagramm: Praxissoftware und digitale Scanner verbinden sich mit DentaTrak.",
+            "plan_note": "Open Dental ist in den Plänen Control und Scale enthalten. Scanner-Integrationen befinden sich in Entwicklung.",
+            "flow_aria": "Diagramm: Praxissoftware und geplanter Scanner-Import verbinden sich mit DentaTrak.",
             "col_sources": "Ihre Werkzeuge",
             "col_pms_sub": "Praxisverwaltung",
             "col_scan_sub": "Intraorale Scanner",

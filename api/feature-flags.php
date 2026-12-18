@@ -139,7 +139,7 @@ $FEATURE_DEFAULTS = [
                                            // unaffected)
     'LANDING_SHOW_ASK' => false,           // In-Product Assistant
                                            // (Ask DentaTrak) section
-    'LANDING_SHOW_PMS' => false,           // Integrations (PMS/scanner)
+    'LANDING_SHOW_PMS' => true,            // Integrations (PMS/scanner)
                                            // section
     'LANDING_SHOW_TESTIMONIALS' => false,  // Customer testimonials sourced
                                            // from approved+published survey

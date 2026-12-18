@@ -3002,8 +3002,8 @@
             "verify_email_message": "로그인 전에 이메일을 확인하여 계정을 인증해 주세요.",
             "resend_verification": "인증 이메일 재전송",
             "password_set": "비밀번호가 설정되었습니다! 아래에서 로그인하세요.",
-            "benefit_1": "비용이 드는 재제작 방지",
-            "benefit_2": "무료로 시작, 신용카드 불필요",
+            "benefit_1": "체어 타임을 지키고 예약 차질을 줄이세요",
+            "benefit_2": "90일 무료 체험 · 시작 시 신용카드 불필요",
             "disclaimer": "로그인하면 {privacy} 및 {terms}에 동의하는 것입니다",
             "privacy_policy": "개인정보 처리방침",
             "terms_of_use": "이용약관",
@@ -3018,7 +3018,10 @@
             "2fa_invalid_code": "올바른 6자리 코드를 입력해 주세요.",
             "2fa_verifying": "확인 중...",
             "resend_success": "인증 이메일이 전송되었습니다. 받은편지함을 확인해 주세요.",
-            "resend_failed": "인증 이메일 재전송에 실패했습니다. 다시 시도해 주세요."
+            "resend_failed": "인증 이메일 재전송에 실패했습니다. 다시 시도해 주세요.",
+            "signup_title": "90일 무료 체험 시작",
+            "signup_subtitle": "이메일을 입력해 시작하세요. 이미 DentaTrak을 사용 중이라면 로그인으로 안내해 드립니다.",
+            "signup_disclaimer": "계정을 만들면 {privacy} 및 {terms}에 동의하는 것입니다"
         },
         "sign_in_required": {
             "title": "로그인 필요",
@@ -4525,8 +4528,8 @@
             "pricing": "요금",
             "sign_in": "로그인",
             "log_in": "로그인",
-            "start_free": "무료 시작",
-            "start_trial": "DentaTrak 무료 체험",
+            "start_free": "무료 체험 시작",
+            "start_trial": "무료 체험 시작",
             "home": "홈",
             "about": "소개",
             "support": "지원",
@@ -6477,10 +6480,11 @@
             }
         },
         "hero": {
-            "title": "업데이트를 쫓아다니지 않고 기공 케이스를 진행하세요.",
-            "lead": "각 케이스를 치과에서 기공소까지, 그리고 다시 돌아오는 과정을 추적하세요. 예약 위험, 미완료 인계, 기공소 지연을 환자 정보, 파일, 대화와 함께 케이스에 연결해 확인할 수 있습니다.",
-            "start_free": "DentaTrak 무료 체험",
-            "see_how": "작동 방식 보기"
+            "title": "랩 케이스 지연을 미리 파악해 체어 타임을 지키세요.",
+            "lead": "DentaTrak은 마감이 임박한 케이스, 지연된 케이스, 환자 예약에 영향을 줄 수 있는 케이스를 보여주어 팀이 미리 대응하고 랩에 업데이트를 확인하느라 쓰는 시간을 줄여줍니다.",
+            "start_free": "90일 무료 체험 시작",
+            "see_how": "개요 영상 보기",
+            "screenshot_alt": "DentaTrak 케이스 보드에는 랩 케이스가 워크플로 단계, 마감일, 담당자, 예약 위험 표시와 함께 정리되어 있습니다."
         },
         "video": {
             "heading": "DentaTrak 작동 방식 보기",
@@ -6488,14 +6492,15 @@
             "play_aria": "DentaTrak 소개 영상 재생",
             "iframe_title": "DentaTrak 소개 영상",
             "youtube_link": "YouTube에서 보기",
-            "cta": "DentaTrak 무료 체험"
+            "cta": "90일 무료 체험 시작"
         },
         "problem": {
             "eyebrow": "문제",
-            "title": "케이스 정보가 여기저기 흩어집니다.",
-            "lead": "예약, 기공소 업데이트, 파일, 배송, 팀 지식이 각각 따로 존재합니다. 케이스 정보가 문자, 이메일, 스프레드시트, 기억에 나뉘어 있으면 아무도 전체 그림을 볼 수 없습니다.",
+            "title": "흩어진 케이스 업데이트는 예약을 위험에 빠뜨립니다.",
+            "lead": "랩 상태, 마감일, 파일, 배송 정보, 팀 메모가 서로 다른 곳에 있는 경우가 많습니다. 누구도 케이스 전체 상황을 볼 수 없으면 작은 지연이 막바지 일정 차질로 이어집니다.",
             "anim_pause": "움직임 일시 중지",
-            "anim_resume": "움직임 재개"
+            "anim_resume": "움직임 재개",
+            "outcome": "DentaTrak은 케이스의 전체 흐름을 하나의 최신 화면에 모아 팀이 체어 타임을 지키고, 예약에 차질이 생기기 전에 대응하며, 업데이트를 찾는 시간을 줄이도록 도와줍니다."
         },
         "workflow": {
             "eyebrow": "유연한 워크플로",
@@ -6524,7 +6529,8 @@
         "founder": {
             "eyebrow": "실제 경험에서 만든 제품",
             "title": "케이스를 더 잘 관리할 방법을 원했던 치과의사가 만들었습니다.",
-            "lead": "현직 치과의사인 William Verrillo 박사가 DentaTrak을 개발하여 치과 팀이 치과에서 기공소를 거쳐 환자에게 돌아오기까지 모든 케이스를 하나의 최신 화면에서 볼 수 있게 했습니다."
+            "lead": "현직 치과의사인 William Verrillo 박사가 DentaTrak을 개발하여 치과 팀이 치과에서 기공소를 거쳐 환자에게 돌아오기까지 모든 케이스를 하나의 최신 화면에서 볼 수 있게 했습니다.",
+            "role": "현직 치과의사"
         },
         "pricing": {
             "eyebrow": "요금",
@@ -6542,7 +6548,7 @@
             "scale_price_month": "$799",
             "scale_annual": "연 $7,990 연간 결제",
             "most_popular": "가장 인기",
-            "start_free": "무료 시작",
+            "start_free": "무료 체험 시작",
             "per_month": "/월",
             "operate_description": "케이스를 정리하고 진행 상황을 추적하며 치과 기공소와의 소통을 개선하려는 독립 치과를 위한 플랜입니다.",
             "operate_features_1": "무제한 케이스",
@@ -6567,7 +6573,7 @@
             "operate_features_4": "유연한 워크플로 단계와 보드/목록 보기",
             "operate_features_5": "댓글, @멘션, 알림",
             "operate_features_6": "제품 내 Ask DentaTrak 도움말",
-            "scanner_available": "Primescan / DS Core 및 Medit Link 스캔 가져오기"
+            "scanner_available": "Primescan / DS Core 및 Medit Link 스캔 가져오기(개발 중)"
         },
         "security": {
             "practice_based_access": "치과 기반 접근",
@@ -6576,10 +6582,10 @@
             "google_sign_in": "Google 로그인 지원"
         },
         "cta": {
-            "final_title": "원하는 방식으로 DentaTrak을 경험하세요.",
-            "final_lead": "개인 안내를 기꺼이 해드리겠습니다. 직접 살펴보시겠어요? DentaTrak은 필수 데모 없이 바로 시작할 수 있도록 설계되었습니다.",
-            "no_credit_card": "신용카드 불필요.",
-            "start_free": "DentaTrak 무료 체험",
+            "final_title": "90일 무료 체험을 시작하세요.",
+            "final_lead": "계정을 만들고 치과를 설정한 뒤 DentaTrak이 워크플로에 맞는지 확인해 보세요. 먼저 더 알아보고 싶으신가요? 개요 영상을 보거나 맞춤 데모를 예약하세요.",
+            "no_credit_card": "90일 무료 체험 · 시작 시 신용카드 불필요.",
+            "start_free": "90일 무료 체험 시작",
             "sign_in": "로그인",
             "ready_title": "케이스를 추적할 준비가 되셨나요?",
             "ready_lead": "DentaTrak을 무료로 사용해 보세요. 신용카드 불필요. 몇 분 안에 치과를 설정하고 케이스 추적을 시작하세요.",
@@ -6950,17 +6956,17 @@
         },
         "pms": {
             "eyebrow": "연동",
-            "title": "진료 소프트웨어와 디지털 스캐너를 연결하세요.",
-            "lead": "수동 입력을 줄여 사례 정보와 디지털 스캔을 DentaTrak으로 가져오세요. 지원되는 치과 관리 시스템과 스캐너 플랫폼을 연결해 사례 워크플로를 체계적으로 관리하세요.",
+            "title": "Open Dental을 지금 연결하세요. 스캔 가져오기는 개발 중입니다.",
+            "lead": "DentaTrak은 치과가 이미 사용하는 시스템을 보완합니다. Open Dental을 지금 연결해 재입력을 줄이는 동안 예약, 차팅, 청구는 기존 치과 경영 관리 소프트웨어에 그대로 유지할 수 있습니다. 스캔 가져오기는 지원되는 구강 내 스캐너 플랫폼용으로 개발 중입니다.",
             "card_od_cat": "진료 관리 소프트웨어",
             "card_od_title": "Open Dental",
             "card_od_body": "지원되는 랩 케이스를 가져오고 연결된 정보를 동기화 상태로 유지합니다. 선택적 양방향 동기화는 상태 마일스톤을 Open Dental 랩 케이스로 다시 보냅니다.",
             "card_scan_cat": "구강 내 스캔",
-            "card_scan_title": "Primescan / DS Core",
-            "card_scan_body": "지원되는 구강 내 스캐너의 스캔이 수신 스캔함으로 들어옵니다. 파일을 미리 보고 사례를 생성하거나 기존 사례에 첨부하세요.",
+            "card_scan_title": "스캔 가져오기",
+            "card_scan_body": "Primescan / DS Core 및 Medit Link 가져오기 지원은 개발 중입니다. 수신 스캔함 워크플로는 파일을 미리 보고 새 사례를 만들거나 기존 사례에 첨부하도록 설계되었습니다.",
             "more": "추가 통합을 준비하고 있습니다.",
-            "plan_note": "Open Dental 및 Primescan / DS Core는 Control 및 Scale 요금제에 포함됩니다.",
-            "flow_aria": "도표: 치과 관리 소프트웨어와 디지털 스캐너가 DentaTrak에 연결됩니다.",
+            "plan_note": "Open Dental은 Control 및 Scale 플랜에 포함됩니다. 스캐너 통합은 개발 중입니다.",
+            "flow_aria": "치과 경영 관리 소프트웨어와 계획된 스캔 가져오기가 DentaTrak에 연결되는 것을 보여주는 다이어그램.",
             "col_sources": "사용 중인 도구",
             "col_pms_sub": "치과 관리",
             "col_scan_sub": "구강 내 스캐너",
