@@ -6483,8 +6483,7 @@
             "title": "Proteggi il tempo alla poltrona anticipando i ritardi dei casi di laboratorio.",
             "lead": "DentaTrak mostra cosa è in scadenza, cosa è in ritardo e cosa potrebbe compromettere un appuntamento del paziente, così il tuo team può intervenire in anticipo e passare meno tempo a chiedere aggiornamenti al laboratorio.",
             "start_free": "Inizia la tua prova gratuita di 90 giorni",
-            "see_how": "Guarda la panoramica",
-            "screenshot_alt": "La bacheca dei casi di DentaTrak mostra i casi di laboratorio organizzati per fase del flusso di lavoro, scadenze, assegnazioni e indicatori di rischio per gli appuntamenti."
+            "see_how": "Guarda la panoramica"
         },
         "video": {
             "heading": "Scopri come funziona DentaTrak",
@@ -6496,11 +6495,11 @@
         },
         "problem": {
             "eyebrow": "Il problema",
-            "title": "Gli aggiornamenti sparsi sui casi mettono a rischio gli appuntamenti.",
-            "lead": "Stato del laboratorio, date di scadenza, file, spedizioni e note del team si trovano spesso in posti diversi. Quando nessuno vede il quadro completo del caso, piccoli ritardi diventano interruzioni dell’ultimo minuto in agenda.",
+            "title": "Dov’è quel caso? Scoprirlo di solito richiede una telefonata.",
+            "lead": "Gli aggiornamenti arrivano tra telefonate, catene di email, portali dei laboratori e foglietti adesivi. Le scadenze sono in agenda, i file in una cartella, i numeri di tracciamento nella posta di qualcuno. Ricomporre il tutto tocca alla reception, caso per caso, spesso la mattina stessa dell’appuntamento.",
             "anim_pause": "Metti in pausa il movimento",
             "anim_resume": "Riprendi il movimento",
-            "outcome": "DentaTrak riunisce la storia del caso in un’unica vista aggiornata, aiutando il tuo team a proteggere il tempo alla poltrona, agire prima che gli appuntamenti vengano compromessi e passare meno tempo a cercare aggiornamenti."
+            "outcome": "DentaTrak riunisce la storia del caso in un’unica vista aggiornata condivisa da tutto il team: la risposta richiede secondi, non una telefonata."
         },
         "workflow": {
             "eyebrow": "Flusso di lavoro flessibile",
@@ -6956,7 +6955,7 @@
         },
         "pms": {
             "eyebrow": "INTEGRAZIONI",
-            "title": "Collega Open Dental oggi. L’importazione delle scansioni è in sviluppo.",
+            "title": "Funziona con il tuo software dentistico esistente.",
             "lead": "DentaTrak integra i sistemi che il tuo studio già utilizza. Collega Open Dental oggi per ridurre la reimmissione dei dati mentre agenda, cartelle cliniche e fatturazione restano nel tuo software gestionale. L’importazione delle scansioni è in fase di sviluppo per le piattaforme di scanner intraorali supportate.",
             "card_od_cat": "Software di gestione dello studio",
             "card_od_title": "Open Dental",

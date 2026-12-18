@@ -4617,8 +4617,7 @@
             "title": "Schützen Sie die Stuhlzeit, indem Sie Verzögerungen bei Laborfällen früh erkennen.",
             "lead": "DentaTrak zeigt, was fällig ist, was verspätet ist und was einen Patiententermin gefährden könnte – damit Ihr Team früh handeln und weniger Zeit mit Nachfragen beim Labor verbringen kann.",
             "start_free": "Starten Sie Ihre kostenlose 90-Tage-Testversion",
-            "see_how": "Übersicht ansehen",
-            "screenshot_alt": "DentaTrak-Fallübersicht mit Laborfällen, organisiert nach Workflow-Phase, Fälligkeiten, Zuweisungen und Terminrisiko-Indikatoren."
+            "see_how": "Übersicht ansehen"
         },
         "video": {
             "heading": "Sehen Sie, wie DentaTrak funktioniert",
@@ -4630,11 +4629,11 @@
         },
         "problem": {
             "eyebrow": "Das Problem",
-            "title": "Verstreute Fallinformationen gefährden Termine.",
-            "lead": "Laborstatus, Fälligkeiten, Dateien, Versand und Teamnotizen liegen oft an verschiedenen Orten. Wenn niemand den vollständigen Fall überblickt, werden kleine Verzögerungen zu Last-Minute-Störungen im Terminplan.",
+            "title": "Wo ist dieser Fall? Die Antwort erfordert meist einen Anruf.",
+            "lead": "Der Status kommt per Telefon, E-Mail-Verläufen, Laborportalen und Haftnotizen. Fälligkeitstermine stehen im Kalender, Dateien in einem Ordner, Sendungsnummern in irgendeinem Posteingang. Das Zusammentragen bleibt an der Rezeption hängen — Fall für Fall, oft am Morgen des Termins.",
             "anim_pause": "Bewegung pausieren",
             "anim_resume": "Bewegung fortsetzen",
-            "outcome": "DentaTrak bringt die Fallgeschichte in einer aktuellen Ansicht zusammen und hilft Ihrem Team, Stuhlzeit zu schützen, zu handeln, bevor Termine beeinträchtigt werden, und weniger Zeit mit der Suche nach Updates zu verbringen."
+            "outcome": "DentaTrak bringt die Fallgeschichte in eine aktuelle Ansicht, die das ganze Team teilt — die Antwort dauert Sekunden, nicht einen Anruf."
         },
         "workflow": {
             "eyebrow": "Flexibler Workflow",
@@ -6998,7 +6997,7 @@
         },
         "pms": {
             "eyebrow": "INTEGRATIONEN",
-            "title": "Verbinden Sie Open Dental noch heute. Scanner-Import ist in Entwicklung.",
+            "title": "Funktioniert mit Ihrer bestehenden Dentalsoftware.",
             "lead": "DentaTrak ergänzt die Systeme, die Ihre Praxis bereits nutzt. Verbinden Sie Open Dental noch heute, um erneute Dateneingabe zu reduzieren, während Terminplanung, Kartei und Abrechnung in Ihrer Praxisverwaltung bleiben. Der Scanner-Import wird für unterstützte intraorale Scannerplattformen entwickelt.",
             "card_od_cat": "Praxisverwaltungssoftware",
             "card_od_title": "Open Dental",

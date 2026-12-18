@@ -6483,8 +6483,7 @@
             "title": "Protégez le temps de fauteuil en anticipant les retards des cas de laboratoire.",
             "lead": "DentaTrak montre ce qui est dû, ce qui est en retard et ce qui pourrait perturber un rendez-vous, afin que votre équipe agisse tôt et passe moins de temps à demander des nouvelles au laboratoire.",
             "start_free": "Commencez votre essai gratuit de 90 jours",
-            "see_how": "Regarder la présentation",
-            "screenshot_alt": "Tableau des cas DentaTrak montrant les cas de laboratoire organisés par étape du flux de travail, dates d’échéance, attributions et indicateurs de risque de rendez-vous."
+            "see_how": "Regarder la présentation"
         },
         "video": {
             "heading": "Découvrez comment fonctionne DentaTrak",
@@ -6496,11 +6495,11 @@
         },
         "problem": {
             "eyebrow": "Le problème",
-            "title": "Les mises à jour dispersées mettent les rendez-vous à risque.",
-            "lead": "Le statut du laboratoire, les dates d’échéance, les fichiers, l’expédition et les notes de l’équipe sont souvent répartis à différents endroits. Lorsque personne ne voit l’ensemble du dossier, de petits retards deviennent des perturbations de dernière minute dans l’horaire.",
+            "title": "Où en est ce cas ? La réponse passe souvent par un appel.",
+            "lead": "Les nouvelles arrivent par téléphone, fils de courriels, portails de laboratoire et notes autocollantes. Les dates limites sont dans l’agenda, les fichiers dans un dossier, les numéros de suivi dans la boîte de quelqu’un. Tout rassembler revient à l’accueil, cas par cas, souvent le matin même du rendez-vous.",
             "anim_pause": "Suspendre le mouvement",
             "anim_resume": "Reprendre le mouvement",
-            "outcome": "DentaTrak rassemble l’historique du cas dans une seule vue à jour, aidant votre équipe à protéger le temps de fauteuil, à agir avant que les rendez-vous soient perturbés et à passer moins de temps à chercher des mises à jour."
+            "outcome": "DentaTrak rassemble l’historique du cas dans une seule vue à jour que toute l’équipe partage — la réponse prend quelques secondes, pas un appel."
         },
         "workflow": {
             "eyebrow": "Flux de travail flexible",
@@ -6956,7 +6955,7 @@
         },
         "pms": {
             "eyebrow": "INTÉGRATIONS",
-            "title": "Connectez Open Dental dès aujourd’hui. L’importation de scans est en développement.",
+            "title": "Compatible avec votre logiciel dentaire actuel.",
             "lead": "DentaTrak complète les systèmes que votre cabinet utilise déjà. Connectez Open Dental dès aujourd’hui pour réduire la ressaisie pendant que l’horaire, les dossiers cliniques et la facturation restent dans votre logiciel de gestion. L’importation de scans est en cours de développement pour les plateformes de numériseurs intraoraux pris en charge.",
             "card_od_cat": "Logiciel de gestion de cabinet",
             "card_od_title": "Open Dental",

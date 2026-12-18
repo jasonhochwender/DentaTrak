@@ -1999,8 +1999,7 @@
             "title": "Proteja o tempo de cadeira antecipando atrasos nos casos de laboratório.",
             "lead": "O DentaTrak mostra o que está vencendo, o que está atrasado e o que pode atrapalhar uma consulta do paciente, para que sua equipe aja cedo e passe menos tempo cobrando atualizações do laboratório.",
             "start_free": "Comece seu teste gratuito de 90 dias",
-            "see_how": "Assistir à visão geral",
-            "screenshot_alt": "O painel de casos do DentaTrak mostra casos de laboratório organizados por etapa do fluxo de trabalho, prazos, responsáveis e indicadores de risco de consulta."
+            "see_how": "Assistir à visão geral"
         },
         "video": {
             "heading": "Veja como o DentaTrak funciona",
@@ -2140,11 +2139,11 @@
         },
         "problem": {
             "eyebrow": "O problema",
-            "title": "Atualizações de casos dispersas colocam as consultas em risco.",
-            "lead": "Status do laboratório, prazos, arquivos, envios e notas da equipe costumam ficar em lugares diferentes. Quando ninguém consegue ver o panorama completo do caso, pequenos atrasos viram interrupções de última hora na agenda.",
+            "title": "Onde está aquele caso? Descobrir geralmente exige uma ligação.",
+            "lead": "O status chega por telefone, cadeias de e-mail, portais de laboratório e notas adesivas. Os prazos ficam na agenda, os arquivos em uma pasta, os códigos de rastreio na caixa de entrada de alguém. Juntar tudo sobra para a recepção, caso a caso, muitas vezes na manhã da consulta.",
             "anim_pause": "Pausar movimento",
             "anim_resume": "Retomar movimento",
-            "outcome": "O DentaTrak reúne a história do caso em uma única visão atual, ajudando sua equipe a proteger o tempo de cadeira, agir antes que as consultas sejam afetadas e passar menos tempo buscando atualizações."
+            "outcome": "O DentaTrak reúne a história do caso em uma visão atual que toda a equipe compartilha — a resposta leva segundos, não uma ligação."
         },
         "security": {
             "practice_based_access": "Acesso baseado na clínica",
@@ -2435,7 +2434,7 @@
         },
         "pms": {
             "eyebrow": "INTEGRAÇÕES",
-            "title": "Conecte o Open Dental hoje. A importação de digitalizações está em desenvolvimento.",
+            "title": "Funciona com o software odontológico que você já usa.",
             "lead": "O DentaTrak complementa os sistemas que sua clínica já usa. Conecte o Open Dental hoje para reduzir a redigitação enquanto agenda, prontuário e faturamento permanecem no seu software de gestão. A importação de digitalizações está sendo desenvolvida para plataformas de scanners intraorais compatíveis.",
             "card_od_cat": "Software de gestão da clínica",
             "card_od_title": "Open Dental",

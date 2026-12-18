@@ -30,7 +30,8 @@ const ok = (name, cond, extra = '') => {
     const pick = sel => { const el = document.querySelector(sel); return el ? el.compareDocumentPosition : null; };
     const els = {
       insights: [...document.querySelectorAll('section h2')].find(h => /insights/i.test(h.textContent))?.closest('section'),
-      pms: [...document.querySelectorAll('section h2')].find(h => /practice software and digital scanners/i.test(h.textContent))?.closest('section'),
+      pms: document.querySelector('section.pms'),
+      founder: document.querySelector('section.founder'),
       langs: document.querySelector('section.langs'),
       compare: document.getElementById('already-tracking'),
       planFeatures: document.querySelector('.plan-features'),
@@ -47,30 +48,71 @@ const ok = (name, cond, extra = '') => {
   // insights/pms sections are flag-gated (LANDING_SHOW_INSIGHTS / _PMS) and
   // may be absent; only assert their relative order when both render.
   ok('insights before integrations (when shown)', orderIdx.insights === -1 || orderIdx.pms === -1 || orderIdx.insights < orderIdx.pms, JSON.stringify(orderIdx));
+  ok('founder before integrations (when shown)', orderIdx.pms === -1 || (orderIdx.founder > -1 && orderIdx.founder < orderIdx.pms), JSON.stringify(orderIdx));
   ok('integrations before languages (when shown)', orderIdx.pms === -1 || orderIdx.pms < orderIdx.langs, JSON.stringify(orderIdx));
   ok('languages immediately before plan-features', orderIdx.langs > -1 && orderIdx.planFeatures === orderIdx.langs + 1, JSON.stringify(orderIdx));
   ok('plan-features immediately before pricing', orderIdx.planFeatures > -1 && orderIdx.pricing === orderIdx.planFeatures + 1, JSON.stringify(orderIdx));
   ok('comparison immediately before final CTA', orderIdx.compare > -1 && orderIdx.finalCta === orderIdx.compare + 1, JSON.stringify(orderIdx));
 
   const heroState = await page.evaluate(() => {
-    const img = document.querySelector('.product-screenshot img');
+    const preview = document.querySelector('.hero .product-preview');
+    const shotImg = document.querySelector('.hero img[src*="case-board"]');
+    const cards = document.querySelectorAll('#demo-cases .case-card');
+    const boardView = document.getElementById('demo-board-view');
+    const boardRect = boardView ? boardView.getBoundingClientRect() : null;
+    const previewRect = preview ? preview.getBoundingClientRect() : null;
     const cta = document.querySelector('.hero a.btn-primary');
     const terms = document.querySelector('.hero-trial-terms');
-    const imgRect = img ? img.getBoundingClientRect() : null;
     return {
-      imgFound: !!img,
-      imgLoaded: !!(img && img.complete && img.naturalWidth >= 1000),
-      imgVisible: !!(imgRect && imgRect.width > 500 && imgRect.height > 250),
-      src: img ? (img.currentSrc || img.src) : '',
-      alt: img ? img.alt : '',
+      previewFound: !!preview,
+      isScreenshot: !!(preview && preview.classList.contains('product-screenshot')),
+      shotImgFound: !!shotImg,
+      cardCount: cards.length,
+      boardVisible: !!(boardRect && boardRect.width > 500 && boardRect.height > 250),
+      previewVisible: !!(previewRect && previewRect.width > 500 && previewRect.height > 250),
       ctaHref: cta ? cta.href : '',
       ctaText: cta ? cta.textContent.trim() : '',
       terms: terms ? terms.textContent.trim() : '',
     };
   });
-  ok('authentic product screenshot present', heroState.imgFound && heroState.src.includes('dentatrak-case-board.webp'), heroState.src);
-  ok('product screenshot loads visibly', heroState.imgLoaded && heroState.imgVisible, JSON.stringify(heroState));
-  ok('product screenshot has descriptive alt text', /case board|workflow/i.test(heroState.alt), heroState.alt);
+  ok('simulated product mockup restored in hero', heroState.previewFound && !heroState.isScreenshot && heroState.previewVisible, JSON.stringify(heroState));
+  ok('case-board screenshot removed from hero', !heroState.shotImgFound);
+  ok('mockup board renders case cards', heroState.cardCount >= 8 && heroState.boardVisible, 'cards=' + heroState.cardCount);
+
+  // --- Mockup interactions: Cases/Insights tabs + board/list toggle ---
+  const mockupUx = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const insightsTab = document.getElementById('demo-tab-insights');
+    const insightsView = document.getElementById('demo-insights');
+    const casesTab = document.getElementById('demo-tab-cases');
+    const casesView = document.getElementById('demo-cases');
+    if (!insightsTab || !insightsView || !casesTab || !casesView) return { found: false };
+    insightsTab.click();
+    await wait(650);
+    const insightsActive = insightsView.classList.contains('active') && insightsTab.getAttribute('aria-selected') === 'true';
+    const insightsVisible = insightsView.getBoundingClientRect().height > 200;
+    const metric = document.querySelector('#di-metrics .di-metric-value');
+    const metricValue = metric ? parseInt(metric.textContent, 10) : -1;
+    casesTab.click();
+    await wait(500);
+    const casesBack = casesView.classList.contains('active');
+    const listBtn = document.getElementById('demo-view-list');
+    const boardBtn = document.getElementById('demo-view-board');
+    const listView = document.getElementById('demo-list-view');
+    const boardViewEl = document.getElementById('demo-board-view');
+    let listWorks = false;
+    if (listBtn && boardBtn && listView && boardViewEl) {
+      listBtn.click();
+      await wait(300);
+      listWorks = !listView.hidden && boardViewEl.hidden;
+      boardBtn.click();
+      await wait(300);
+    }
+    return { found: true, insightsActive, insightsVisible, metricValue, casesBack, listWorks, boardBack: !boardViewEl.hidden };
+  });
+  ok('insights tab switches views', mockupUx.found && mockupUx.insightsActive && mockupUx.insightsVisible && mockupUx.casesBack, JSON.stringify(mockupUx));
+  ok('insights metrics populate', mockupUx.metricValue > 0, 'metric=' + mockupUx.metricValue);
+  ok('board/list toggle works', mockupUx.listWorks && mockupUx.boardBack, JSON.stringify(mockupUx));
   ok('hero CTA is 90-day trial', /90-day/i.test(heroState.ctaText), heroState.ctaText);
   ok('hero CTA uses signup intent', /[?&]signup=1/.test(heroState.ctaHref), heroState.ctaHref);
   ok('hero trial terms visible', /no credit card|90-day/i.test(heroState.terms), heroState.terms);
@@ -92,7 +134,7 @@ const ok = (name, cond, extra = '') => {
     const s = document.querySelector('section.pms');
     return s ? s.textContent : '';
   });
-  ok('integrations heading updated', /Scanner import is in development/i.test(pmsText));
+  ok('integrations heading updated', /Works with your existing dental software/i.test(pmsText));
   ok('scanner platforms named as roadmap', /Primescan \/ DS Core/i.test(pmsText) && /Medit Link/i.test(pmsText));
   ok('Open Dental mentioned', /Open Dental/i.test(pmsText));
   ok('no TRIOS/SHINING claims', !/TRIOS|SHINING 3D/i.test(pmsText));

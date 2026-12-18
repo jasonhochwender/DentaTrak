@@ -6533,8 +6533,7 @@
             "title": "Protect chair time by staying ahead of lab case delays.",
             "lead": "DentaTrak shows what is due, what is late, and what could disrupt a patient appointment—so your team can act early and spend less time chasing lab updates.",
             "start_free": "Start Your 90-Day Free Trial",
-            "see_how": "Watch the Overview",
-            "screenshot_alt": "DentaTrak case board showing lab cases organized by workflow stage, due dates, assignments, and appointment risk indicators."
+            "see_how": "Watch the Overview"
         },
         "video": {
             "heading": "See How DentaTrak Works",
@@ -6546,11 +6545,11 @@
         },
         "problem": {
             "eyebrow": "The Problem",
-            "title": "Scattered case updates put appointments at risk.",
-            "lead": "Lab status, due dates, files, shipping, and team notes often live in different places. When no one can see the full case picture, small delays become last-minute schedule disruption.",
+            "title": "Where's that case? Finding out usually means a phone call.",
+            "lead": "Status arrives by phone tag, email threads, lab portals, and sticky notes. Due dates sit in the schedule, files in a folder, tracking numbers in someone's inbox. Piecing it together falls to the front desk — case by case, often the morning of the appointment.",
             "anim_pause": "Pause motion",
             "anim_resume": "Resume motion",
-            "outcome": "DentaTrak brings the case story into one current view, helping your team protect chair time, act before appointments are disrupted, and spend less time chasing updates."
+            "outcome": "DentaTrak brings the case story into one current view the whole team shares — so the answer takes seconds, not a phone call."
         },
         "workflow": {
             "eyebrow": "Flexible Workflow",
@@ -7045,7 +7044,7 @@
         },
         "pms": {
             "eyebrow": "INTEGRATIONS",
-            "title": "Connect Open Dental today. Scanner import is in development.",
+            "title": "Works with your existing dental software.",
             "lead": "DentaTrak complements the systems your practice already uses. Connect Open Dental today to reduce re-entry while scheduling, charting, and billing remain in your practice management software. Scanner import is being developed for supported intraoral scanner platforms.",
             "card_od_cat": "Practice management software",
             "card_od_title": "Open Dental",
