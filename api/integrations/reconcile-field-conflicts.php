@@ -30,6 +30,7 @@ require_once __DIR__ . '/../case-activity-log.php';
 require_once __DIR__ . '/IntegrationManager.php';
 require_once __DIR__ . '/IntegrationEvents.php';
 require_once __DIR__ . '/SyncEngine.php';
+require_once __DIR__ . '/register-adapters.php';
 
 global $pdo;
 
@@ -123,9 +124,22 @@ foreach ($byCase as $key => $caseRows) {
             $stats['deferred'] += count($caseRows);
             continue;
         }
-        try {
-            $labrow = $adapter->getLabCase($credentials, (int)$externalId);
-        } catch (Throwable $e) {
+        // Flap-tolerant fetch: eConnector-offline windows are routine and
+        // short, so retry briefly before deferring a case.
+        $labrow = null;
+        $fetched = false;
+        for ($attempt = 0; $attempt < 3 && !$fetched; $attempt++) {
+            if ($attempt > 0) {
+                sleep(15);
+            }
+            try {
+                $labrow = $adapter->getLabCase($credentials, (int)$externalId);
+                $fetched = true;
+            } catch (Throwable $e) {
+                // retry
+            }
+        }
+        if (!$fetched) {
             echo "[{$key}] upstream fetch transient failure - deferred\n";
             $stats['deferred'] += count($caseRows);
             continue;

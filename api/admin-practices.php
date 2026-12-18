@@ -1734,6 +1734,55 @@ function handlePostRequest($action) {
             ]);
             break;
 
+        case 'resolve_integration_field_conflict':
+            // Internal support workflow for genuinely ambiguous field
+            // discrepancies: after investigating with upstream evidence,
+            // support marks the row reviewed. The resolution is durable -
+            // the current divergence fingerprint is stamped, so the row
+            // never reopens for this unchanged discrepancy, while a future
+            // genuinely new divergence correctly reopens it. The action
+            // never modifies case data; correction happens deliberately
+            // through the normal product or upstream.
+            $conflictId = (int)($input['conflict_id'] ?? 0);
+            $note = trim((string)($input['note'] ?? ''));
+            if ($conflictId <= 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'conflict_id is required']);
+                return;
+            }
+            if ($note === '') {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'A review note is required - record what the investigation determined']);
+                return;
+            }
+            $fcStmt = $pdo->prepare("SELECT id, connection_id, practice_id, case_id, field_name, status, divergence_fingerprint FROM integration_field_conflicts WHERE id = :id LIMIT 1");
+            $fcStmt->execute([':id' => $conflictId]);
+            $fcRow = $fcStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$fcRow) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Conflict row not found']);
+                return;
+            }
+            if (($fcRow['status'] ?? '') === 'resolved') {
+                echo json_encode(['success' => true, 'message' => 'Already resolved', 'already' => true]);
+                return;
+            }
+            $detail = 'support review by user ' . (int)($_SESSION['db_user_id'] ?? 0) . ': ' . substr($note, 0, 200);
+            $pdo->prepare("
+                UPDATE integration_field_conflicts
+                SET status = 'resolved', resolved_at = NOW(), resolution = 'support_reviewed',
+                    resolved_fingerprint = divergence_fingerprint, resolution_detail = :detail
+                WHERE id = :id AND status <> 'resolved'
+            ")->execute([':detail' => substr($detail, 0, 250), ':id' => $conflictId]);
+            logAdminAction('integration_field_conflict_resolved', [
+                'conflict_id'   => $conflictId,
+                'connection_id' => (int)$fcRow['connection_id'],
+                'practice_id'   => (int)$fcRow['practice_id'],
+                'field_name'    => (string)$fcRow['field_name'],
+            ]);
+            echo json_encode(['success' => true, 'message' => 'Conflict marked reviewed - durable for the current discrepancy']);
+            break;
+
         case 'reactivate':
             // Reactivate a practice
             $practiceId = $input['practice_id'] ?? null;

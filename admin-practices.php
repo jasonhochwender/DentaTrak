@@ -2481,9 +2481,12 @@ $userEmail = $_SESSION['user_email'] ?? '';
                         html += '<div class="compliance-detail" style="margin-top:8px;"><div class="label">Recommended actions</div><div class="value">' + escapeHtml(rec.recommended_actions.join(', ').replace(/_/g, ' ')) + '</div></div>';
                     }
                     if (rec.field_conflicts && rec.field_conflicts.recent && rec.field_conflicts.recent.length) {
-                        html += '<h5 style="margin:14px 0 6px;">Field conflicts</h5><table class="data-table" style="width:100%;font-size:12px;"><thead><tr><th>Field</th><th>Status</th><th>Occurrences</th><th>Last seen</th><th>Resolution</th></tr></thead><tbody>' +
-                            rec.field_conflicts.recent.map(fc => '<tr><td>' + escapeHtml(fc.field_name || '') + '</td><td>' + escapeHtml(fc.status || '') + '</td><td>' + escapeHtml(String(fc.occurrence_count || 0)) + '</td><td>' + formatDateTime(fc.last_seen_at) + '</td><td>' + escapeHtml(fc.resolution || '—') + '</td></tr>').join('') +
-                            '</tbody></table>';
+                        html += '<h5 style="margin:14px 0 6px;">Field conflicts</h5><table class="data-table" style="width:100%;font-size:12px;"><thead><tr><th>Field</th><th>Status</th><th>Occurrences</th><th>Last seen</th><th>Resolution</th><th></th></tr></thead><tbody>' +
+                            rec.field_conflicts.recent.map(fc => '<tr><td>' + escapeHtml(fc.field_name || '') + '</td><td>' + escapeHtml(fc.status || '') + '</td><td>' + escapeHtml(String(fc.occurrence_count || 0)) + '</td><td>' + formatDateTime(fc.last_seen_at) + '</td><td>' + escapeHtml(fc.resolution || '—') + '</td><td>' +
+                                (fc.status === 'open' ? '<button type="button" class="action-btn" style="padding:2px 8px;font-size:11px;" onclick="resolveIntegrationFieldConflict(' + escapeHtml(String(fc.id)) + ')">Mark reviewed</button>' : '') +
+                                '</td></tr>').join('') +
+                            '</tbody></table>' +
+                            '<div style="margin-top:4px;color:#6b7280;font-size:11px;">Open rows are genuinely ambiguous discrepancies for internal support review only - never practice work. Investigate with upstream evidence before marking reviewed; resolutions are durable for the unchanged discrepancy.</div>';
                     }
                     if (rec.recovery_history && rec.recovery_history.length) {
                         html += '<h5 style="margin:14px 0 6px;">Recovery history</h5><table class="data-table" style="width:100%;font-size:12px;"><thead><tr><th>Time</th><th>Action</th><th>Target</th><th>Status</th><th>Actor</th></tr></thead><tbody>' +
@@ -2821,6 +2824,26 @@ $userEmail = $_SESSION['user_email'] ?? '';
             if (selectedPracticeId) {
                 loadIntegrationsTab(selectedPracticeId);
             }
+        }
+
+        function resolveIntegrationFieldConflict(conflictId) {
+            var note = prompt('Support review note - what did the investigation determine?\n\nThis marks the discrepancy reviewed without changing any case data. The resolution is durable: the row stays closed while the discrepancy is unchanged and correctly reopens if a genuinely new divergence appears.');
+            if (note === null) return;
+            note = note.trim();
+            if (!note) { alert('A review note is required.'); return; }
+            postJson('api/admin-practices.php?action=resolve_integration_field_conflict', {
+                conflict_id: conflictId,
+                note: note
+            })
+            .then(response => response.json().then(data => ({ response, data })))
+            .then(({ response, data }) => {
+                if (!response.ok || !data.success) {
+                    alert(data.message || 'Failed to resolve conflict');
+                    return;
+                }
+                refreshIntegrationDetailAfterAction();
+            })
+            .catch(() => alert('Failed to resolve conflict'));
         }
 
         function retryIntegrationFailures(connectionId) {
