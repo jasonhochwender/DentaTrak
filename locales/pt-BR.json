@@ -2024,20 +2024,6 @@
             },
             "org_note": "No plano Scale, usuários autorizados podem ver os casos de todos os seus consultórios em um só lugar e comparar a carga de trabalho e o desempenho dos laboratórios entre os consultórios com Insights em nível de organização."
         },
-        "mobile_section": {
-            "eyebrow": "Navegador móvel",
-            "title": "Mantenha os casos em movimento onde quer que o trabalho aconteça.",
-            "lead": "O DentaTrak funciona no navegador do seu celular, então sua equipe pode revisar casos, atualizar fluxos de trabalho, ver arquivos e responder à atividade longe do computador.",
-            "pill": "Funciona no seu navegador. Não é preciso baixar um aplicativo.",
-            "features": {
-                "1_title": "Deslize pelo seu fluxo de trabalho",
-                "1_body": "Mova-se entre as colunas do Kanban com um deslize ou rolagem e atualize o status pelo menu do cartão.",
-                "2_title": "Abra e atualize casos completos",
-                "2_body": "Veja e edite o modal completo do caso com o navegador de seções, status, atribuições e observações.",
-                "3_title": "Veja arquivos, notificações e Insights",
-                "3_body": "Abra anexos, confira notificações e acesse o Practice e o Lab Insights para usuários autorizados."
-            }
-        },
         "mock": {
             "phones_aria": "Prévia do produto no navegador móvel",
             "kanban_aria": "Quadro Kanban móvel mostrando a coluna de fluxo de trabalho Originado com vários cartões de casos, indicadores de status e a próxima coluna aparecendo à direita.",
@@ -2259,40 +2245,7 @@
             "card_lab_perf_desc": "Aprenda a medir os prazos de entrega do laboratório, a confiabilidade das entregas, a prontidão para consultas, as taxas de retrabalho e a carga atrasada para tomar melhores decisões operacionais."
         },
         "security_section": {
-            "eyebrow": "Segurança",
-            "title": "Seus dados de casos. Juntos e protegidos.",
-            "lead": "Mantenha detalhes do paciente, instruções de tratamento, imagens e conversas do laboratório conectados ao caso, com acesso controlado por funções e permissões.",
-            "link": "Veja como o DentaTrak protege seus dados",
-            "cards": {
-                "1_title": "Acesso por função e por caso",
-                "1_body": "Verificações no servidor confirmam a participação no consultório e as permissões do caso antes de devolver informações protegidas. As funções de proprietário, administrador e usuário, o acesso opcional Somente atribuídos e a revogação imediata definem quem pode abrir um caso, para a equipe e para usuários de laboratório convidados.",
-                "2_title": "Autenticação de dois fatores",
-                "2_body": "A verificação opcional por aplicativo autenticador adiciona uma segunda camada de proteção além da senha. Sessões inativas expiram automaticamente com um aviso antes do logout.",
-                "3_title": "Acesso privado a anexos",
-                "3_body": "Fotos de cor, escaneamentos e documentos ficam em armazenamento em nuvem privado e só abrem por links autorizados de curta duração.",
-                "4_title": "O acesso a PHI é auditado",
-                "4_body": "Abrir um caso, imprimi-lo e baixar ou exportar arquivos relacionados ao paciente são registrados com usuário e horário. Proprietários e administradores do consultório revisam esse relatório em Configurações > Dados e privacidade e podem exportá-lo em CSV, um registro separado do histórico de edição comum do caso.",
-                "5_title": "Dados do paciente ficam fora das notificações",
-                "5_body": "Os e-mails de notificação evitam dados do paciente e do caso. Os membros da equipe fazem login para ver as informações protegidas e colaborar com comentários e @menções."
-            },
-            "fld_patient": "Dados do paciente",
-            "fld_rx": "Ordem de laboratório",
-            "member_role": "Coordenadora de tratamento",
-            "member_ok": "Acesso verificado",
-            "proof1": "Criptografia",
-            "proof1_sub": "AES-256, em trânsito e em repouso",
-            "proof2": "Autenticação de dois fatores",
-            "proof2_sub": "para contas de usuário",
-            "proof3": "Acesso por função",
-            "proof3_sub": "por clínica e caso",
-            "proof4": "Registro de acesso a casos",
-            "proof4_sub": "atividade auditada",
-            "proof5": "Business Associate Agreement",
-            "proof5_sub": "para clínicas e hospedagem",
-            "it_patient": "Dados do paciente",
-            "it_rx": "Instruções de tratamento",
-            "it_images": "Imagens",
-            "it_chat": "Conversas do laboratório"
+            "link": "Veja como o DentaTrak protege seus dados"
         },
         "hipaa": {
             "title": "HIPAA e segurança | DentaTrak",
@@ -2431,52 +2384,6 @@
             "mock_q2": "Como adiciono um usuário de laboratório?",
             "mock_a2": "Abra as Configurações, escolha sua equipe e adicione o usuário com a função de laboratório. Ele só verá o que a função permitir.",
             "mock_input": "Pergunte sobre o DentaTrak ou seus casos…"
-        },
-        "pms": {
-            "eyebrow": "INTEGRAÇÕES",
-            "title": "Funciona com o software odontológico que você já usa.",
-            "lead": "O DentaTrak complementa os sistemas que sua clínica já usa. Conecte o Open Dental hoje para reduzir a redigitação enquanto agenda, prontuário e faturamento permanecem no seu software de gestão. A importação de digitalizações está sendo desenvolvida para plataformas de scanners intraorais compatíveis.",
-            "card_od_cat": "Software de gestão da clínica",
-            "card_od_title": "Open Dental",
-            "card_od_body": "Importe casos de laboratório compatíveis e mantenha as informações conectadas sincronizadas. A sincronização bidirecional opcional envia marcos de status de volta ao caso de laboratório do Open Dental.",
-            "card_scan_cat": "Escaneios intraorais",
-            "card_scan_title": "Importação de digitalizações",
-            "card_scan_body": "O suporte à importação do Primescan / DS Core e do Medit Link está em desenvolvimento. O fluxo de Digitalizações recebidas foi projetado para visualizar arquivos e criar um caso ou anexá-los a um caso existente.",
-            "more": "Estamos trabalhando em integrações adicionais.",
-            "plan_note": "O Open Dental está incluído nos planos Control e Scale. As integrações de scanners estão em desenvolvimento.",
-            "flow_aria": "Diagrama mostrando o software de gestão e a importação planejada de digitalizações conectando-se ao DentaTrak.",
-            "col_sources": "Suas ferramentas",
-            "col_pms_sub": "Gestão de clínica",
-            "col_scan_sub": "Scanners intraorais",
-            "col_scans_title": "Mais integrações",
-            "col_scans_sub": "Scanners e softwares de clínica adicionais em desenvolvimento",
-            "hub_sub": "Casos e digitalizações, organizados"
-        },
-        "languages": {
-            "eyebrow": "Idiomas",
-            "title": "O DentaTrak fala a língua da sua equipe.",
-            "lead": "O produto é localizado por inteiro, incluindo fluxos de trabalho, notificações, Insights e Ask DentaTrak, para que cada membro da equipe trabalhe no idioma em que pensa."
-        },
-        "compare": {
-            "title": "Já acompanha casos em outro lugar?",
-            "lead": "Vá além de atribuições e anexos com ferramentas feitas para casos dentários.",
-            "col_q": "Seu sistema consegue…",
-            "col_a": "O DentaTrak consegue.",
-            "r1q": "Sinalizar casos que podem colocar consultas em risco?",
-            "r1s": "Veja quando uma consulta se aproxima e o caso não foi entregue. Indicadores separados ajudam a identificar risco de consulta, casos a vencer e atrasos.",
-            "r2q": "Mostrar o histórico do caso para investigar atrasos?",
-            "r2s": "Revise mudanças de status, atribuições e envios ao laboratório na linha do tempo do caso. Veja o que mudou e quando antes de cobrar.",
-            "r3q": "Manter visíveis os envios ao laboratório e as datas prometidas?",
-            "r3s": "Veja se o laboratório reconheceu o caso, pediu mais informações ou confirmou. A data de devolução prometida fica conectada ao caso.",
-            "r4q": "Comparar laboratórios sem outra planilha?",
-            "r4s": "Compare prazos, pontualidade, carga e refações atribuídas ao laboratório. Revisões são seguidas separadamente para não contarem como refações.",
-            "note": "Comparações de laboratório e insights estão incluídos nos planos Control e Scale.",
-            "panel_aria": "Lista de capacidades do DentaTrak",
-            "sr_yes": "Sim",
-            "r5q": "Manter juntas as conversas e os arquivos do caso?",
-            "r5s": "Mantenha notas, comentários, imagens e anexos com o caso. Colegas e usuários de laboratório autorizados acessam as mesmas informações.",
-            "r6q": "Ajudar a proteger informações do paciente?",
-            "r6s": "Controle o acesso por funções e permissões, mantenha anexos em armazenamento privado e registre acessos a casos. Apoie seus requisitos com autenticação de dois fatores e Business Associate Agreement."
         },
         "plan_features": {
             "title": "Recursos dos planos",
@@ -2645,6 +2552,27 @@
         },
         "testimonials": {
             "heading": "O que as clínicas dizem sobre o DentaTrak"
+        },
+        "capabilities": {
+            "title": "Projetado para o seu consultório odontológico.",
+            "c1_title": "Fluxos de trabalho conectados",
+            "c1_body": "Integre o Open Dental para reduzir a entrada duplicada de dados. A importação de digitalizações está em desenvolvimento.",
+            "c2_title": "Proteção de dados do paciente",
+            "c2_body": "Armazenamento criptografado, controles de acesso, registro de auditoria e um Business Associate Agreement.",
+            "c3_title": "Acesso flexível",
+            "c3_body": "Gerencie casos do seu computador, tablet ou telefone.",
+            "c4_title": "Suporte multilíngue",
+            "c4_body": "Deixe os membros da equipe trabalharem no idioma de sua preferência."
+        },
+        "demo_points": {
+            "p1_title": "Risco de consulta, sinalizado",
+            "p1_body": "Indicadores de casos próximos do prazo, atrasados e com risco de consulta mostram quais casos precisam de atenção primeiro.",
+            "p2_title": "As entregas ao laboratório continuam visíveis",
+            "p2_body": "Veja se o laboratório confirmou um caso e mantenha a data de retorno prometida conectada.",
+            "p3_title": "Toda a história do caso",
+            "p3_body": "Mudanças de status, arquivos, notas e conversas ficam com o caso.",
+            "p4_title": "Desempenho de laboratórios, comparado",
+            "p4_body": "Prazos de entrega e taxas de pontualidade por laboratório — sem planilhas. Incluído nos planos Control e Scale."
         }
     },
     "navigation": {

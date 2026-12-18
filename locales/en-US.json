@@ -6695,54 +6695,7 @@
             "org_note": "On the Scale plan, authorized users can view cases across their practices in one place and compare practice workload and lab performance with organization-level Insights."
         },
         "security_section": {
-            "eyebrow": "Security",
-            "title": "Your case data. Together and protected.",
-            "lead": "Keep patient details, treatment instructions, images, and lab conversations connected to the case, with access controlled by roles and permissions.",
-            "link": "See how DentaTrak protects your data",
-            "cards": {
-                "1_title": "Role-based and case-level access",
-                "1_body": "Server-side checks verify practice membership and case permissions before protected information is returned. Owner, admin, and user roles, optional Assigned Only access, and immediate revocation decide who can open a case, for team members and invited lab users alike.",
-                "2_title": "Two-factor authentication",
-                "2_body": "Optional authenticator-app verification adds a second layer of protection beyond a password. Inactive sessions expire automatically with a warning before sign-out.",
-                "3_title": "Private attachment access",
-                "3_body": "Shade photos, scans, and documents stay in private cloud storage and open only through short-lived, authorized links.",
-                "4_title": "PHI access is audited",
-                "4_body": "Opening a case, printing it, and downloading or exporting patient-related files are each logged with the user and timestamp. Practice owners and admins review that audit report under Settings > Data & Privacy and can export it to CSV, a separate record from a case's ordinary edit history.",
-                "5_title": "Patient details stay out of notifications",
-                "5_body": "Notification emails avoid patient and case details. Team members sign in to view protected information and collaborate through comments and @mentions."
-            },
-            "fld_patient": "Patient details",
-            "fld_rx": "Lab slip",
-            "member_role": "Treatment Coordinator",
-            "member_ok": "Access verified",
-            "proof1": "Encryption",
-            "proof1_sub": "AES-256, in transit and at rest",
-            "proof2": "Two-factor authentication",
-            "proof2_sub": "for user accounts",
-            "proof3": "Role-based access",
-            "proof3_sub": "by practice and case",
-            "proof4": "Case access logging",
-            "proof4_sub": "audited activity",
-            "proof5": "Business Associate Agreement",
-            "proof5_sub": "for practices and hosting",
-            "it_patient": "Patient details",
-            "it_rx": "Treatment instructions",
-            "it_images": "Images",
-            "it_chat": "Lab conversations"
-        },
-        "mobile_section": {
-            "eyebrow": "Mobile Browser",
-            "title": "Keep cases moving wherever work happens.",
-            "lead": "DentaTrak works in your phone's browser, so your team can review cases, update workflows, view files, and respond to activity away from a desktop.",
-            "pill": "Works in your browser. No app download required.",
-            "features": {
-                "1_title": "Swipe through your workflow",
-                "1_body": "Move between Kanban columns with a swipe or scroll and update status from the card menu.",
-                "2_title": "Open and update complete cases",
-                "2_body": "View and edit the full case modal with the section navigator, status, assignments, and notes.",
-                "3_title": "View files, notifications, and Insights",
-                "3_body": "Open attachments, check notifications, and access Practice and Lab Insights for permitted users."
-            }
+            "link": "See how DentaTrak protects your data"
         },
         "demo": {
             "request_demo": "Schedule a Walkthrough",
@@ -7042,52 +6995,6 @@
             "mock_a2": "Open Settings, choose your team, and add the user with the lab role. They will only see what their role allows.",
             "mock_input": "Ask about DentaTrak or your cases…"
         },
-        "pms": {
-            "eyebrow": "INTEGRATIONS",
-            "title": "Works with your existing dental software.",
-            "lead": "DentaTrak complements the systems your practice already uses. Connect Open Dental today to reduce re-entry while scheduling, charting, and billing remain in your practice management software. Scanner import is being developed for supported intraoral scanner platforms.",
-            "card_od_cat": "Practice management software",
-            "card_od_title": "Open Dental",
-            "card_od_body": "Import supported lab cases and keep connected information in sync. Optional two-way sync sends status milestones back to the Open Dental lab case.",
-            "card_scan_cat": "Intraoral scans",
-            "card_scan_title": "Scanner import",
-            "card_scan_body": "Import support for Primescan / DS Core and Medit Link is in development. The Incoming Scans workflow is designed to preview files and create a case or attach them to an existing one.",
-            "more": "We’re working on additional integrations.",
-            "plan_note": "Open Dental is included on Control and Scale plans. Scanner integrations are in development.",
-            "flow_aria": "Diagram showing practice management software and planned scanner import connecting into DentaTrak.",
-            "col_sources": "Your tools",
-            "col_pms_sub": "Practice management",
-            "col_scan_sub": "Intraoral scanners",
-            "col_scans_title": "More integrations",
-            "col_scans_sub": "Additional scanners and practice software in development",
-            "hub_sub": "Cases & scans, organized"
-        },
-        "languages": {
-            "eyebrow": "Languages",
-            "title": "DentaTrak speaks your team’s language.",
-            "lead": "The product is localized throughout, including workflows, notifications, Insights, and Ask DentaTrak, so every team member can work in the language they think in."
-        },
-        "compare": {
-            "title": "Tracking cases somewhere else?",
-            "lead": "Go beyond assignments and attachments with tools built for dental cases.",
-            "col_q": "Can your system…",
-            "col_a": "DentaTrak does.",
-            "r1q": "Flag cases that could put appointments at risk?",
-            "r1s": "See when an upcoming appointment is approaching and the case has not been delivered. Separate indicators help your team spot appointment risk, due-soon cases, and overdue work.",
-            "r2q": "Show case history so you can investigate delays?",
-            "r2s": "Review status changes, assignments, and lab handoffs in the case timeline. See what changed and when before following up with your team or lab.",
-            "r3q": "Keep lab handoffs and promised dates visible?",
-            "r3s": "See whether the lab has acknowledged a case, requested more information, or confirmed it. Keep the lab's promised return date connected to the case.",
-            "r4q": "Compare lab performance without another spreadsheet?",
-            "r4s": "Compare turnaround times, on-time rates, workload, and lab-attributed remakes. Track revisions separately so routine adjustments are not counted as remakes.",
-            "note": "Lab performance comparisons and practice insights are included on Control and Scale plans.",
-            "panel_aria": "DentaTrak capability checklist",
-            "sr_yes": "Yes",
-            "r5q": "Keep case conversations and files together?",
-            "r5s": "Keep notes, comments, images, and attachments with the case. Give authorized teammates and lab users access to the same case information.",
-            "r6q": "Help protect patient information?",
-            "r6s": "Control access through roles and permissions, keep attachments in private storage, and log case access. Support your practice's security requirements with two-factor authentication and a Business Associate Agreement."
-        },
         "walkthrough": {
             "steps_aria": "How DentaTrak works scenes",
             "eyebrow": "HOW DENTATRAK WORKS",
@@ -7216,6 +7123,27 @@
         },
         "testimonials": {
             "heading": "What practices say about DentaTrak"
+        },
+        "capabilities": {
+            "title": "Designed for your dental practice.",
+            "c1_title": "Connected workflows",
+            "c1_body": "Integrate with Open Dental to reduce duplicate data entry. Scanner import is in development.",
+            "c2_title": "Patient data protection",
+            "c2_body": "Encrypted storage, access controls, audit logging, and a Business Associate Agreement.",
+            "c3_title": "Flexible access",
+            "c3_body": "Manage cases from your computer, tablet, or phone.",
+            "c4_title": "Multilingual support",
+            "c4_body": "Let team members work in their preferred language."
+        },
+        "demo_points": {
+            "p1_title": "Appointment risk, flagged",
+            "p1_body": "Due-soon, late, and appointment-risk indicators show which cases need attention first.",
+            "p2_title": "Lab handoffs stay visible",
+            "p2_body": "See whether the lab has acknowledged a case and keep its promised return date connected.",
+            "p3_title": "The whole case story",
+            "p3_body": "Status changes, files, notes, and conversations stay with the case.",
+            "p4_title": "Lab performance, compared",
+            "p4_body": "Turnaround times and on-time rates by lab — no spreadsheet required. Included on Control and Scale plans."
         }
     },
     "legal": {

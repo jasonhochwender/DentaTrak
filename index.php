@@ -28,7 +28,6 @@ $showLandingAttention = isFeatureEnabled('LANDING_SHOW_ATTENTION');
 $showLandingCollaboration = isFeatureEnabled('LANDING_SHOW_COLLABORATION');
 $showLandingInsights = isFeatureEnabled('LANDING_SHOW_INSIGHTS');
 $showLandingAsk = isFeatureEnabled('LANDING_SHOW_ASK');
-$showLandingPms = isFeatureEnabled('LANDING_SHOW_PMS');
 $showLandingTestimonials = isFeatureEnabled('LANDING_SHOW_TESTIMONIALS') && isFeatureEnabled('CUSTOMER_FEEDBACK');
 $appName = $appConfig['appName'] ?? 'DentaTrak';
 $baseUrl = rtrim($appConfig['baseUrl'], '/') . '/';
@@ -172,7 +171,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     a { text-decoration: none; color: inherit; }
 
     .container { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-    .section { padding: 96px 0; }
+    .section { padding: 80px 0; }
 
     .eyebrow { display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dt-blue); margin-bottom: 16px; }
     h2 { font-size: clamp(1.9rem, 4vw, 2.8rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 18px; }
@@ -622,7 +621,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     }
 
     @media (max-width: 720px) {
-      .section { padding: 72px 0; }
+      .section { padding: 60px 0; }
       .hero { padding: 120px 0 60px; }
       .hero h1 { font-size: clamp(1.85rem, 6.4vw, 2.2rem); }
       .hero .lead { font-size: 1rem; }
@@ -770,84 +769,8 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     .insights .feature-card:nth-child(3) { border-top: 3px solid #f59e0b; }
     .insights .feature-card:nth-child(4) { border-top: 3px solid #22c55e; }
 
-    /* Already-tracking comparison: four question cards */
-    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 48px; }
-    .compare-card { background: #fff; border: 1px solid var(--dt-border); border-radius: 14px; padding: 28px 26px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-    .compare-card h3 { font-size: 1.05rem; font-weight: 700; margin: 0 0 10px; color: var(--dt-ink); line-height: 1.35; }
-    .compare-card p { font-size: 0.92rem; color: var(--dt-ink-secondary); line-height: 1.6; margin: 0; }
-    @media (max-width: 720px) {
-      .compare-grid { grid-template-columns: 1fr; }
-    }
     .section-note { font-size: 0.95rem; color: var(--dt-ink-muted); margin-top: 28px; }
     .section-cta { margin-top: 28px; }
-
-    .security .lead { max-width: 760px; }
-    .security-intro { text-align: center; margin-bottom: 48px; }
-    .security-intro .lead { margin-left: auto; margin-right: auto; }
-    .security-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; }
-    .security-panel { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; border-radius: 24px; padding: 40px 32px; box-shadow: 0 18px 50px -14px rgba(30,64,175,0.18); margin-bottom: 48px; }
-    .security-panel-title { font-size: 1.25rem; font-weight: 700; text-align: center; margin-bottom: 36px; }
-    .security-flow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 32px; }
-    .security-stage { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); border-radius: 18px; padding: 22px 16px; text-align: center; width: 170px; }
-    .security-stage-icon { width: 44px; height: 44px; margin: 0 auto 12px; color: #93c5fd; }
-    .security-stage-icon svg { width: 100%; height: 100%; }
-    .security-stage-text { font-size: 0.84rem; font-weight: 600; line-height: 1.4; margin-bottom: 10px; color: #fff; }
-    .security-stage-check { font-size: 1.1rem; color: #86efac; font-weight: 700; }
-    .security-connector { width: 34px; height: 2px; background: rgba(255,255,255,0.25); }
-    .security-trust { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 28px; font-size: 0.84rem; color: rgba(255,255,255,0.82); }
-    .security-trust span { display: inline-flex; align-items: center; gap: 8px; }
-    .security-trust span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #60a5fa; }
-    .security-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-    .security-card { background: #fff; border: 1px solid var(--dt-border); border-radius: 18px; padding: 28px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
-    .security-card h3 { font-size: 1.05rem; font-weight: 700; margin: 16px 0 8px; color: var(--dt-ink); }
-    .security-card p { font-size: 0.95rem; color: var(--dt-ink-secondary); line-height: 1.55; margin: 0; }
-    .security-card-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
-    .security-card-icon svg { width: 26px; height: 26px; }
-    .security-card:nth-child(1) .security-card-icon { background: #eff6ff; color: #1e40af; }
-    .security-card:nth-child(2) .security-card-icon { background: #f0fdf4; color: #15803d; }
-    .security-card:nth-child(3) .security-card-icon { background: #fff7ed; color: #c2410c; }
-    .security-card:nth-child(4) .security-card-icon { background: #faf5ff; color: #7c3aed; }
-    .security-card:nth-child(5) .security-card-icon { background: #fff1f2; color: #be123c; }
-    .security-card:nth-child(3) .security-card-icon svg { color: #ea580c; }
-    @media (max-width: 900px) {
-      .security-panel { padding: 28px 20px; }
-      .security-flow { flex-direction: column; }
-      .security-stage { width: 100%; max-width: 280px; }
-      .security-connector { width: 2px; height: 20px; }
-      .security-cards { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 640px) {
-      .security-intro { margin-bottom: 36px; }
-      .security-panel { padding: 24px 18px; border-radius: 18px; }
-      .security-panel-title { font-size: 1.05rem; margin-bottom: 24px; }
-      .security-stage { padding: 16px 12px; }
-      .security-stage-icon { width: 36px; height: 36px; }
-      .security-stage-text { font-size: 0.78rem; }
-      .security-trust { flex-direction: column; align-items: flex-start; gap: 8px; }
-      .security-card { padding: 20px; }
-    }
-
-    .mobile-grid { display: grid; grid-template-columns: 0.42fr 0.58fr; gap: 64px; align-items: center; margin-top: 48px; }
-    .phone-frame { width: 280px; height: 560px; border: 12px solid var(--dt-ink); border-radius: 36px; background: #fff; position: relative; overflow: hidden; margin: 0 auto; box-shadow: var(--dt-shadow); }
-    .phone-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 110px; height: 22px; background: var(--dt-ink); border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; z-index: 2; }
-    .phone-screen { height: 100%; padding: 30px 14px 18px; overflow: hidden; display: flex; flex-direction: column; }
-    .phone-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--dt-border); margin-bottom: 10px; font-size: 0.65rem; color: var(--dt-ink-muted); }
-    .phone-logo { font-weight: 700; color: var(--dt-ink); }
-    .phone-board { display: flex; gap: 10px; overflow: hidden; flex: 1; }
-    .phone-col { flex: 0 0 85%; border-top: 3px solid #3b82f6; background: #fafafa; border-radius: 10px; padding: 10px; }
-    .phone-col.next { border-top-color: #8b5cf6; }
-    .phone-stage { font-size: 0.55rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--dt-ink-muted); padding: 6px 0; border-bottom: 1px solid var(--dt-border); margin-bottom: 8px; }
-    .phone-card { background: #fff; border: 1px solid var(--dt-border); border-radius: 8px; padding: 8px; margin-bottom: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
-    .phone-card h4 { font-size: 0.75rem; font-weight: 700; margin-bottom: 2px; }
-    .phone-type { font-size: 0.6rem; color: var(--dt-ink-muted); margin-bottom: 6px; }
-    .phone-flag { display: inline-block; padding: 2px 5px; font-size: 0.5rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; border-radius: 999px; }
-    .phone-flag.due { color: #1d4ed8; background: #eff6ff; }
-    .phone-flag.late { color: #b91c1c; background: #fee2e2; }
-
-    .mobile-features { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .mobile-features li strong { display: block; font-size: 1rem; color: var(--dt-ink); margin-bottom: 4px; }
-    .mobile-features li p { font-size: 0.9rem; color: var(--dt-ink-secondary); line-height: 1.55; margin: 0; }
-    .mobile-note { font-size: 0.9rem; color: var(--dt-ink-muted); margin-top: 24px; }
 
     .cta-signin { font-size: 0.95rem; color: var(--dt-ink-secondary); margin-top: 18px; }
     .cta-signin a { color: var(--dt-ink-secondary); text-decoration: underline; }
@@ -856,13 +779,7 @@ foreach (['operate', 'control', 'scale'] as $plan) {
 
     a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid var(--dt-blue-light); outline-offset: 2px; }
 
-    @media (max-width: 900px) {
-      .mobile-grid { grid-template-columns: 1fr; text-align: center; }
-      .mobile-features { text-align: left; }
-      .phone-frame { margin-bottom: 32px; }
-    }
     @media (max-width: 720px) {
-      .mobile-features { grid-template-columns: 1fr; }
       .feature-grid { grid-template-columns: 1fr; }
       .hero-actions .btn { width: 100%; justify-content: center; }
     }
@@ -953,168 +870,11 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     .ask-msg.ai strong { color: var(--dt-ink); }
     .ask-input { display: flex; align-items: center; gap: 8px; margin: 0 18px 16px; padding: 9px 12px; border: 1px solid var(--dt-border); border-radius: 10px; font-size: 0.74rem; color: var(--dt-ink-muted); background: #fafbfc; }
 
-    /* Open Dental: compact integration flow */
-    .pms { background: #fff; }
-    .pms-inner { max-width: 780px; margin: 0 auto; text-align: center; }
-    .pms-inner .lead { margin: 0 auto 40px; }
-    .pms-flow { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 0 auto 36px; max-width: 860px; }
-    .pms-flow-col { display: flex; flex-direction: column; gap: 12px; text-align: left; min-width: 200px; }
-    .pms-flow-label { font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dt-ink-muted); margin-bottom: 2px; }
-    .pms-flow-item { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--dt-border); border-radius: 12px; padding: 10px 12px; box-shadow: 0 4px 14px -8px rgba(0,0,0,0.08); }
-    .pms-flow-item strong { display: block; font-size: 0.8rem; color: var(--dt-ink); }
-    .pms-flow-item div span { display: block; font-size: 0.68rem; color: var(--dt-ink-muted); line-height: 1.35; }
-    .pms-ico { flex-shrink: 0; width: 30px; height: 30px; border-radius: 8px; background: var(--dt-pale); color: var(--dt-blue); display: inline-flex; align-items: center; justify-content: center; }
-    .pms-ico svg { width: 17px; height: 17px; }
-    .pms-ico-lg { width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 1px solid var(--dt-border); }
-    .pms-ico-lg img { width: 30px; height: auto; }
-    .pms-flow-arrow { color: var(--dt-blue); font-size: 1.4rem; flex-shrink: 0; }
-    .pms-flow-hub { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--dt-ink); color: #fff; border-radius: 16px; padding: 18px 22px; min-width: 150px; text-align: center; }
-    .pms-flow-hub strong { font-size: 0.95rem; }
-    .pms-flow-hub > span:not(.pms-ico) { font-size: 0.68rem; color: #cbd5e1; }
-    .pms-card { background: #fff; border: 1px solid var(--dt-border); border-radius: 14px; padding: 16px 18px; text-align: left; min-width: 230px; box-shadow: 0 4px 14px -8px rgba(0,0,0,0.08); }
-    .pms-card-label { font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dt-ink-muted); margin-bottom: 8px; }
-    .pms-card h4 { font-size: 0.9rem; font-weight: 700; color: var(--dt-ink); margin: 0 0 4px; }
-    .pms-card p { font-size: 0.74rem; color: var(--dt-ink-secondary); margin: 0; line-height: 1.5; }
-    .pms-arrow { color: var(--dt-blue); flex-shrink: 0; }
-    .pms-arrow svg { width: 30px; height: 30px; }
-    .pms-cards { display: flex; gap: 20px; justify-content: center; align-items: stretch; text-align: left; }
-    .pms-cards .pms-card { flex: 1 1 0; max-width: 340px; }
-    .pms-note { font-size: 0.78rem; color: var(--dt-ink-muted); margin: 22px 0 0; }
-    .pms-plan-note { font-size: 0.72rem; color: var(--dt-ink-secondary); margin: 6px 0 0; }
-
-    /* Languages */
-    .langs { background: var(--dt-cream); text-align: center; }
-    .langs .lead { margin: 0 auto 36px; }
-    .lang-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 760px; margin: 0 auto; }
-    .lang-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; background: #fff; border: 1px solid var(--dt-border); border-radius: 999px; font-size: 0.88rem; font-weight: 500; color: var(--dt-ink-secondary); }
-    .lang-flag { width: 22px; height: 22px; border-radius: 4px; overflow: hidden; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); }
-    .lang-flag svg { display: block; width: 100%; height: 100%; }
-    .lang-note { margin-top: 30px; font-size: 0.88rem; color: var(--dt-ink-muted); max-width: 620px; margin-left: auto; margin-right: auto; }
-
     @media (max-width: 900px) {
       .collab-grid, .ask-grid { grid-template-columns: 1fr; }
-      .pms-flow { flex-direction: column; gap: 14px; }
-      .pms-flow-col { min-width: 0; width: 100%; max-width: 340px; }
-      .pms-flow-arrow { transform: rotate(90deg); }
-      .pms-cards { flex-direction: column; }
-      .pms-cards .pms-card { max-width: 340px; margin: 0 auto; width: 100%; }
     }
     @media (max-width: 720px) {
       .collab-grid, .ask-grid { gap: 40px; }
-      .pms-card { min-width: 0; width: 100%; max-width: 340px; }
-    }
-
-    /* Mobile browser: dark product section */
-    .mobile-dark { background: var(--dt-ink); color: #fff; }
-    .mobile-dark .eyebrow { color: #60a5fa; }
-    .mobile-dark h2 { color: #fff; }
-    .mobile-dark .lead { color: rgba(255,255,255,0.75); margin: 0 0 24px 0; max-width: 420px; }
-    .mobile-showcase { display: grid; grid-template-columns: 0.42fr 0.58fr; gap: 60px; align-items: center; }
-    .mobile-copy .eyebrow { text-align: left; margin-bottom: 14px; }
-    .mobile-copy h2 { margin-bottom: 16px; }
-    .mobile-callouts { list-style: none; margin: 0 0 24px; padding: 0; }
-    .mobile-callouts li { position: relative; padding-left: 32px; margin-bottom: 16px; font-size: 0.95rem; color: rgba(255,255,255,0.78); line-height: 1.55; }
-    .mobile-callouts li strong { display: block; color: #fff; font-weight: 600; margin-bottom: 3px; }
-    .mobile-callouts li::before { content: ""; position: absolute; left: 0; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--dt-blue); }
-    .mobile-note { display: inline-flex; align-items: center; gap: 8px; font-size: 0.86rem; color: rgba(255,255,255,0.75); margin: 0; }
-    .mobile-note svg { width: 18px; height: 18px; color: #60a5fa; flex-shrink: 0; }
-    .mobile-phones { position: relative; min-height: 640px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, rgba(37,99,235,0.16) 0%, rgba(15,23,42,0) 65%); background-size: 520px 520px; background-repeat: no-repeat; background-position: center; }
-    .m-device { background: #fff; border: 14px solid #0f172a; border-radius: 42px; box-shadow: 0 28px 60px -12px rgba(0,0,0,0.5); overflow: hidden; position: relative; box-sizing: border-box; z-index: 2; }
-    .m-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 110px; height: 24px; background: #0f172a; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; z-index: 2; }
-    .m-screen { height: 100%; padding: 44px 14px 16px; display: flex; flex-direction: column; color: var(--dt-ink); overflow: hidden; box-sizing: border-box; }
-    .m-device-primary { width: 320px; height: 660px; z-index: 2; }
-    .m-device-secondary { width: 280px; height: 580px; position: absolute; right: -20px; bottom: 10px; z-index: 1; transform: rotate(2deg); }
-    .m-appbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid var(--dt-border); margin-bottom: 10px; font-size: 0.7rem; }
-    .m-appbar-left { display: flex; align-items: center; }
-    .m-appbar-logo { font-weight: 700; color: var(--dt-ink); font-size: 0.78rem; }
-    .m-appbar-right { display: flex; align-items: center; gap: 10px; }
-    .m-bell { width: 18px; height: 18px; color: var(--dt-ink-muted); display: flex; align-items: center; }
-    .m-bell svg { width: 100%; height: 100%; }
-    .m-appbar-practice { color: var(--dt-ink-muted); padding: 3px 8px; background: #f3f4f6; border-radius: 100px; font-size: 0.6rem; }
-    .m-searchbar { display: flex; align-items: center; gap: 8px; background: #f3f4f6; border-radius: 10px; padding: 6px 10px; margin-bottom: 10px; }
-    .m-searchbar input { flex: 1; border: none; background: transparent; font: inherit; font-size: 0.75rem; color: var(--dt-ink); outline: none; }
-    .m-searchbar input::placeholder { color: var(--dt-ink-muted); }
-    .m-search-icon, .m-filter-icon { width: 16px; height: 16px; color: var(--dt-ink-muted); display: flex; align-items: center; }
-    .m-kanban-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .m-kanban-nav select { flex: 1; border: 1px solid var(--dt-border); border-radius: 8px; padding: 6px 8px; background: #fff; font-size: 0.75rem; font-family: inherit; color: var(--dt-ink); }
-    .m-kanban-prev, .m-kanban-next { width: 26px; height: 26px; border: 1px solid var(--dt-border); background: #fff; border-radius: 8px; color: var(--dt-ink-muted); font-size: 1rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-    .m-kanban-next { color: var(--dt-blue); }
-    .m-kanban-prev:disabled { opacity: 0.45; }
-    .m-board { flex: 1; overflow: hidden; position: relative; }
-    .m-board-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .m-board-title { font-size: 0.75rem; font-weight: 700; color: var(--dt-ink); }
-    .m-board-count { font-size: 0.7rem; font-weight: 600; color: #fff; background: var(--dt-ink); padding: 1px 6px; border-radius: 100px; }
-    .m-board-cards { overflow: hidden; }
-    .m-case-card { background: #fff; border: 1px solid var(--dt-border); border-radius: 12px; padding: 10px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
-    .m-case-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
-    .m-case-top h4 { font-size: 0.78rem; font-weight: 700; color: var(--dt-ink); margin: 0 0 2px 0; }
-    .m-case-sub { display: block; font-size: 0.6rem; color: var(--dt-ink-muted); }
-    .m-case-details { display: flex; gap: 12px; font-size: 0.6rem; color: var(--dt-ink-secondary); margin-bottom: 4px; }
-    .m-case-details strong { color: var(--dt-ink); font-weight: 600; }
-    .m-case-appt { font-size: 0.6rem; color: var(--dt-ink-muted); padding-top: 4px; border-top: 1px dashed var(--dt-border); margin-top: 4px; }
-    .m-case-flag { display: inline-block; padding: 2px 5px; font-size: 0.5rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; border-radius: 100px; }
-    .m-case-flag.due { color: #1d4ed8; background: #eff6ff; }
-    .m-case-flag.late { color: #b91c1c; background: #fee2e2; }
-    .m-case-flag.appt { color: #7c3aed; background: #ede9fe; }
-    .m-case-flag.ready { color: #15803d; background: #dcfce7; }
-    .m-column-peek { position: absolute; right: -12px; top: 80px; bottom: 80px; width: 24px; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; }
-    .m-peek-col { width: 14px; height: 70%; background: linear-gradient(to bottom, rgba(243,244,246,0.9), rgba(229,231,235,0.6)); border-radius: 8px; box-shadow: -2px 0 6px rgba(0,0,0,0.05); }
-    .m-modal-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--dt-border); margin-bottom: 10px; }
-    .m-modal-title { font-weight: 700; color: var(--dt-ink); font-size: 0.8rem; }
-    .m-modal-back, .m-modal-actions { color: var(--dt-ink-muted); font-size: 1rem; }
-    .m-modal-tabs { display: flex; gap: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--dt-border); padding-bottom: 6px; }
-    .m-modal-tab { font-size: 0.7rem; font-weight: 600; color: var(--dt-ink-muted); padding: 4px 8px; border-radius: 6px; }
-    .m-modal-tab.active { color: var(--dt-ink); background: #f3f4f6; }
-    .m-section-nav { margin-bottom: 10px; }
-    .m-section-nav select { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--dt-border); background: #fff; font-size: 0.7rem; font-family: inherit; color: var(--dt-ink); }
-    .m-modal-summary { background: #f9fafb; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-    .m-modal-patient { font-size: 0.9rem; font-weight: 700; color: var(--dt-ink); margin-bottom: 2px; }
-    .m-modal-meta { font-size: 0.62rem; color: var(--dt-ink-muted); margin-bottom: 8px; }
-    .m-patient-status { display: inline-block; font-size: 0.55rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; border-radius: 100px; padding: 2px 5px; }
-    .m-patient-status.due { color: #1d4ed8; background: #eff6ff; }
-    .m-patient-status.appt { color: #7c3aed; background: #ede9fe; }
-    .m-patient-status.late { color: #b91c1c; background: #fee2e2; }
-    .m-patient-status.ready { color: #15803d; background: #dcfce7; }
-    .m-modal-body { flex: 1; overflow-y: auto; font-size: 0.7rem; }
-    .m-field-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #f3f4f6; }
-    .m-field-label { color: var(--dt-ink-muted); }
-    .m-field-value { font-weight: 500; color: var(--dt-ink); }
-    .m-detail-block { margin-top: 9px; }
-    .m-block-label { font-size: 0.62rem; color: var(--dt-ink-muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
-    .m-detail-block p { margin: 0 0 6px; color: var(--dt-ink-secondary); line-height: 1.4; }
-    .m-attachment-row { display: flex; align-items: center; justify-content: space-between; }
-    .m-attachment { display: inline-block; background: #eff6ff; color: #1e40af; font-size: 0.6rem; font-weight: 600; padding: 4px 8px; border-radius: 6px; }
-    .m-attachment-label { font-size: 0.6rem; color: var(--dt-ink-muted); }
-    .m-modal-footer { padding-top: 10px; border-top: 1px solid var(--dt-border); margin-top: auto; }
-    .m-save-btn { width: 100%; background: var(--dt-blue); color: #fff; border: none; border-radius: 10px; padding: 10px; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
-
-    @media (max-width: 1220px) {
-      .m-device-secondary { right: 10px; }
-    }
-    @media (max-width: 900px) {
-      .mobile-showcase { grid-template-columns: 1fr; text-align: center; }
-      .mobile-phones { min-height: 560px; margin-top: 48px; }
-      .m-device-secondary { right: auto; left: 52%; bottom: 10px; top: auto; transform: rotate(2deg); }
-      .m-device-primary { margin: 0 auto; }
-      .mobile-copy .lead { margin-left: auto; margin-right: auto; }
-      .mobile-callouts { text-align: left; max-width: 500px; margin-left: auto; margin-right: auto; }
-      .mobile-note { justify-content: center; }
-    }
-    @media (max-width: 720px) {
-      .m-device-secondary { display: none; }
-      .m-device-primary { width: 280px; height: 580px; }
-      .mobile-phones { min-height: auto; }
-    }
-    @media (max-width: 390px) {
-      .m-device-primary { width: 260px; height: 540px; }
-    }
-    @media (max-width: 360px) {
-      .m-device-primary { width: 240px; height: 500px; }
-      .m-case-card { padding: 8px; margin-bottom: 6px; }
-      .m-case-top h4 { font-size: 0.72rem; }
-      .m-case-sub { font-size: 0.55rem; }
-      .m-case-details { gap: 8px; font-size: 0.55rem; }
-      .m-case-flag { font-size: 0.45rem; padding: 2px 4px; }
     }
 
     /* Demo request modal */
@@ -1610,87 +1370,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       .ask-caret { display: none; }
       #askPause { display: none; }
     }
-    /* Security illustration */
-    .sec-illus { max-width: 480px; margin: 0 auto 28px; text-align: center; }
-    .sec-frame { position: relative; display: inline-block; padding: 16px; border: 2px dashed #0ea5a8; border-radius: 20px; }
-    .sec-case2 { background: #fff; border-radius: 14px; width: 300px; max-width: 100%; text-align: left; box-shadow: 0 16px 38px -12px rgba(0,0,0,0.4); }
-    .sec-case-head { background: #eef4fb; border-radius: 14px 14px 0 0; padding: 10px 16px; border-bottom: 1px solid #c7d3e6; }
-    .sec-case-head b { font-size: 0.82rem; color: #1e3a5f; }
-    .sec-case-head span { font-size: 0.66rem; color: #5c6b80; margin-left: 8px; }
-    .sec-items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px 14px; }
-    .sec-item { display: flex; align-items: center; gap: 8px; background: var(--dt-warm); border: 1px solid var(--dt-border); border-radius: 9px; padding: 9px 10px; }
-    .sec-item svg { width: 18px; height: 18px; color: #2563eb; flex-shrink: 0; }
-    .sec-item span { font-size: 0.68rem; font-weight: 600; color: #1e3a5f; line-height: 1.25; }
-    .sec-shield { position: absolute; top: -12px; right: -10px; width: 44px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.25)); }
-    .sec-shield svg { display: block; width: 100%; height: auto; }
-    .sec-conn { width: 0; height: 24px; margin: 0 auto; border-left: 2px dashed #0ea5a8; }
-    .sec-member { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.97); border-radius: 10px; padding: 8px 14px; box-shadow: 0 8px 20px -8px rgba(0,0,0,0.35); }
-    .sec-member-av { width: 26px; height: 26px; border-radius: 50%; background: #8b5cf6; color: #fff; font-size: 0.52rem; font-weight: 700; display: grid; place-items: center; }
-    .sec-member-info b { display: block; font-size: 0.66rem; color: #1e3a5f; }
-    .sec-member-info i { font-style: normal; font-size: 0.54rem; color: #5c6b80; }
-    .sec-member-check { font-size: 0.56rem; font-weight: 700; color: #0ea5a8; background: #e0f7f5; border-radius: 999px; padding: 2px 8px; }
-    .sec-proofs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
-    .sec-proof { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; }
-    .sec-proof svg { width: 18px; height: 18px; color: #93c5fd; flex-shrink: 0; }
-    .sec-proof b { font-weight: 600; color: #fff; white-space: nowrap; }
-    .sec-proof i { font-style: normal; color: rgba(255,255,255,0.55); font-size: 0.62rem; }
-    /* entrance: highlight items, draw frame, close lock - opacity/transform only */
-    .is-revealed .sec-i1 { animation: sec-hi 0.9s ease 0.8s both; }
-    .is-revealed .sec-i2 { animation: sec-hi 0.9s ease 1.5s both; }
-    .is-revealed .sec-i3 { animation: sec-hi 0.9s ease 2.2s both; }
-    .is-revealed .sec-i4 { animation: sec-hi 0.9s ease 2.9s both; }
-    @keyframes sec-hi { 0% { box-shadow: 0 0 0 0 rgba(14,165,168,0); } 40% { box-shadow: 0 0 0 4px rgba(14,165,168,0.35); border-color: #0ea5a8; } 100% { box-shadow: none; } }
-    .is-revealed .sec-frame { animation: sec-frame-in 0.9s ease 3.4s both; }
-    @keyframes sec-frame-in { from { box-shadow: 0 0 0 0 rgba(14,165,168,0); } 50% { box-shadow: 0 0 0 5px rgba(14,165,168,0.3); } to { box-shadow: none; } }
-    .is-revealed .sec-shield { animation: sec-lockpop 0.5s cubic-bezier(0.34,1.56,0.64,1) 4.1s both; }
-    @keyframes sec-lockpop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-    .is-revealed .sec-lockshackle { stroke-dasharray: 40; stroke-dashoffset: 40; animation: sec-shackle 0.5s ease 4.4s forwards; }
-    @keyframes sec-shackle { to { stroke-dashoffset: 0; } }
-    .is-revealed .sec-member, .is-revealed .sec-conn { animation: sec-mem 0.5s ease 4.9s both; }
-    @keyframes sec-mem { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    @media (max-width: 720px) {
-      .sec-illus { max-width: 340px; }
-      .sec-case2 { width: 100%; }
-      .sec-items { grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; }
-      .sec-item { padding: 7px 8px; }
-      .sec-item span { font-size: 0.62rem; }
-      .sec-proofs { gap: 8px 14px; }
-    }
-    @media (max-width: 400px) {
-      .sec-items { grid-template-columns: 1fr; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .is-revealed .sec-i1, .is-revealed .sec-i2, .is-revealed .sec-i3, .is-revealed .sec-i4,
-      .is-revealed .sec-frame, .is-revealed .sec-shield, .is-revealed .sec-lockshackle,
-      .is-revealed .sec-member, .is-revealed .sec-conn { animation: none !important; opacity: 1 !important; transform: none !important; }
-      .sec-lockshackle { stroke-dashoffset: 0 !important; }
-    }
-    /* Compare checklist panel */
-    .cmp-panel { margin: 40px 0 0; background: #fff; border: 1px solid var(--dt-border); border-radius: 18px; overflow: hidden; box-shadow: var(--dt-shadow); }
-    .cmp-head { display: grid; grid-template-columns: 1fr 165px; }
-    .cmp-h-q { padding: 16px 26px; font-size: 0.82rem; font-weight: 700; color: var(--dt-ink-secondary); }
-    .cmp-h-a { padding: 16px 18px; font-size: 0.86rem; font-weight: 800; color: var(--dt-blue); background: #eef4fb; border-left: 1px solid var(--dt-border); text-align: center; }
-    .cmp-row { display: grid; grid-template-columns: 1fr 165px; border-top: 1px solid var(--dt-border); }
-    .cmp-row:nth-child(even) { background: #fafcfe; }
-    .cmp-q { padding: 20px 26px; }
-    .cmp-q-text { display: block; font-size: 1.06rem; font-weight: 600; color: var(--dt-ink); line-height: 1.45; }
-    .cmp-q-sub { display: block; font-size: 0.94rem; color: var(--dt-ink-muted); margin-top: 6px; line-height: 1.5; max-width: 640px; }
-    .cmp-a { display: grid; place-items: center; background: #f4f9fe; border-left: 1px solid var(--dt-border); padding: 14px 10px; }
-    .cmp-check svg { width: 30px; height: 30px; }
-    .cmp-ck-circle { fill: #e0f7f5; stroke: #0ea5a8; stroke-width: 1.4; }
-    .cmp-ck-path { stroke: #0ea5a8; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 0; }
-    .is-revealed .cmp-ck-path { animation: cmp-draw 0.45s ease 0.15s; }
-    @keyframes cmp-draw { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
-    .cmp-note { padding: 12px 26px; font-size: 0.72rem; color: var(--dt-ink-muted); border-top: 1px solid var(--dt-border); }
-    .cmp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
-    @media (max-width: 620px) {
-      .cmp-head, .cmp-row { grid-template-columns: 1fr 84px; }
-      .cmp-h-a { font-size: 0.7rem; padding: 12px 8px; }
-      .cmp-q { padding: 13px 16px; }
-      .cmp-check svg { width: 26px; height: 26px; }
-    }
-    @media (prefers-reduced-motion: reduce) { .cmp-ck-path { stroke-dashoffset: 0 !important; animation: none !important; } }
-
     /* Overview video */
     .video-section { background: #fff; text-align: center; }
     .video-section .lead { margin-left: auto; margin-right: auto; }
@@ -1712,6 +1391,40 @@ foreach (['operate', 'control', 'scale'] as $plan) {
       .video-play { width: 60px; height: 60px; }
       .video-play svg { width: 24px; height: 24px; }
     }
+
+    /* Capabilities: consolidated practice essentials */
+    .capabilities { background: var(--dt-cream); text-align: center; }
+    .capabilities h2 { margin-bottom: 0; }
+    .cap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 44px; text-align: left; }
+    .cap-item { background: #fff; border: 1px solid var(--dt-border); border-radius: 16px; padding: 24px 22px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    .cap-icon { width: 42px; height: 42px; border-radius: 12px; background: var(--dt-pale); color: var(--dt-blue); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+    .cap-icon svg { width: 22px; height: 22px; }
+    .cap-item h3 { font-size: 1.02rem; font-weight: 700; color: var(--dt-ink); margin: 0 0 8px; }
+    .cap-item p { font-size: 0.88rem; color: var(--dt-ink-secondary); line-height: 1.55; margin: 0; }
+    .cap-link { display: inline-block; margin-top: 10px; font-size: 0.85rem; font-weight: 600; color: var(--dt-blue); text-decoration: none; }
+    .cap-link:hover { color: var(--dt-blue-light); text-decoration: underline; }
+    .cap-link:focus-visible { outline: 2px solid var(--dt-blue-light); outline-offset: 2px; border-radius: 4px; }
+    @media (max-width: 900px) {
+      .cap-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .cap-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Demo points: differentiators supporting the product demonstration */
+    .demo-points { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; margin: 44px auto 0; max-width: 1060px; text-align: left; }
+    .dp-item { display: flex; gap: 12px; align-items: flex-start; }
+    .dp-icon { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; background: var(--dt-pale); color: var(--dt-blue); display: inline-flex; align-items: center; justify-content: center; }
+    .dp-icon svg { width: 18px; height: 18px; }
+    .dp-item h3 { font-size: 0.92rem; font-weight: 700; color: var(--dt-ink); margin: 4px 0 5px; }
+    .dp-item p { font-size: 0.8rem; color: var(--dt-ink-secondary); line-height: 1.5; margin: 0; }
+    @media (max-width: 900px) {
+      .demo-points { grid-template-columns: 1fr 1fr; max-width: 640px; margin-left: auto; margin-right: auto; }
+    }
+    @media (max-width: 520px) {
+      .demo-points { grid-template-columns: 1fr; max-width: 420px; }
+    }
+
   </style>
 </head>
 <body>
@@ -2391,6 +2104,25 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <a href="<?= $signupUrl ?>" class="btn btn-primary"><?php echo t('marketing.video.cta'); ?></a>
       </div>
       <?php endif; ?>
+
+      <div class="demo-points" data-reveal>
+        <div class="dp-item">
+          <span class="dp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></span>
+          <div><h3><?php echo t('marketing.demo_points.p1_title'); ?></h3><p><?php echo t('marketing.demo_points.p1_body'); ?></p></div>
+        </div>
+        <div class="dp-item">
+          <span class="dp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+          <div><h3><?php echo t('marketing.demo_points.p2_title'); ?></h3><p><?php echo t('marketing.demo_points.p2_body'); ?></p></div>
+        </div>
+        <div class="dp-item">
+          <span class="dp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          <div><h3><?php echo t('marketing.demo_points.p3_title'); ?></h3><p><?php echo t('marketing.demo_points.p3_body'); ?></p></div>
+        </div>
+        <div class="dp-item">
+          <span class="dp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg></span>
+          <div><h3><?php echo t('marketing.demo_points.p4_title'); ?></h3><p><?php echo t('marketing.demo_points.p4_body'); ?></p></div>
+        </div>
+      </div>
       <p class="section-body" data-reveal>
         <?php
           $catUrl = $baseUrl . ($articleUrls['article_dental_case_tracking_software'] ?? 'dental-case-tracking-software');
@@ -2677,342 +2409,38 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     </div>
   </section>
 
-  <?php if ($showLandingPms): ?>
-  <section class="section pms">
+  <section class="section capabilities">
     <div class="container">
-      <div class="pms-inner" data-reveal>
-        <span class="eyebrow"><?php echo t('marketing.pms.eyebrow'); ?></span>
-        <h2><?php echo t('marketing.pms.title'); ?></h2>
-        <p class="lead"><?php echo t('marketing.pms.lead'); ?></p>
-        <div class="pms-flow" role="img" aria-label="<?php echo htmlspecialchars(t('marketing.pms.flow_aria')); ?>">
-          <div class="pms-flow-col">
-            <div class="pms-flow-label"><?php echo t('marketing.pms.col_sources'); ?></div>
-            <div class="pms-flow-item">
-              <span class="pms-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
-              <div><strong><?php echo t('marketing.pms.card_od_title'); ?></strong><span><?php echo t('marketing.pms.col_pms_sub'); ?></span></div>
-            </div>
-            <div class="pms-flow-item">
-              <span class="pms-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg></span>
-              <div><strong><?php echo t('marketing.pms.card_scan_title'); ?></strong><span><?php echo t('marketing.pms.col_scan_sub'); ?></span></div>
-            </div>
-            <div class="pms-flow-item">
-              <span class="pms-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
-              <div><strong><?php echo t('marketing.pms.col_scans_title'); ?></strong><span><?php echo t('marketing.pms.col_scans_sub'); ?></span></div>
-            </div>
-          </div>
-          <div class="pms-flow-arrow" aria-hidden="true">&rarr;</div>
-          <div class="pms-flow-hub">
-            <span class="pms-ico pms-ico-lg" aria-hidden="true"><img src="<?= htmlspecialchars(brandAssetUrl('logo_standard')) ?>" alt=""></span>
-            <strong>DentaTrak</strong>
-            <span><?php echo t('marketing.pms.hub_sub'); ?></span>
-          </div>
+      <h2 data-reveal><?php echo t('marketing.capabilities.title'); ?></h2>
+      <div class="cap-grid" data-reveal data-reveal-delay="100">
+        <div class="cap-item">
+          <span class="cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+          <h3><?php echo t('marketing.capabilities.c1_title'); ?></h3>
+          <p><?php echo t('marketing.capabilities.c1_body'); ?></p>
         </div>
-        <div class="pms-cards">
-          <div class="pms-card">
-            <div class="pms-card-label"><?php echo t('marketing.pms.card_od_cat'); ?></div>
-            <h4><?php echo t('marketing.pms.card_od_title'); ?></h4>
-            <p><?php echo t('marketing.pms.card_od_body'); ?></p>
-          </div>
-          <div class="pms-card">
-            <div class="pms-card-label"><?php echo t('marketing.pms.card_scan_cat'); ?></div>
-            <h4><?php echo t('marketing.pms.card_scan_title'); ?></h4>
-            <p><?php echo t('marketing.pms.card_scan_body'); ?></p>
-          </div>
+        <div class="cap-item">
+          <span class="cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+          <h3><?php echo t('marketing.capabilities.c2_title'); ?></h3>
+          <p><?php echo t('marketing.capabilities.c2_body'); ?></p>
+          <a href="<?= $hipaaUrl ?>" class="cap-link"><?php echo t('marketing.security_section.link'); ?> &rarr;</a>
         </div>
-        <p class="pms-note"><?php echo t('marketing.pms.more'); ?></p>
-        <p class="pms-plan-note"><?php echo t('marketing.pms.plan_note'); ?></p>
-      </div>
-    </div>
-  </section>
-  <?php endif; ?>
-
-  <section id="security" class="section security">
-    <div class="container">
-      <div class="security-intro" data-reveal>
-        <span class="eyebrow"><?php echo t('marketing.security_section.eyebrow'); ?></span>
-        <h2><?php echo t('marketing.security_section.title'); ?></h2>
-        <p class="lead"><?php echo t('marketing.security_section.lead'); ?></p>
-        <a href="<?= $hipaaUrl ?>" class="btn btn-secondary security-link"><?php echo t('marketing.security_section.link'); ?> &rarr;</a>
-      </div>
-
-      <div class="security-panel" data-reveal>
-        <div class="sec-illus" id="secIllus" aria-hidden="true">
-          <div class="sec-frame">
-            <div class="sec-case2">
-              <div class="sec-case-head"><b>DentaTrak Case</b><span>Hannah Lindqvist</span></div>
-              <div class="sec-items">
-                <div class="sec-item sec-i1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg><span><?php echo t('marketing.security_section.it_patient'); ?></span></div>
-                <div class="sec-item sec-i2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span><?php echo t('marketing.security_section.it_rx'); ?></span></div>
-                <div class="sec-item sec-i3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-9 9"/></svg><span><?php echo t('marketing.security_section.it_images'); ?></span></div>
-                <div class="sec-item sec-i4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span><?php echo t('marketing.security_section.it_chat'); ?></span></div>
-              </div>
-            </div>
-            <div class="sec-shield">
-              <svg viewBox="0 0 44 52"><path d="M22 3 L40 11 V26 C40 38 32 46 22 50 C12 46 4 38 4 26 V11 Z" fill="#eef4fb" stroke="#1e3a8a" stroke-width="2.4"/><rect x="13" y="24" width="18" height="14" rx="3" fill="#2563eb"/><path class="sec-lockshackle" d="M16 24 V19 a6 6 0 0 1 12 0 v5" fill="none" stroke="#1e3a8a" stroke-width="2.6" stroke-linecap="round"/><circle cx="22" cy="31" r="2.4" fill="#fff"/></svg>
-            </div>
-          </div>
-          <div class="sec-conn" aria-hidden="true"></div>
-          <div class="sec-member"><span class="sec-member-av">MC</span><span class="sec-member-info"><b>Maya Chen</b><i><?php echo t('marketing.security_section.member_role'); ?></i></span><span class="sec-member-check"><?php echo t('marketing.security_section.member_ok'); ?></span></div>
+        <div class="cap-item">
+          <span class="cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+          <h3><?php echo t('marketing.capabilities.c3_title'); ?></h3>
+          <p><?php echo t('marketing.capabilities.c3_body'); ?></p>
         </div>
-        <div class="sec-proofs">
-          <span class="sec-proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><b><?php echo t('marketing.security_section.proof1'); ?></b><i><?php echo t('marketing.security_section.proof1_sub'); ?></i></span>
-          <span class="sec-proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg><b><?php echo t('marketing.security_section.proof2'); ?></b><i><?php echo t('marketing.security_section.proof2_sub'); ?></i></span>
-          <span class="sec-proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg><b><?php echo t('marketing.security_section.proof3'); ?></b><i><?php echo t('marketing.security_section.proof3_sub'); ?></i></span>
-          <span class="sec-proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><b><?php echo t('marketing.security_section.proof4'); ?></b><i><?php echo t('marketing.security_section.proof4_sub'); ?></i></span>
-          <span class="sec-proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><b><?php echo t('marketing.security_section.proof5'); ?></b><i><?php echo t('marketing.security_section.proof5_sub'); ?></i></span>
-        </div>
-      </div>
-
-      <?php
-      $securityIcons = [
-        1 => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-        2 => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
-        3 => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-        4 => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
-        5 => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>',
-      ];
-      ?>
-      <div class="security-cards" data-reveal>
-        <?php for ($i = 1; $i <= 5; $i++) : ?>
-        <div class="security-card">
-          <div class="security-card-icon" aria-hidden="true"><?php echo $securityIcons[$i]; ?></div>
-          <h3><?php echo t('marketing.security_section.cards.' . $i . '_title'); ?></h3>
-          <p><?php echo t('marketing.security_section.cards.' . $i . '_body'); ?></p>
-        </div>
-        <?php endfor; ?>
-      </div>
-
-    </div>
-  </section>
-
-  <section id="mobile" class="section mobile-dark">
-    <div class="container">
-      <div class="mobile-showcase" data-reveal>
-        <div class="mobile-copy">
-          <span class="eyebrow"><?php echo t('marketing.mobile_section.eyebrow'); ?></span>
-          <h2><?php echo t('marketing.mobile_section.title'); ?></h2>
-          <p class="lead"><?php echo t('marketing.mobile_section.lead'); ?></p>
-          <ul class="mobile-callouts">
-            <?php for ($i = 1; $i <= 3; $i++) : ?>
-            <li>
-              <strong><?php echo t('marketing.mobile_section.features.' . $i . '_title'); ?></strong>
-              <?php echo t('marketing.mobile_section.features.' . $i . '_body'); ?>
-            </li>
-            <?php endfor; ?>
-          </ul>
-          <p class="mobile-note">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            <?php echo t('marketing.mobile_section.pill'); ?>
-          </p>
-        </div>
-        <div class="mobile-phones" aria-label="<?php echo htmlspecialchars(t('marketing.mock.phones_aria')); ?>">
-          <div class="m-device m-device-primary" role="img" aria-label="<?php echo htmlspecialchars(t('marketing.mock.kanban_aria')); ?>">
-            <div class="m-notch"></div>
-            <div class="m-screen">
-              <div class="m-appbar">
-                <div class="m-appbar-left">
-                  <span class="m-appbar-logo">DentaTrak</span>
-                </div>
-                <div class="m-appbar-right">
-                  <span class="m-bell" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                  </span>
-                  <span class="m-appbar-practice"><?php echo t('marketing.mock.demo_practice'); ?></span>
-                </div>
-              </div>
-              <div class="m-searchbar">
-                <span class="m-search-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                </span>
-                <input type="text" placeholder="<?php echo htmlspecialchars(t('marketing.mock.search_cases')); ?>" aria-label="<?php echo htmlspecialchars(t('marketing.mock.search_cases')); ?>">
-                <span class="m-filter-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
-                </span>
-              </div>
-              <div class="m-kanban-nav">
-                <button type="button" class="m-kanban-prev" aria-label="<?php echo htmlspecialchars(t('marketing.mock.prev_column')); ?>" disabled>&lsaquo;</button>
-                <select aria-label="<?php echo htmlspecialchars(t('marketing.mock.select_column')); ?>">
-                  <option><?php echo t('cases.status.originated'); ?></option>
-                  <option><?php echo t('cases.status.sent_to_external_lab'); ?></option>
-                </select>
-                <button type="button" class="m-kanban-next" aria-label="<?php echo htmlspecialchars(t('marketing.mock.next_column')); ?>">&rsaquo;</button>
-              </div>
-              <div class="m-board">
-                <div class="m-board-header">
-                  <span class="m-board-title"><?php echo t('cases.status.originated'); ?></span>
-                  <span class="m-board-count">4</span>
-                </div>
-                <div class="m-board-cards">
-                  <div class="m-case-card">
-                    <div class="m-case-top">
-                      <div>
-                        <h4>Hannah Lindqvist</h4>
-                        <span class="m-case-sub"><?php echo t('case_types.crown'); ?> &middot; Precision Dental Lab</span>
-                      </div>
-                      <span class="m-case-flag due"><?php echo t('marketing.mock.due_soon'); ?></span>
-                    </div>
-                    <div class="m-case-details">
-                      <span><strong><?php echo t('marketing.mock.due_label'); ?></strong> Mar 9</span>
-                      <span><strong><?php echo t('marketing.mock.assigned_label'); ?></strong> <?php echo t('marketing.mock.front_desk'); ?></span>
-                    </div>
-                    <div class="m-case-appt"><?php echo t('marketing.mock.appt_label'); ?> Mar 10</div>
-                  </div>
-                  <div class="m-case-card">
-                    <div class="m-case-top">
-                      <div>
-                        <h4>Justin Vance</h4>
-                        <span class="m-case-sub"><?php echo t('case_types.partial'); ?> &middot; SmileCraft Lab</span>
-                      </div>
-                      <span class="m-case-flag late"><?php echo t('marketing.mock.late'); ?></span>
-                    </div>
-                    <div class="m-case-details">
-                      <span><strong><?php echo t('marketing.mock.due_label'); ?></strong> Mar 16</span>
-                      <span><strong><?php echo t('marketing.mock.assigned_label'); ?></strong> <?php echo t('marketing.mock.back_office'); ?></span>
-                    </div>
-                  </div>
-                  <div class="m-case-card">
-                    <div class="m-case-top">
-                      <div>
-                        <h4>Sofia Patel</h4>
-                        <span class="m-case-sub"><?php echo t('case_types.veneer'); ?> &middot; <?php echo t('marketing.mock.design_team'); ?></span>
-                      </div>
-                      <span class="m-case-flag appt"><?php echo t('marketing.mock.appt_risk'); ?></span>
-                    </div>
-                    <div class="m-case-details">
-                      <span><strong><?php echo t('marketing.mock.due_label'); ?></strong> Mar 12</span>
-                      <span><strong><?php echo t('marketing.mock.assigned_label'); ?></strong> Dr. Verrillo</span>
-                    </div>
-                    <div class="m-case-appt"><?php echo t('marketing.mock.appt_label'); ?> Mar 14</div>
-                  </div>
-                  <div class="m-case-card">
-                    <div class="m-case-top">
-                      <div>
-                        <h4>Sarah Bennett</h4>
-                        <span class="m-case-sub"><?php echo t('case_types.bridge'); ?> &middot; ReadyMADE Lab</span>
-                      </div>
-                      <span class="m-case-flag ready"><?php echo t('marketing.mock.ready'); ?></span>
-                    </div>
-                    <div class="m-case-details">
-                      <span><strong><?php echo t('marketing.mock.due_label'); ?></strong> Mar 11</span>
-                      <span><strong><?php echo t('marketing.mock.assigned_label'); ?></strong> <?php echo t('marketing.mock.front_desk'); ?></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="m-column-peek" aria-hidden="true">
-                <div class="m-peek-col"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="m-device m-device-secondary" role="img" aria-label="<?php echo htmlspecialchars(t('marketing.mock.modal_aria')); ?>">
-            <div class="m-notch"></div>
-            <div class="m-screen">
-              <div class="m-modal-header">
-                <span class="m-modal-back" aria-hidden="true">&larr;</span>
-                <span class="m-modal-title"><?php echo t('marketing.mock.edit_case'); ?></span>
-                <span class="m-modal-actions" aria-hidden="true">&middot;&middot;&middot;</span>
-              </div>
-              <div class="m-modal-tabs">
-                <span class="m-modal-tab active"><?php echo t('marketing.mock.details'); ?></span>
-                <span class="m-modal-tab"><?php echo t('marketing.mock.comments'); ?></span>
-              </div>
-              <div class="m-section-nav">
-                <select aria-label="<?php echo htmlspecialchars(t('marketing.mock.jump_to_section')); ?>">
-                  <option><?php echo t('marketing.mock.jump_to_section'); ?></option>
-                </select>
-              </div>
-              <div class="m-modal-summary">
-                <div class="m-modal-patient">Sofia Patel</div>
-                <div class="m-modal-meta"><?php echo t('case_types.veneer'); ?> &middot; SmileCraft Lab</div>
-                <span class="m-patient-status appt"><?php echo t('marketing.mock.appt_risk'); ?></span>
-              </div>
-              <div class="m-modal-body">
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.dentist'); ?></span>
-                  <span class="m-field-value">Dr. Verrillo</span>
-                </div>
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.due'); ?></span>
-                  <span class="m-field-value">Mar 12</span>
-                </div>
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.assigned'); ?></span>
-                  <span class="m-field-value">Dr. Verrillo</span>
-                </div>
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.appt'); ?></span>
-                  <span class="m-field-value">Mar 14, 2:00 PM</span>
-                </div>
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.lab_ack'); ?></span>
-                  <span class="m-field-value"><?php echo t('marketing.mock.lab_ack_value'); ?></span>
-                </div>
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.promised'); ?></span>
-                  <span class="m-field-value">Mar 15</span>
-                </div>
-                <div class="m-field-row">
-                  <span class="m-field-label"><?php echo t('marketing.mock.shipment'); ?></span>
-                  <span class="m-field-value">Tracking #1Z999AA</span>
-                </div>
-                <div class="m-detail-block">
-                  <div class="m-block-label"><?php echo t('marketing.mock.notes'); ?></div>
-                  <p><?php echo t('marketing.mock.notes_body'); ?></p>
-                </div>
-                <div class="m-detail-block">
-                  <div class="m-block-label"><?php echo t('marketing.mock.attachments'); ?></div>
-                  <div class="m-attachment-row">
-                    <span class="m-attachment">scan_0314.stl</span>
-                    <span class="m-attachment-label"><?php echo t('marketing.mock.scan_3d'); ?></span>
-                  </div>
-                </div>
-              </div>
-              <div class="m-modal-footer">
-                <button type="button" class="m-save-btn"><?php echo t('marketing.mock.save_changes'); ?></button>
-              </div>
-            </div>
-          </div>
+        <div class="cap-item">
+          <span class="cap-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+          <h3><?php echo t('marketing.capabilities.c4_title'); ?></h3>
+          <p><?php echo t('marketing.capabilities.c4_body'); ?></p>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="section langs">
-    <div class="container" data-reveal>
-      <span class="eyebrow"><?php echo t('marketing.languages.eyebrow'); ?></span>
-      <h2><?php echo t('marketing.languages.title'); ?></h2>
-      <p class="lead"><?php echo t('marketing.languages.lead'); ?></p>
-      <div class="lang-grid">
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="480" fill="#fff"/><?php
-          for ($i = 0; $i < 13; $i++) { printf('<rect y="%.2f" width="640" height="37.5" fill="%s"/>', $i * 480 / 13, $i % 2 ? '#fff' : '#B22234'); }
-          echo '<rect width="255" height="259" fill="#3C3B6E"/>';
-          for ($row = 0; $row < 9; $row++) {
-              $count = $row % 2 ? 5 : 6;
-              $y = 22 + $row * 26.5;
-              $xStart = $row % 2 ? 36 : 20;
-              for ($col = 0; $col < $count; $col++) {
-                  $cx = $xStart + $col * 38; $cy = $y; $pts = [];
-                  for ($k = 0; $k < 10; $k++) {
-                      $a = -M_PI / 2 + $k * M_PI / 5;
-                      $r = $k % 2 ? 2.6 : 6.2;
-                      $pts[] = round($cx + $r * cos($a), 1) . ',' . round($cy + $r * sin($a), 1);
-                  }
-                  echo '<polygon points="' . implode(' ', $pts) . '" fill="#fff"/>';
-              }
-          }
-        ?></svg></span>English</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="160" fill="#000"/><rect y="160" width="640" height="160" fill="#DD0000"/><rect y="320" width="640" height="160" fill="#FFCE00"/></svg></span>Deutsch</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="160" fill="#AA151B"/><rect y="160" width="640" height="160" fill="#F1BF00"/><rect y="320" width="640" height="160" fill="#AA151B"/></svg></span>Espa&ntilde;ol</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="480" fill="#0055A4"/><rect x="200" y="120" width="240" height="240" fill="#fff"/><rect x="240" y="160" width="160" height="160" fill="#EF4135"/></svg></span>Fran&ccedil;ais</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="160" fill="#D80621"/><rect y="160" width="640" height="160" fill="#fff"/><rect y="320" width="640" height="160" fill="#003DA5"/><path d="M320 60l17 52h55l-44 32 17 52-45-33-45 33 17-52-44-32h55z" fill="#FFD700"/></svg></span>Fran&ccedil;ais (Canada)</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="160" fill="#009246"/><rect y="160" width="640" height="160" fill="#fff"/><rect y="320" width="640" height="160" fill="#CE2B37"/></svg></span>Italiano</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="480" fill="#009C3B"/><path d="M320 120l40 90 98 8-75 60 26 96-89-55-89 55 26-96-75-60 98-8z" fill="#FFDF00"/><circle cx="320" cy="240" r="80" fill="#002776"/></svg></span>Portugu&ecirc;s (Brasil)</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="320" fill="#fff"/><rect y="320" width="640" height="160" fill="#0039A6"/></svg></span>&#1056;&#1091;&#1089;&#1089;&#1082;&#1080;&#1081;</span>
-        <span class="lang-chip"><span class="lang-flag" aria-hidden="true"><svg viewBox="0 0 640 480"><rect width="640" height="320" fill="#fff"/><rect y="320" width="640" height="80" fill="#CD2E3A"/><rect y="400" width="640" height="80" fill="#0047A0"/><g fill="#111"><circle cx="120" cy="120" r="28"/><circle cx="200" cy="80" r="28"/><circle cx="280" cy="60" r="28"/><circle cx="360" cy="60" r="28"/><circle cx="440" cy="80" r="28"/><circle cx="520" cy="120" r="28"/></g></svg></span>&#54620;&#44397;&#50612;</span>
-      </div>
-    </div>
-  </section>
+
+
+
 
   <section class="section plan-features">
     <div class="container">
@@ -3156,33 +2584,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     </div>
   </section>
 
-  <section id="already-tracking" class="section compare">
-    <div class="container">
-      <h2 data-reveal><?php echo t('marketing.compare.title'); ?></h2>
-      <p class="lead" data-reveal><?php echo t('marketing.compare.lead'); ?></p>
-      <div class="cmp-panel" role="table" aria-label="<?php echo htmlspecialchars(t('marketing.compare.panel_aria')); ?>">
-        <div class="cmp-head" role="row">
-          <div class="cmp-h-q" role="columnheader"><?php echo t('marketing.compare.col_q'); ?></div>
-          <div class="cmp-h-a" role="columnheader"><?php echo t('marketing.compare.col_a'); ?></div>
-        </div>
-        <?php for ($i = 1; $i <= 6; $i++) : ?>
-        <div class="cmp-row" role="row" data-reveal data-reveal-stagger="<?php echo $i; ?>" data-reveal-delay="140">
-          <div class="cmp-q" role="cell">
-            <span class="cmp-q-text"><?php echo t('marketing.compare.r' . $i . 'q'); ?></span>
-            <span class="cmp-q-sub"><?php echo t('marketing.compare.r' . $i . 's'); ?></span>
-          </div>
-          <div class="cmp-a" role="cell">
-            <span class="cmp-check" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none"><circle class="cmp-ck-circle" cx="12" cy="12" r="11"/><path class="cmp-ck-path" d="M7 12.5l3.2 3.2L17 8.5"/></svg>
-            </span>
-            <span class="cmp-sr"><?php echo t('marketing.compare.sr_yes'); ?></span>
-          </div>
-        </div>
-        <?php endfor; ?>
-        <div class="cmp-note"><?php echo t('marketing.compare.note'); ?></div>
-      </div>
-    </div>
-  </section>
 
 <?php if ($showLandingTestimonials):
     require_once __DIR__ . '/api/survey-store.php';

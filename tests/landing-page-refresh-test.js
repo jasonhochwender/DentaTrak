@@ -27,13 +27,11 @@ const ok = (name, cond, extra = '') => {
 
   // --- Section order (DOM position of the actual sections) ---
   const orderIdx = await page.evaluate(() => {
-    const pick = sel => { const el = document.querySelector(sel); return el ? el.compareDocumentPosition : null; };
     const els = {
-      insights: [...document.querySelectorAll('section h2')].find(h => /insights/i.test(h.textContent))?.closest('section'),
-      pms: document.querySelector('section.pms'),
+      problem: document.getElementById('problem'),
+      howItWorks: document.getElementById('how-it-works'),
       founder: document.querySelector('section.founder'),
-      langs: document.querySelector('section.langs'),
-      compare: document.getElementById('already-tracking'),
+      capabilities: document.querySelector('section.capabilities'),
       planFeatures: document.querySelector('.plan-features'),
       pricing: document.getElementById('pricing'),
       finalCta: document.querySelector('.final-cta'),
@@ -42,17 +40,19 @@ const ok = (name, cond, extra = '') => {
     for (const [k, el] of Object.entries(els)) {
       pos[k] = el ? [...document.querySelectorAll('section')].indexOf(el.closest('section')) : -1;
     }
+    pos.removedPresent = !!(document.querySelector('section.pms') || document.querySelector('section.langs')
+      || document.getElementById('already-tracking') || document.getElementById('security')
+      || document.querySelector('section.mobile-dark'));
     return pos;
   });
   console.log('section order:', JSON.stringify(orderIdx));
-  // insights/pms sections are flag-gated (LANDING_SHOW_INSIGHTS / _PMS) and
-  // may be absent; only assert their relative order when both render.
-  ok('insights before integrations (when shown)', orderIdx.insights === -1 || orderIdx.pms === -1 || orderIdx.insights < orderIdx.pms, JSON.stringify(orderIdx));
-  ok('founder before integrations (when shown)', orderIdx.pms === -1 || (orderIdx.founder > -1 && orderIdx.founder < orderIdx.pms), JSON.stringify(orderIdx));
-  ok('integrations before languages (when shown)', orderIdx.pms === -1 || orderIdx.pms < orderIdx.langs, JSON.stringify(orderIdx));
-  ok('languages immediately before plan-features', orderIdx.langs > -1 && orderIdx.planFeatures === orderIdx.langs + 1, JSON.stringify(orderIdx));
+  ok('removed standalone sections absent', orderIdx.removedPresent === false, JSON.stringify(orderIdx));
+  ok('problem before how-it-works', orderIdx.problem > -1 && orderIdx.problem < orderIdx.howItWorks, JSON.stringify(orderIdx));
+  ok('how-it-works before founder', orderIdx.howItWorks > -1 && orderIdx.howItWorks < orderIdx.founder, JSON.stringify(orderIdx));
+  ok('founder before capabilities', orderIdx.founder > -1 && orderIdx.capabilities > -1 && orderIdx.founder < orderIdx.capabilities, JSON.stringify(orderIdx));
+  ok('capabilities immediately before plan-features', orderIdx.capabilities > -1 && orderIdx.planFeatures === orderIdx.capabilities + 1, JSON.stringify(orderIdx));
   ok('plan-features immediately before pricing', orderIdx.planFeatures > -1 && orderIdx.pricing === orderIdx.planFeatures + 1, JSON.stringify(orderIdx));
-  ok('comparison immediately before final CTA', orderIdx.compare > -1 && orderIdx.finalCta === orderIdx.compare + 1, JSON.stringify(orderIdx));
+  ok('pricing before final CTA', orderIdx.pricing > -1 && orderIdx.pricing < orderIdx.finalCta, JSON.stringify(orderIdx));
 
   const heroState = await page.evaluate(() => {
     const preview = document.querySelector('.hero .product-preview');
@@ -117,39 +117,39 @@ const ok = (name, cond, extra = '') => {
   ok('hero CTA uses signup intent', /[?&]signup=1/.test(heroState.ctaHref), heroState.ctaHref);
   ok('hero trial terms visible', /no credit card|90-day/i.test(heroState.terms), heroState.terms);
 
-  // --- Checkmarks visible without depending on reveal animation ---
-  const ck = await page.evaluate(() => {
-    const paths = [...document.querySelectorAll('.cmp-ck-path')];
-    return paths.map(p => {
-      const cs = getComputedStyle(p);
-      const r = p.getBoundingClientRect();
-      return { dash: cs.strokeDashoffset, stroke: cs.stroke, w: r.width, h: r.height };
-    });
-  });
-  const ckVisible = ck.filter(c => parseFloat(c.dash) === 0 && c.stroke !== 'none' && c.w > 2 && c.h > 2);
-  ok('all comparison checkmarks drawn & visible', ck.length === 6 && ckVisible.length === 6, JSON.stringify(ck.slice(0, 2)) + ` total=${ck.length} vis=${ckVisible.length}`);
-
-  // --- Integrations copy ---
-  const pmsText = await page.evaluate(() => {
-    const s = document.querySelector('section.pms');
-    return s ? s.textContent : '';
-  });
-  ok('integrations heading updated', /Works with your existing dental software/i.test(pmsText));
-  ok('scanner platforms named as roadmap', /Primescan \/ DS Core/i.test(pmsText) && /Medit Link/i.test(pmsText));
-  ok('Open Dental mentioned', /Open Dental/i.test(pmsText));
-  ok('no TRIOS/SHINING claims', !/TRIOS|SHINING 3D/i.test(pmsText));
-  ok('scanner availability qualified as in development', /in development/i.test(pmsText));
-
-  // --- Languages flags ---
-  const langInfo = await page.evaluate(() => {
-    const s = [...document.querySelectorAll('section')].find(x => /speaks your team/i.test(x.textContent));
+  // --- Consolidated capabilities section ---
+  const capInfo = await page.evaluate(() => {
+    const s = document.querySelector('section.capabilities');
     if (!s) return null;
-    const flags = s.querySelectorAll('.lang-flag, [class*="flag"], .lang-item svg, .lang-item img');
-    const items = s.querySelectorAll('.lang-item, .lang-chip, li');
-    return { flags: flags.length, items: items.length };
+    return {
+      text: s.textContent,
+      items: s.querySelectorAll('.cap-item').length,
+      icons: s.querySelectorAll('.cap-icon svg').length,
+      secLink: s.querySelector('a.cap-link') ? s.querySelector('a.cap-link').href : '',
+      heading: s.querySelector('h2') ? s.querySelector('h2').textContent.trim() : '',
+    };
   });
-  console.log('languages:', JSON.stringify(langInfo));
-  ok('language flag indicators present', langInfo && langInfo.flags >= 8, JSON.stringify(langInfo));
+  ok('capabilities section renders four blocks', capInfo && capInfo.items === 4, JSON.stringify(capInfo && { items: capInfo.items }));
+  ok('capabilities heading correct', capInfo && /Designed for your dental practice/i.test(capInfo.heading), capInfo && capInfo.heading);
+  ok('capabilities blocks have icons', capInfo && capInfo.icons === 4, 'icons=' + (capInfo && capInfo.icons));
+  ok('capabilities names Open Dental integration', capInfo && /Open Dental/i.test(capInfo.text));
+  ok('scanner availability qualified as in development', capInfo && /in development/i.test(capInfo.text));
+  ok('security link points to security page', capInfo && /\/security|hipaa/i.test(capInfo.secLink), capInfo && capInfo.secLink);
+  ok('multilingual support copy present', capInfo && /preferred language/i.test(capInfo.text));
+  ok('flexible access copy present', capInfo && /computer, tablet, or phone/i.test(capInfo.text));
+
+  // --- Demo differentiators in the product demonstration ---
+  const dpInfo = await page.evaluate(() => {
+    const strip = document.querySelector('.demo-points');
+    if (!strip) return null;
+    const items = [...strip.querySelectorAll('.dp-item')].map(i => i.textContent);
+    return { count: items.length, text: strip.textContent, items };
+  });
+  ok('demo-points strip renders four differentiators', dpInfo && dpInfo.count === 4, 'count=' + (dpInfo && dpInfo.count));
+  ok('demo-points covers appointment risk', dpInfo && /appointment.risk/i.test(dpInfo.text));
+  ok('demo-points covers lab acknowledgement/handoff', dpInfo && /acknowledged|handoff/i.test(dpInfo.text));
+  ok('demo-points covers case history', dpInfo && /status changes|whole case/i.test(dpInfo.text));
+  ok('demo-points lab comparison plan-qualified', dpInfo && /Control and Scale/i.test(dpInfo.text));
 
   // --- Plan features before pricing ---
   const pfBeforePricing = await page.evaluate(() => {
@@ -230,10 +230,9 @@ const ok = (name, cond, extra = '') => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(BASE + '/?lang=' + loc, { waitUntil: 'networkidle' });
     const txt = await page.evaluate(() => document.body.textContent);
-    const hasFlags = await page.evaluate(() => document.querySelectorAll('.lang-flag, [class*="flag"]').length);
-    ok(`${loc}: page renders + flags`, txt.length > 5000 && hasFlags >= 8, `len=${txt.length} flags=${hasFlags}`);
+    ok(`${loc}: page renders`, txt.length > 4000, `len=${txt.length}`);
     // no raw translation keys visible
-    ok(`${loc}: no raw marketing.* keys`, !/marketing\.(pms|insights_section|plan_features|languages)\./.test(txt));
+    ok(`${loc}: no raw marketing.* keys`, !/marketing\.(capabilities|demo_points|insights_section|plan_features)\./.test(txt));
   }
 
   ok('no JS errors overall', jsErrors.length === 0, jsErrors.slice(0, 5).join('; '));

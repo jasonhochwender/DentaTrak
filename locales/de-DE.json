@@ -4725,20 +4725,6 @@
             },
             "org_note": "Im Scale-Plan können autorisierte Nutzer Fälle aller ihrer Praxen an einem Ort sehen und Arbeitslast und Laborleistung der Praxen mit organisationsweiten Insights vergleichen."
         },
-        "mobile_section": {
-            "eyebrow": "Mobiler Browser",
-            "title": "Halten Sie Fälle in Bewegung, wo auch immer gearbeitet wird.",
-            "lead": "DentaTrak funktioniert im Browser Ihres Telefons, damit Ihr Team Fälle prüfen, Workflows aktualisieren, Dateien ansehen und auf Aktivitäten reagieren kann, auch fernab des Desktops.",
-            "pill": "Funktioniert in Ihrem Browser. Kein App-Download erforderlich.",
-            "features": {
-                "1_title": "Durch Ihren Workflow wischen",
-                "1_body": "Wechseln Sie zwischen Kanban-Spalten mit einer Wisch- oder Scrollbewegung und aktualisieren Sie den Status über das Kartenmenü.",
-                "2_title": "Vollständige Fälle öffnen und aktualisieren",
-                "2_body": "Sehen und bearbeiten Sie das vollständige Fallfenster mit Bereichsnavigation, Status, Zuweisungen und Notizen.",
-                "3_title": "Dateien, Benachrichtigungen und Insights ansehen",
-                "3_body": "Öffnen Sie Anhänge, prüfen Sie Benachrichtigungen und greifen Sie für berechtigte Benutzer auf Practice und Lab Insights zu."
-            }
-        },
         "demo": {
             "request_demo": "Walkthrough vereinbaren",
             "subject": "Anfrage für eine persönliche DentaTrak-Demo",
@@ -4847,40 +4833,7 @@
             "scanner_available": "Scan-Import aus Primescan / DS Core und Medit Link (in Entwicklung)"
         },
         "security_section": {
-            "eyebrow": "Sicherheit",
-            "title": "Ihre Falldaten. Zusammen und geschützt.",
-            "lead": "Halten Sie Patientendetails, Behandlungsanweisungen, Bilder und Laborgespräche mit dem Fall verbunden – mit Zugriff über Rollen und Berechtigungen.",
-            "link": "Sehen Sie, wie DentaTrak Ihre Daten schützt",
-            "cards": {
-                "1_title": "Rollenbasierter Zugriff auf Falldaten",
-                "1_body": "Serverseitige Prüfungen verifizieren Praxiszugehörigkeit und Fallberechtigungen, bevor geschützte Informationen ausgegeben werden. Eigentümer-, Admin- und Nutzerrollen, optionaler Nur-zugewiesen-Zugriff und sofortiger Entzug bestimmen, wer einen Fall öffnet, für Teammitglieder und eingeladene Labornutzer gleichermaßen.",
-                "2_title": "Zwei-Faktor-Authentifizierung",
-                "2_body": "Optionale Authenticator-App-Verifizierung ergänzt das Passwort um eine zweite Schutzschicht. Inaktive Sitzungen laufen automatisch ab, mit Vorwarnung.",
-                "3_title": "Privater Zugriff auf Anhänge",
-                "3_body": "Farbfotos, Scans und Dokumente bleiben in privatem Cloud-Speicher und öffnen nur über kurzlebige, autorisierte Links.",
-                "4_title": "PHI-Zugriffe werden protokolliert",
-                "4_body": "Das Öffnen eines Falls, das Drucken sowie das Herunterladen oder Exportieren patientenbezogener Dateien werden jeweils mit Benutzer und Zeitstempel protokolliert. Inhaber und Administratoren der Praxis prüfen diesen Bericht unter Einstellungen > Daten & Datenschutz und können ihn als CSV exportieren, ein separates Protokoll, unabhängig vom normalen Bearbeitungsverlauf eines Falls.",
-                "5_title": "Patientendaten bleiben aus Benachrichtigungen",
-                "5_body": "Benachrichtigungs-E-Mails vermeiden Patienten- und Falldetails. Teammitglieder melden sich an, um geschützte Informationen zu sehen und über Kommentare und @Erwähnungen zusammenzuarbeiten."
-            },
-            "fld_patient": "Patientendetails",
-            "fld_rx": "Laborzettel",
-            "member_role": "Behandlungskoordinatorin",
-            "member_ok": "Zugriff bestätigt",
-            "proof1": "Verschlüsselung",
-            "proof1_sub": "AES-256, bei Übertragung und Speicherung",
-            "proof2": "Zwei-Faktor-Authentifizierung",
-            "proof2_sub": "für Benutzerkonten",
-            "proof3": "Rollenbasierter Zugriff",
-            "proof3_sub": "nach Praxis und Fall",
-            "proof4": "Fallzugriffsprotokoll",
-            "proof4_sub": "protokollierte Aktivität",
-            "proof5": "Business Associate Agreement",
-            "proof5_sub": "für Praxen und Hosting",
-            "it_patient": "Patientendetails",
-            "it_rx": "Behandlungsanweisungen",
-            "it_images": "Bilder",
-            "it_chat": "Laborgespräche"
+            "link": "Sehen Sie, wie DentaTrak Ihre Daten schützt"
         },
         "resources": {
             "title": "Ressourcen zur Fallverfolgung in der Zahnmedizin | DentaTrak",
@@ -6995,52 +6948,6 @@
             "mock_a2": "Öffnen Sie die Einstellungen, wählen Sie Ihr Team und fügen Sie den Nutzer mit der Labor-Rolle hinzu. Er sieht nur, was seine Rolle erlaubt.",
             "mock_input": "Fragen Sie zu DentaTrak oder Ihren Fällen…"
         },
-        "pms": {
-            "eyebrow": "INTEGRATIONEN",
-            "title": "Funktioniert mit Ihrer bestehenden Dentalsoftware.",
-            "lead": "DentaTrak ergänzt die Systeme, die Ihre Praxis bereits nutzt. Verbinden Sie Open Dental noch heute, um erneute Dateneingabe zu reduzieren, während Terminplanung, Kartei und Abrechnung in Ihrer Praxisverwaltung bleiben. Der Scanner-Import wird für unterstützte intraorale Scannerplattformen entwickelt.",
-            "card_od_cat": "Praxisverwaltungssoftware",
-            "card_od_title": "Open Dental",
-            "card_od_body": "Unterstützte Laborfälle importieren und verknüpfte Informationen synchron halten. Die optionale Zwei-Wege-Synchronisation sendet Statusmeilensteine an den Open-Dental-Laborfall zurück.",
-            "card_scan_cat": "Intraoralscans",
-            "card_scan_title": "Scanner-Import",
-            "card_scan_body": "Die Importunterstützung für Primescan / DS Core und Medit Link befindet sich in Entwicklung. Der Workflow „Eingehende Scans“ ist dafür ausgelegt, Dateien in der Vorschau anzusehen und einen Fall zu erstellen oder sie einem bestehenden Fall hinzuzufügen.",
-            "more": "Wir arbeiten an weiteren Integrationen.",
-            "plan_note": "Open Dental ist in den Plänen Control und Scale enthalten. Scanner-Integrationen befinden sich in Entwicklung.",
-            "flow_aria": "Diagramm: Praxissoftware und geplanter Scanner-Import verbinden sich mit DentaTrak.",
-            "col_sources": "Ihre Werkzeuge",
-            "col_pms_sub": "Praxisverwaltung",
-            "col_scan_sub": "Intraorale Scanner",
-            "col_scans_title": "Weitere Integrationen",
-            "col_scans_sub": "Weitere Scanner und Praxissoftware in Entwicklung",
-            "hub_sub": "Fälle & Scans, organisiert"
-        },
-        "languages": {
-            "eyebrow": "Sprachen",
-            "title": "DentaTrak spricht die Sprache Ihres Teams.",
-            "lead": "Das Produkt ist durchgängig lokalisiert, einschließlich Workflows, Benachrichtigungen, Insights und Ask DentaTrak, damit jedes Teammitglied in der Sprache arbeiten kann, in der es denkt."
-        },
-        "compare": {
-            "title": "Verfolgen Sie Fälle schon anderswo?",
-            "lead": "Gehen Sie über Zuweisungen und Anhänge hinaus – mit Werkzeugen, die für dentale Fälle gebaut sind.",
-            "col_q": "Kann Ihr System…",
-            "col_a": "DentaTrak kann es.",
-            "r1q": "Fälle markieren, die Termine gefährden könnten?",
-            "r1s": "Sehen Sie, wenn ein Termin näher rückt und der Fall nicht geliefert wurde. Separate Indikatoren zeigen Terminrisiko, bald fällige und überfällige Fälle.",
-            "r2q": "Fallhistorie zeigen, um Verzögerungen zu untersuchen?",
-            "r2s": "Statusänderungen, Zuweisungen und Laborübergaben in der Fall-Timeline prüfen. Sehen Sie, was sich wann geändert hat, bevor Sie nachfragen.",
-            "r3q": "Laborübergaben und zugesagte Termine sichtbar halten?",
-            "r3s": "Sehen Sie, ob das Labor den Fall bestätigt, Informationen angefordert oder ihn angenommen hat. Der zugesagte Rückgabetermin bleibt mit dem Fall verbunden.",
-            "r4q": "Laborleistung ohne weitere Tabelle vergleichen?",
-            "r4s": "Durchlaufzeiten, Pünktlichkeit, Auslastung und laborzugeordnete Nacharbeiten vergleichen. Revisionen separat führen, damit Routineanpassungen nicht als Nacharbeit zählen.",
-            "note": "Laborvergleiche und Practice Insights sind in den Control- und Scale-Tarifen enthalten.",
-            "panel_aria": "DentaTrak-Funktionsliste",
-            "sr_yes": "Ja",
-            "r5q": "Fallgespräche und Dateien zusammenhalten?",
-            "r5s": "Notizen, Kommentare, Bilder und Anhänge am Fall halten. Berechtigte Teammitglieder und Labornutzer erhalten Zugriff auf dieselben Fallinformationen.",
-            "r6q": "Patienteninformationen schützen helfen?",
-            "r6s": "Zugriff über Rollen und Berechtigungen steuern, Anhänge privat speichern und Fallzugriffe protokollieren. Unterstützen Sie Ihre Anforderungen mit Zwei-Faktor-Authentifizierung und Business Associate Agreement."
-        },
         "plan_features": {
             "title": "Funktionsumfang",
             "lead": "Vergleichen Sie, was in jedem Tarif enthalten ist.",
@@ -7208,6 +7115,27 @@
         },
         "testimonials": {
             "heading": "Was Praxen über DentaTrak sagen"
+        },
+        "capabilities": {
+            "title": "Konzipiert für Ihre Zahnarztpraxis.",
+            "c1_title": "Verbundene Abläufe",
+            "c1_body": "Integrieren Sie Open Dental, um doppelte Dateneingaben zu reduzieren. Scanner-Import ist in Entwicklung.",
+            "c2_title": "Schutz von Patientendaten",
+            "c2_body": "Verschlüsselte Speicherung, Zugriffskontrollen, Audit-Protokollierung und eine Business Associate Agreement.",
+            "c3_title": "Flexibler Zugriff",
+            "c3_body": "Verwalten Sie Fälle von Ihrem Computer, Tablet oder Telefon.",
+            "c4_title": "Mehrsprachige Unterstützung",
+            "c4_body": "Teammitglieder können in ihrer bevorzugten Sprache arbeiten."
+        },
+        "demo_points": {
+            "p1_title": "Terminrisiken, markiert",
+            "p1_body": "Indikatoren für bald fällige, verspätete und termingefährdete Fälle zeigen, welche Fälle zuerst Aufmerksamkeit brauchen.",
+            "p2_title": "Laborübergaben bleiben sichtbar",
+            "p2_body": "Sehen Sie, ob das Labor einen Fall bestätigt hat, und behalten Sie den zugesagten Rückgabetermin mit dem Fall verbunden.",
+            "p3_title": "Die ganze Fallgeschichte",
+            "p3_body": "Statusänderungen, Dateien, Notizen und Unterhaltungen bleiben beim Fall.",
+            "p4_title": "Laborleistung im Vergleich",
+            "p4_body": "Durchlaufzeiten und Pünktlichkeitsraten je Labor — ganz ohne Tabellen. In den Control- und Scale-Tarifen enthalten."
         }
     },
     "shortcuts": {
