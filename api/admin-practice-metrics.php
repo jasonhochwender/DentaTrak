@@ -554,3 +554,78 @@ function apmIntegrationRollup(?array $providerStatuses, bool $entitled): array {
     elseif (!$connected) { $state = 'attention'; $label = 'Attention'; }
     return ['state' => $state, 'label' => $label, 'configured' => count($providerStatuses), 'connected' => $connected, 'issues' => $issues, 'warnings' => $warnings, 'provider_reasons' => $providerReasons];
 }
+/** Platform-directory integration health rollup; aggregate metadata only. */
+function adminIntegrationHealthSummary(array $statuses, bool $entitled): array {
+    $configured = 0;
+    $connected = 0;
+    $issues = 0;
+    $warnings = 0;
+    $providers = [];
+
+    foreach ($statuses as $provider => $status) {
+        if ($provider === '_default') continue;
+        $configured++;
+        $state = (string)($status['state'] ?? 'pending');
+        $sync = (string)($status['sync_status'] ?? 'unknown');
+        // Resolution-aware failure counting: a failed event that was later
+        // superseded by a successful processing of the same entity is
+        // recovered history, not an outstanding problem. Using the raw
+        // 30-day count here degraded every recovered practice for a month
+        // after the failure itself was already resolved.
+        $failed = array_key_exists('unresolved_failed_events', $status)
+            ? (int)$status['unresolved_failed_events']
+            : (int)($status['failed_events'] ?? 0);
+        $pendingReconcile = (int)($status['pending_reconciliations'] ?? 0);
+        $criticalAlerts = 0;
+        foreach (($status['open_alerts'] ?? []) as $alert) {
+            $severity = strtolower((string)($alert['severity'] ?? $alert['level'] ?? ''));
+            if ($severity === 'critical' || $severity === 'error') $criticalAlerts++;
+        }
+
+        $providerHealth = 'healthy';
+        if ($state === 'connected') $connected++;
+        if ($state === 'error' || $state === 'disabled' || in_array($sync, ['stopped', 'disconnected'], true) || $criticalAlerts > 0) {
+            $providerHealth = 'issue';
+            $issues++;
+        } elseif ($state === 'pending' || in_array($sync, ['degraded', 'unavailable', 'unknown'], true) || $failed > 0 || $pendingReconcile > 0) {
+            $providerHealth = 'degraded';
+            $warnings++;
+        }
+        $providers[$provider] = $providerHealth;
+    }
+
+    if (!$configured) {
+        return [
+            'state' => $entitled ? 'not_configured' : 'not_available_on_plan',
+            'label' => $entitled ? 'Not configured' : 'Not on plan',
+            'configured' => 0,
+            'connected' => 0,
+            'issues' => 0,
+            'warnings' => 0,
+            'providers' => [],
+        ];
+    }
+
+    $state = 'healthy';
+    $label = 'Healthy';
+    if ($issues > 0) {
+        $state = 'issue';
+        $label = $issues === 1 ? '1 issue' : $issues . ' issues';
+    } elseif ($warnings > 0) {
+        $state = 'degraded';
+        $label = 'Degraded';
+    } elseif ($connected === 0) {
+        $state = 'attention';
+        $label = 'Attention';
+    }
+
+    return [
+        'state' => $state,
+        'label' => $label,
+        'configured' => $configured,
+        'connected' => $connected,
+        'issues' => $issues,
+        'warnings' => $warnings,
+        'providers' => $providers,
+    ];
+}

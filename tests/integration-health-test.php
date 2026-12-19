@@ -563,6 +563,40 @@ try {
     $holds = IntegrationHealth::findPendingHolds($pdo, $conn, $canonical2, 0);
     ok('dismissed candidate does not re-hold the resync', count($holds) === 0);
 
+    // --- B6b: link to an ARCHIVED case succeeds and preserves archiving ---
+    // A manually-created case the office completed and archived before the
+    // integration activated is exactly the historical record a sparse
+    // upstream shell corresponds to. Refusing the link stranded such
+    // candidates permanently; linking binds the records without ever
+    // unarchiving the case.
+    $archCaseId = 'reconarch' . substr(bin2hex(random_bytes(8)), 0, 10);
+    $pdo->prepare("
+        INSERT INTO cases_cache (case_id, practice_id, patient_first_name, patient_last_name,
+            patient_dob, status, case_type, created_by_user_id, archived, created_at, updated_at)
+        VALUES (:id, :p, 'Archived', 'Person', '1971-03-17', 'In Progress', 'Crown', 99999, 0, NOW(), NOW())
+    ")->execute([':id' => $archCaseId, ':p' => $practiceId]);
+    $fixtureIds['cases'][] = $archCaseId;
+    $canonical3 = new CanonicalCase([
+        'externalCaseId' => '90004',
+        'patientFirstName' => 'Archived', 'patientLastName' => 'Person',
+        'patientDob' => '1971-03-17',
+    ]);
+    IntegrationHealth::findPendingHolds($pdo, $conn, $canonical3, 0);
+    $candId3 = (int)$pdo->query("SELECT id FROM integration_reconciliation_candidates WHERE connection_id={$cid} AND external_id='90004' AND status='pending' LIMIT 1")->fetchColumn();
+    ok('archived-case candidate held for review', $candId3 > 0);
+    // The office completes and archives the case before the candidate is
+    // resolved - the exact production deadlock shape (a historical record
+    // is still the correct link target).
+    $pdo->prepare("UPDATE cases_cache SET archived = 1, status = 'Delivered' WHERE case_id = :id")
+        ->execute([':id' => $archCaseId]);
+    $res = IntegrationHealth::resolveReconciliation($pdo, $conn, $candId3, 'link', 7);
+    ok('link to archived case succeeds', $res['success'] === true, json_encode($res));
+    $map = SyncEngine::findMapping($pdo, $cid, SyncEngine::ENTITY_CASE, '90004');
+    ok('archived link attaches the mapping', $map && $map['internal_id'] === $archCaseId);
+    $archRow = $pdo->query("SELECT archived, status FROM cases_cache WHERE case_id='{$archCaseId}'")->fetch(PDO::FETCH_ASSOC);
+    ok('linking never unarchives the case',
+        $archRow && (int)$archRow['archived'] === 1 && $archRow['status'] === 'Delivered');
+
     // --- B7: retry_failed_events ---
     $pdo->prepare("
         INSERT INTO integration_external_events

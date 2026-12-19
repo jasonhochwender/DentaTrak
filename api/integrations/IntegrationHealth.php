@@ -1067,8 +1067,16 @@ class IntegrationHealth {
             $caseId = (string)$cand['candidate_case_id'];
             // The case must still exist, belong to the practice, and be
             // unmapped - anything else is an admin-visible conflict.
+            // Archived cases are deliberately linkable: archiving is a
+            // workflow state (typically completed work), not absence. A
+            // manually-created case the office delivered and archived
+            // before the integration activated is exactly the historical
+            // record the upstream record corresponds to - refusing the
+            // link would strand the candidate forever or force a duplicate
+            // import. Linking never unarchives; sync writes converge into
+            // the archived case harmlessly.
             $check = $pdo->prepare("
-                SELECT 1 FROM cases_cache WHERE case_id = :id AND practice_id = :p AND archived = 0
+                SELECT 1 FROM cases_cache WHERE case_id = :id AND practice_id = :p
             ");
             $check->execute([':id' => $caseId, ':p' => (int)$connection['practice_id']]);
             if (!$check->fetchColumn()) {
