@@ -2,10 +2,11 @@
 /**
  * Integration health rollup regression test.
  *
- * The platform-directory health rollup must be resolution-aware: failed
- * events that were later superseded by successful processing of the same
- * entity are recovered history, not outstanding problems. A raw-count
- * reading degraded every recovered practice for a month after recovery.
+ * The live platform-directory display path (apmBatchIntegrationHealth ->
+ * apmIntegrationAssessment -> apmIntegrationRollup) must be resolution-aware:
+ * failed events later superseded by successful processing of the same entity
+ * are recovered history, not outstanding problems. Covers the assessment and
+ * rollup semantics that drive the "Needs attention" label.
  */
 
 require __DIR__ . '/../api/admin-practice-metrics.php';
@@ -18,57 +19,56 @@ function ok(string $name, bool $cond, string $ctx = ''): void {
     else { $failed++; echo "FAIL: {$name}" . ($ctx ? " ({$ctx})" : '') . "\n"; }
 }
 
-function statusWith(array $overrides): array {
+function liveStatus(array $overrides): array {
     return array_merge([
+        'provider' => 'open_dental',
         'state' => 'connected',
         'sync_status' => 'healthy',
-        'failed_events' => 0,
+        'critical_alert_count' => 0,
         'unresolved_failed_events' => 0,
+        'unresolved_failed_entities' => 0,
+        'resolved_failed_events' => 0,
         'pending_reconciliations' => 0,
-        'open_alerts' => [],
+        'open_alert_count' => 0,
     ], $overrides);
 }
 
-// Superseded failures (raw count high, unresolved zero) do not degrade.
-$out = adminIntegrationHealthSummary([
-    'open_dental' => statusWith(['failed_events' => 9, 'unresolved_failed_events' => 0]),
+// Superseded failures (resolved > 0, unresolved = 0) do not degrade.
+$a = apmIntegrationAssessment(liveStatus(['resolved_failed_events' => 9]));
+ok('superseded failures do not degrade', $a['severity'] === 'healthy', $a['severity']);
+
+// Genuinely unresolved failures degrade with an actionable reason.
+$a = apmIntegrationAssessment(liveStatus(['unresolved_failed_events' => 3, 'unresolved_failed_entities' => 2, 'resolved_failed_events' => 6]));
+ok('unresolved failures degrade', $a['severity'] === 'warning', $a['severity']);
+ok('reason mentions unresolved count', strpos($a['reason'], '3 failed event(s)') !== false, $a['reason']);
+ok('reason discloses resolved history', strpos($a['reason'], '6 other failed event(s)') !== false, $a['reason']);
+
+// Pending reconciliations degrade regardless of failure state.
+$a = apmIntegrationAssessment(liveStatus(['pending_reconciliations' => 2]));
+ok('pending reconciliations degrade', $a['severity'] === 'warning', $a['severity']);
+
+// Critical alerts are an issue and outrank warnings.
+$a = apmIntegrationAssessment(liveStatus(['critical_alert_count' => 1, 'pending_reconciliations' => 2]));
+ok('critical alerts are an issue', $a['severity'] === 'issue', $a['severity']);
+
+// Rollup: the Meng end-state shape - connected, nothing outstanding - is healthy.
+$out = apmIntegrationRollup(['open_dental' => liveStatus(['resolved_failed_events' => 9])], true);
+ok('recovered connection rolls up healthy', $out['state'] === 'healthy', $out['state'] . '/' . $out['label']);
+
+// Rollup: warnings produce the "Needs attention" label.
+$out = apmIntegrationRollup(['open_dental' => liveStatus(['pending_reconciliations' => 2])], true);
+ok('warnings produce Needs attention', $out['state'] === 'degraded' && $out['label'] === 'Needs attention', $out['state'] . '/' . $out['label']);
+
+// Rollup: issues outrank warnings across providers.
+$out = apmIntegrationRollup([
+    'open_dental' => liveStatus(['pending_reconciliations' => 1]),
+    'medit' => liveStatus(['critical_alert_count' => 1]),
 ], true);
-ok('superseded failures do not degrade health', $out['state'] === 'healthy', $out['state'] . '/' . $out['label']);
+ok('issues outrank warnings', $out['state'] === 'issue', $out['state']);
 
-// Genuinely unresolved failures still degrade.
-$out = adminIntegrationHealthSummary([
-    'open_dental' => statusWith(['failed_events' => 9, 'unresolved_failed_events' => 3]),
-], true);
-ok('unresolved failures degrade health', $out['state'] === 'degraded', $out['state']);
-
-// A single unresolved failure is enough.
-$out = adminIntegrationHealthSummary([
-    'open_dental' => statusWith(['failed_events' => 1, 'unresolved_failed_events' => 1]),
-], true);
-ok('one unresolved failure degrades', $out['state'] === 'degraded', $out['state']);
-
-// Legacy shape without the resolution key falls back to the raw count.
-$legacy = statusWith(['failed_events' => 4]);
-unset($legacy['unresolved_failed_events']);
-$out = adminIntegrationHealthSummary(['open_dental' => $legacy], true);
-ok('missing resolution key falls back to raw count', $out['state'] === 'degraded', $out['state']);
-
-// Pending reconciliations still degrade regardless of failures.
-$out = adminIntegrationHealthSummary([
-    'open_dental' => statusWith(['pending_reconciliations' => 2]),
-], true);
-ok('pending reconciliations degrade health', $out['state'] === 'degraded', $out['state']);
-
-// Critical alerts still escalate to issue.
-$out = adminIntegrationHealthSummary([
-    'open_dental' => statusWith(['open_alerts' => [['severity' => 'critical']]]),
-], true);
-ok('critical alerts are an issue', $out['state'] === 'issue', $out['state']);
-
-// Healthy baseline unaffected.
-$out = adminIntegrationHealthSummary(['open_dental' => statusWith([])], true);
-ok('clean connection is healthy', $out['state'] === 'healthy', $out['state']);
-ok('healthy provider rollup', ($out['providers']['open_dental'] ?? '') === 'healthy');
+// Untitled (non-Control) practices never display integration health.
+$out = apmIntegrationRollup(['open_dental' => liveStatus([])], false);
+ok('unentitled practices not on plan', $out['state'] === 'not_available_on_plan', $out['state']);
 
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);
