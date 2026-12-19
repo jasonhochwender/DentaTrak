@@ -516,6 +516,8 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
     }
 
     $assessment = apmIntegrationAssessment([
+        'connection_status' => $connectionRow['status'] ?? null,
+        'last_success_at' => $connectionRow['last_success_at'] ?? null,
         'provider' => $public['provider'] ?? ($connectionRow['provider'] ?? ''),
         'state' => $state,
         'sync_status' => $subscription['health_status'] ?? 'unknown',
@@ -568,11 +570,22 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
  * connection; this keyed map exposes scanner providers without credentials.
  */
 function buildAdminIntegrationStatuses($pdo, int $practiceId, array $connectionRows, bool $entitled): array {
+    $metrics = apmBatchIntegrationHealth($pdo, [$practiceId])[$practiceId] ?? [];
     $out = [];
     foreach ($connectionRows as $row) {
         $provider = (string)($row['provider'] ?? '');
         if ($provider === '') continue;
         $out[$provider] = buildAdminIntegrationStatus($pdo, $practiceId, $connectionRows, $entitled, $row);
+        if (isset($metrics[$provider])) {
+            $health = apmIntegrationRollup([$provider => $metrics[$provider]], $entitled);
+            $out[$provider]['health_label'] = $health['label'];
+            $assessment = $health['provider_reasons'][$provider] ?? null;
+            if ($assessment) {
+                $out[$provider]['health_reason'] = $assessment['reason'];
+                $out[$provider]['recommended_action'] = $assessment['action'];
+                $out[$provider]['assessment_severity'] = $assessment['severity'];
+            }
+        }
     }
     if (!$out) {
         $out['_default'] = buildAdminIntegrationStatus($pdo, $practiceId, [], $entitled);
@@ -935,6 +948,7 @@ function handleGetRequest($action) {
                 $practice['integration'] = [
                     'entitled' => $integrationEntitled,
                     'state' => $legacyIntegrationState,
+                    'health_label' => apmIntegrationRollup($primaryIntegration ? [$primaryIntegration] : [], $integrationEntitled)['label'],
                     'provider' => is_array($primaryIntegration) ? ($primaryIntegration['provider'] ?? null) : null,
                     'auto_updates_active' => $integrationEntitled && is_array($primaryIntegration)
                         && ($primaryIntegration['state'] ?? '') === 'connected'

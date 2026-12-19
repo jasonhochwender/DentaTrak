@@ -1398,7 +1398,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                             <option value="">All storage</option><option value="measured">Measured</option><option value="partial">Partial</option><option value="error">Error</option><option value="uncalculated">Uncalculated</option><option value="attention">Attention</option>
                         </select>
                         <select id="integrationFilter" class="practice-search" onchange="setDirectoryFilter('integration', this.value)" aria-label="Integration filter">
-                            <option value="">All integrations</option><option value="healthy">Healthy</option><option value="degraded">Degraded</option><option value="issue">Issues</option><option value="not_configured">Not configured</option><option value="not_available_on_plan">Not on plan</option>
+                            <option value="">All integrations</option><option value="healthy">Healthy</option><option value="degraded">Needs attention</option><option value="setup_incomplete">Setup incomplete</option><option value="disabled">Disabled</option><option value="issue">Issues</option><option value="not_configured">Not configured</option><option value="not_available_on_plan">Not on plan</option>
                         </select>
                         <select id="activityFilter" class="practice-search" onchange="setDirectoryFilter('activity', this.value)" aria-label="Activity filter">
                             <option value="">All activity</option><option value="active30">Active 30d</option><option value="inactive30">Inactive 30d+</option>
@@ -2404,7 +2404,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 const it = providers[provider] || {};
                 const conn = it.connection || {};
                 html += '<h4 style="margin:18px 0 10px;">' + escapeHtml(integrationProviderLabel(provider)) + '</h4><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">';
-                html += row('Connection state', it.state || conn.status || '—');
+                html += row('Integration health', it.health_label || it.state || conn.status || '—');
                 html += row('Included on plan', it.entitled ? 'Yes' : 'No');
                 html += row('Automatic updates', it.auto_updates_active ? 'Active' : 'Not active');
                 html += row('Remote sync health', it.sync_status || 'unknown');
@@ -2725,7 +2725,7 @@ $userEmail = $_SESSION['user_email'] ?? '';
                 html += '<h4 style="margin: 20px 0 12px; grid-column: 1 / -1;">Open Dental Integration</h4>' +
                     '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">';
                 html += row('Included on plan', integration.entitled ? 'Yes (Control/Scale)' : 'No');
-                html += row('Integration status', stateLabel);
+                html += row('Integration status', integration.health_label || stateLabel);
                 if (suspended) {
                     // Downgraded practice with a surviving connection: surface
                     // the preserved state so admins can see it was configured.

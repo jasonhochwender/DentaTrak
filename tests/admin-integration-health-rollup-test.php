@@ -33,6 +33,18 @@ function liveStatus(array $overrides): array {
     ], $overrides);
 }
 
+$pending = liveStatus(['state' => 'pending', 'sync_status' => 'unknown']);
+$out = apmIntegrationRollup([$pending], true);
+ok('unverified setup is neutral', $out['label'] === 'Setup incomplete' && !$out['warnings'] && !$out['issues'], $out['label']);
+foreach (['last_success_at' => '2026-12-01', 'cases_imported' => 1, 'open_alert_count' => 1, 'pending_reconciliations' => 1, 'unresolved_failed_events' => 1, 'connection_status' => 'reconnect_required'] as $key => $value) {
+    $out = apmIntegrationRollup([array_merge($pending, [$key => $value])], true);
+    ok($key . ' prevents incomplete classification', $out['label'] === 'Needs attention', $out['label']);
+}
+$out = apmIntegrationRollup([$pending, liveStatus(['critical_alert_count' => 1])], true);
+ok('critical issues outrank setup', $out['state'] === 'issue', $out['state']);
+$out = apmIntegrationRollup([liveStatus(['state' => 'disabled'])], true);
+ok('disabled stays disabled', $out['label'] === 'Disabled', $out['label']);
+
 // Superseded failures (resolved > 0, unresolved = 0) do not degrade.
 $a = apmIntegrationAssessment(liveStatus(['resolved_failed_events' => 9]));
 ok('superseded failures do not degrade', $a['severity'] === 'healthy', $a['severity']);

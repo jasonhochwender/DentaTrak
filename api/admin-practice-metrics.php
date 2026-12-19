@@ -549,9 +549,9 @@ function apmIntegrationAssessment(array $status): array {
 
     if ($critical > 0) return ['severity' => 'issue', 'reason' => $critical . ' critical integration alert(s) are open.', 'action' => 'Review the open alerts and resolve the underlying connection problem.'];
     if ($state === 'error') return ['severity' => 'issue', 'reason' => 'Connection verification is in an error state.', 'action' => 'Review the recorded error, correct configuration if needed, and run Test Connection.'];
-    if ($state === 'disabled') return ['severity' => 'issue', 'reason' => 'The integration is disabled.', 'action' => 'Re-enable and verify it only if the practice intends to use the integration.'];
+    if ($state === 'disabled' && !$openAlerts && !$unresolved && !$pendingReconcile) return ['severity' => 'disabled', 'reason' => 'The integration is disabled.', 'action' => 'Re-enable and verify it only if the practice intends to use the integration.'];
     if (in_array($sync, ['stopped', 'disconnected'], true)) return ['severity' => 'issue', 'reason' => 'Remote synchronization is ' . $sync . '.', 'action' => 'Run Test Connection and re-establish the remote subscription; do not merely clear historical counters.'];
-    if ($state === 'pending') return ['severity' => 'warning', 'reason' => 'Connection verification was never completed.', 'action' => 'Open the integration details and run Test Connection to finish or correct setup.'];
+
     if ($unresolved > 0) {
         $reason = $unresolved . ' failed event(s) in the last 30 days have not been superseded by a successful sync';
         if ($unresolvedEntities > 0) $reason .= ' across ' . $unresolvedEntities . ' entit' . ($unresolvedEntities === 1 ? 'y' : 'ies');
@@ -560,6 +560,16 @@ function apmIntegrationAssessment(array $status): array {
     }
     if ($pendingReconcile > 0) return ['severity' => 'warning', 'reason' => $pendingReconcile . ' reconciliation item(s) are awaiting review.', 'action' => 'Review the pending reconciliations in the integration details.'];
     if ($openAlerts > 0) return ['severity' => 'warning', 'reason' => $openAlerts . ' integration alert(s) are open.', 'action' => 'Review the open alerts in the integration details.'];
+    if ($state === 'pending') {
+        if (($status['connection_status'] ?? 'pending') === 'pending'
+            && in_array($sync, ['unknown', 'disabled'], true)
+            && empty($status['last_success_at']) && empty($status['last_case_write_at'])
+            && empty($status['cases_imported']) && empty($status['subscription_enabled'])
+            && empty($status['resolved_failed_events']) && empty($status['consecutive_failures'])) {
+            return ['severity' => 'setup_incomplete', 'reason' => 'Connection verification has not been completed.', 'action' => 'Finish setup and run Test Connection.'];
+        }
+        return ['severity' => 'warning', 'reason' => 'The connection requires verification.', 'action' => 'Review the connection and verify it again.'];
+    }
     $syncIsConcerning = in_array($sync, ['degraded', 'unavailable'], true) || ($sync === 'unknown' && ($provider === 'open_dental' || !empty($status['subscription_enabled'])));
     if ($syncIsConcerning) return ['severity' => 'warning', 'reason' => 'Remote synchronization health is ' . $sync . '.', 'action' => 'Run the existing non-destructive health check/Test Connection and confirm recent event flow.'];
     return ['severity' => 'healthy', 'reason' => 'Connected and currently healthy.', 'action' => 'No administrative action required.'];
@@ -573,17 +583,19 @@ function apmIntegrationRollup(?array $providerStatuses, bool $entitled): array {
     if (!$providerStatuses) {
         return ['state' => 'not_configured', 'label' => 'Not configured', 'configured' => 0, 'connected' => 0, 'issues' => 0, 'warnings' => 0, 'provider_reasons' => []];
     }
-    $issues = 0; $warnings = 0; $connected = 0; $providerReasons = [];
+    $issues = 0; $warnings = 0; $connected = 0; $incomplete = false; $providerReasons = [];
     foreach ($providerStatuses as $provider => $status) {
         if (($status['state'] ?? '') === 'connected') $connected++;
         $assessment = apmIntegrationAssessment($status);
         $providerReasons[$provider] = $assessment;
         if ($assessment['severity'] === 'issue') $issues++;
         elseif ($assessment['severity'] === 'warning') $warnings++;
+        elseif ($assessment['severity'] === 'setup_incomplete') $incomplete = true;
     }
     $state = 'healthy'; $label = 'Healthy';
     if ($issues) { $state = 'issue'; $label = $issues . ($issues === 1 ? ' issue' : ' issues'); }
     elseif ($warnings) { $state = 'degraded'; $label = 'Needs attention'; }
-    elseif (!$connected) { $state = 'attention'; $label = 'Attention'; }
+    elseif ($incomplete) { $state = 'setup_incomplete'; $label = 'Setup incomplete'; }
+    elseif (!$connected) { $state = 'disabled'; $label = 'Disabled'; }
     return ['state' => $state, 'label' => $label, 'configured' => count($providerStatuses), 'connected' => $connected, 'issues' => $issues, 'warnings' => $warnings, 'provider_reasons' => $providerReasons];
 }
