@@ -355,6 +355,38 @@ function apmBatchIntegrationFailureResolution(PDO $pdo, array $connectionIds): a
  * performs several per-connection queries. Detail screens lazy-load that full
  * projection only for the selected practice.
  */
+/**
+ * Registration-aware sync status from per-subscription health rows.
+ * Mirrors the canonical rule in IntegrationHealth::aggregateStatus: only
+ * subscriptions the connection itself registered drive operational health.
+ * Orphan remote watches (leftover prior registrations, third-party watches
+ * on the same key) are surfaced through the orphan alert, never through the
+ * sync status - otherwise a healthy connection with stopped orphans
+ * permanently misreports as "stopped" (observed on the internal demo
+ * practice, and reachable by any customer who re-registers).
+ *
+ * Returns null when no usable rows exist at all so the caller can apply
+ * its own fallbacks; 'unknown' when rows exist but none are registered.
+ */
+function apmSyncStatusFromHealthRows(?array $rows, array $registeredNums): ?string {
+    if (!$rows) return null;
+    $rank = ['stopped' => 5, 'disconnected' => 5, 'degraded' => 4, 'unavailable' => 3, 'disabled' => 3, 'unknown' => 2, 'healthy' => 1];
+    $best = null;
+    $bestRank = 0;
+    $sawRegistered = false;
+    foreach ($rows as $row) {
+        if ($registeredNums && !in_array((int)($row['subscription_num'] ?? 0), $registeredNums, true)) {
+            continue;
+        }
+        $sawRegistered = true;
+        $st = (string)($row['status'] ?? 'unknown');
+        $r = $rank[$st] ?? 2;
+        if ($r > $bestRank) { $bestRank = $r; $best = $st; }
+    }
+    if (!$sawRegistered) return 'unknown';
+    return $best ?? 'unknown';
+}
+
 function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
     $practiceIds = array_values(array_unique(array_map('intval', $practiceIds)));
     if (!$practiceIds || !apmTableExists($pdo, 'integration_connections')) return [];
@@ -394,12 +426,15 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
     }
     if (apmTableExists($pdo, 'integration_subscription_health')) {
         try {
-            $q = $pdo->prepare("SELECT connection_id, status, COUNT(*) AS n, MAX(last_delivery_at) AS last_delivery_at, MAX(last_check_ok_at) AS last_check_ok_at, SUM(consecutive_failures) AS consecutive_failures FROM integration_subscription_health WHERE connection_id IN ($cph) GROUP BY connection_id, status");
+            $q = $pdo->prepare("SELECT connection_id, subscription_num, watch_table, status, last_delivery_at, last_check_ok_at, consecutive_failures FROM integration_subscription_health WHERE connection_id IN ($cph)");
             $q->execute($connIds);
             foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 $cid = (int)$r['connection_id'];
-                if (!isset($healthRows[$cid])) $healthRows[$cid] = ['statuses' => [], 'last_delivery_at' => null, 'last_check_ok_at' => null, 'consecutive_failures' => 0];
-                $healthRows[$cid]['statuses'][(string)$r['status']] = (int)$r['n'];
+                if (!isset($healthRows[$cid])) $healthRows[$cid] = ['rows' => [], 'last_delivery_at' => null, 'last_check_ok_at' => null, 'consecutive_failures' => 0];
+                $healthRows[$cid]['rows'][] = [
+                    'subscription_num' => (int)$r['subscription_num'],
+                    'status'           => (string)$r['status'],
+                ];
                 foreach (['last_delivery_at', 'last_check_ok_at'] as $k) {
                     if (!empty($r[$k]) && (!$healthRows[$cid][$k] || $r[$k] > $healthRows[$cid][$k])) $healthRows[$cid][$k] = $r[$k];
                 }
@@ -445,7 +480,6 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
         } catch (Throwable $e) { /* optional */ }
     }
 
-    $rank = ['stopped' => 5, 'disconnected' => 5, 'degraded' => 4, 'unavailable' => 3, 'disabled' => 3, 'unknown' => 2, 'healthy' => 1];
     $out = [];
     foreach ($connections as $conn) {
         $pid = (int)$conn['practice_id'];
@@ -458,18 +492,17 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
         $stateMap = ['active' => 'connected', 'pending' => 'pending', 'error' => 'error', 'disabled' => 'disabled'];
         $state = $stateMap[$status] ?? 'pending';
 
-        $sync = 'unknown';
         $h = $healthRows[$cid] ?? null;
-        if ($h) {
-            $best = 'healthy';
-            $bestRank = 0;
-            foreach (($h['statuses'] ?? []) as $st => $n) {
-                $r = $rank[$st] ?? 2;
-                if ($r > $bestRank) { $bestRank = $r; $best = $st; }
-            }
-            $sync = $best;
-        } elseif (!empty($subscription) && empty($subscription['enabled'])) {
+        $registeredNums = array_filter([
+            (int)($subscription['subscription_num'] ?? 0),
+            (int)($subscription['deleted_subscription_num'] ?? 0),
+        ]);
+        $sync = apmSyncStatusFromHealthRows($h['rows'] ?? null, $registeredNums);
+        if ($sync === null && !empty($subscription) && empty($subscription['enabled'])) {
             $sync = 'disabled';
+        }
+        if ($sync === null) {
+            $sync = 'unknown';
         }
 
         $alertInfo = $alerts[$cid] ?? ['open' => 0, 'critical' => 0, 'last_seen_at' => null];

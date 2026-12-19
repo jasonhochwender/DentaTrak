@@ -70,5 +70,33 @@ ok('issues outrank warnings', $out['state'] === 'issue', $out['state']);
 $out = apmIntegrationRollup(['open_dental' => liveStatus([])], false);
 ok('unentitled practices not on plan', $out['state'] === 'not_available_on_plan', $out['state']);
 
+// Orphaned subscriptions never drive the sync status (conn-2 regression:
+// stopped leftovers from a prior registration misreported a healthy
+// connection as "stopped" for months).
+$rows = [
+    ['subscription_num' => 7, 'status' => 'stopped'],   // orphan from prior registration
+    ['subscription_num' => 8, 'status' => 'stopped'],   // orphan from prior registration
+    ['subscription_num' => 9, 'status' => 'healthy'],   // registered LabCase watch
+    ['subscription_num' => 10, 'status' => 'healthy'],  // registered LabCaseDeleted watch
+];
+$sync = apmSyncStatusFromHealthRows($rows, [9, 10]);
+ok('orphaned stopped rows do not stop sync', $sync === 'healthy', (string)$sync);
+
+// A stopped REGISTERED watch genuinely degrades.
+$sync = apmSyncStatusFromHealthRows($rows, [7, 8]);
+ok('registered stopped rows degrade', $sync === 'stopped', (string)$sync);
+
+// No rows at all: null so the caller applies fallbacks.
+$sync = apmSyncStatusFromHealthRows(null, [9, 10]);
+ok('no rows returns null fallback', $sync === null);
+
+// Rows exist but none registered: unknown, never "healthy".
+$sync = apmSyncStatusFromHealthRows([['subscription_num' => 7, 'status' => 'healthy']], [9, 10]);
+ok('unregistered-only rows are unknown', $sync === 'unknown', (string)$sync);
+
+// Empty registration config falls back to conservative worst-wins.
+$sync = apmSyncStatusFromHealthRows($rows, []);
+ok('empty registration is conservative', $sync === 'stopped', (string)$sync);
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);
