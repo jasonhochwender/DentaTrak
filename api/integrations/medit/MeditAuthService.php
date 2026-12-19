@@ -484,6 +484,7 @@ class MeditAuthService {
             'token_scope'       => $tokens['scope'],
             'token_type'        => $tokens['token_type'],
             'refresh_token_exp' => $tokens['refresh_token_exp'],
+            'unchanged_refresh_exp' => null,
             'environment'       => MeditConfig::environment(),
             'group_uuid'        => $identity['group_uuid'],
             'group_type'        => $identity['group_type'],
@@ -560,7 +561,7 @@ class MeditAuthService {
             $refreshExp = $this->refreshTokenExpiresAt($row);
             $due = ($expiresAt !== null && $expiresAt <= $accessCutoff)
                 || $refreshExp === null
-                || ($refreshExp !== null && $refreshExp <= $refreshCutoff);
+                || ($refreshExp <= $refreshCutoff && !$this->alreadyTriedDeadline($row, $refreshExp));
             if (!$due) {
                 $skipped++;
                 continue;
@@ -618,7 +619,8 @@ class MeditAuthService {
             // margins - an access token with plenty of life can still
             // ride on a refresh token about to die.
             $accessFresh = $expiresAt !== null && $expiresAt > time() + self::REFRESH_MARGIN_SECONDS;
-            $refreshFresh = $refreshExp !== null && $refreshExp > time() + self::REFRESH_TOKEN_MARGIN_SECONDS;
+            $refreshFresh = $refreshExp !== null && ($refreshExp > time() + self::REFRESH_TOKEN_MARGIN_SECONDS
+                || $this->alreadyTriedDeadline($connection, $refreshExp));
             if (!$force && $accessFresh && $refreshFresh) {
                 return; // a racing instance already rotated
             }
@@ -665,6 +667,8 @@ class MeditAuthService {
             // a new refresh token paired with stale expiry metadata (the
             // next rotation would then be mistimed). Retried locally
             // without re-calling upstream; the in-memory $tokens survive.
+            // A successful grant can renew access without extending authorization.
+            $unchanged = $refreshExp !== null && $tokens['refresh_token_exp'] === $refreshExp;
             $persisted = false;
             for ($attempt = 1; $attempt <= self::REFRESH_MAX_ATTEMPTS && !$persisted; $attempt++) {
                 try {
@@ -676,6 +680,7 @@ class MeditAuthService {
                             'token_expires_at'          => $tokens['expires_at'],
                             'token_scope'               => $tokens['scope'],
                             'refresh_token_exp'         => $tokens['refresh_token_exp'],
+                            'unchanged_refresh_exp'     => $unchanged ? $refreshExp : null,
                             'next_refresh_attempt_at'   => null,
                             'refresh_failure_count'     => 0,
                             'last_refresh_failure'      => null,
@@ -702,7 +707,9 @@ class MeditAuthService {
                 throw new MeditAuthException('persist_failed',
                     'Rotated tokens could not be persisted; the sweep will retry.', true);
             }
-            $this->resolveAuthAlerts($pdo, $connectionId);
+            if (!$unchanged) {
+                $this->resolveAuthAlerts($pdo, $connectionId);
+            }
             return;
         } finally {
             $release = $pdo->prepare("SELECT RELEASE_LOCK(:name)");
@@ -871,6 +878,13 @@ class MeditAuthService {
         }
         $exp = $config['refresh_token_exp'] ?? null;
         return is_numeric($exp) ? (int)$exp : null;
+    }
+
+    // Suppress only redundant proactive calls. Access renewal, 401 recovery
+    // and the final expiry check must still run.
+    private function alreadyTriedDeadline(array $connection, int $expiry): bool {
+        $config = json_decode((string)$connection['config_json'], true);
+        return $expiry > time() && ($config['unchanged_refresh_exp'] ?? null) === $expiry;
     }
 
     /** Sweep stand-down after a failed rotation (per-connection). */

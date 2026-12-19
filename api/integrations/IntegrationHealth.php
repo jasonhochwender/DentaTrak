@@ -223,13 +223,16 @@ class IntegrationHealth {
             IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_CONNECTION_ERROR, 'superseded');
             return ['outcome' => 'checked', 'state' => 'reconnect_required'];
         }
+        $unchanged = $provider === 'medit' && $refreshExp !== null
+            && ($cfg['unchanged_refresh_exp'] ?? null) === $refreshExp;
         if ($refreshExp !== null && $refreshExp <= $now + self::AUTH_EXPIRY_ALERT_SECONDS) {
             IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                 self::ALERT_AUTH_EXPIRING, IntegrationAlerts::SEVERITY_WARNING,
                 $label . ' authorization expiring',
                 'The ' . $label . ' refresh credential expires ' . gmdate('Y-m-d H:i:s', $refreshExp)
-                . ' UTC; rotation is being attempted automatically.',
-                'If rotation does not recover before expiry, reconnect the integration from Settings > Integrations.');
+                . ($unchanged ? ' UTC. Refreshing access did not extend this deadline.' : ' UTC; rotation is being attempted automatically.'),
+                $unchanged ? 'Reconnect Medit Link in Settings > Integrations before expiry to avoid a sync interruption.'
+                    : 'If rotation does not recover before expiry, reconnect the integration from Settings > Integrations.');
         } else {
             self::resolveWithRecovery($pdo, $connectionId, $practiceId,
                 self::ALERT_AUTH_EXPIRING,

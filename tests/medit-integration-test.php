@@ -380,12 +380,25 @@ try {
 
         $callsBefore = count($calls);
         pushToken($queue, 'proactive');
+        $deadline = time() + 7200;
+        $pdo->exec("UPDATE integration_connections SET config_json = JSON_SET(config_json,'$.refresh_token_exp',$deadline) WHERE id = $connId2");
+        $response = json_decode($queue[0]['body'], true);
+        $response['refresh_token_exp'] = $deadline;
+        $queue[0]['body'] = json_encode($response);
         $r = $service->refreshDueConnections($pdo);
         assertEquals(1, $r['refreshed'], 'sweep refreshes on refresh-token expiry even with fresh access token');
         assertTrue(strpos($calls[$callsBefore]['url'], 'grant_type=refresh_token') !== false, 'proactive pass used refresh grant');
         assertEquals('syn-refresh-proactive', IntegrationCredentials::get($pdo, $connId2, 'refresh_token'), 'proactive rotation persisted');
         $cfg2 = json_decode((string)$pdo->query("SELECT config_json FROM integration_connections WHERE id={$connId2}")->fetchColumn(), true);
         assertTrue(($cfg2['refresh_token_exp'] ?? 0) > time() + 3600, 'new refresh_token_exp persisted');
+        $beforeRepeat = count($calls);
+        $service->refreshDueConnections($pdo);
+        $service->refreshConnectionToken($pdo, $connId2);
+        assertEquals($beforeRepeat, count($calls), 'unchanged deadline skips sweep and lock recheck');
+        $pdo->exec("UPDATE integration_connections SET config_json = JSON_SET(config_json,'$.token_expires_at',UTC_TIMESTAMP()) WHERE id = $connId2");
+        pushToken($queue, 'access-renewal');
+        $service->refreshDueConnections($pdo);
+        assertEquals($beforeRepeat + 1, count($calls), 'access renewal still runs despite unchanged refresh deadline');
 
         // Missing refresh_token_exp metadata -> treated as due (establishes it).
         $pdo->prepare("UPDATE integration_connections SET config_json = JSON_REMOVE(config_json,'$.refresh_token_exp') WHERE id = :id")->execute([':id' => $connId2]);
