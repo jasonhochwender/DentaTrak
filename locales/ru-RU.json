@@ -7372,6 +7372,9 @@
         "scope_all": "Показаны все клиники: {count}"
     },
     "admin_nav": {
+        "architecture": "Архитектура",
+        "architecture_download": "Скачать HTML",
+        "architecture_sources": "Исходные файлы",
         "brand": "Администрирование",
         "nav_label": "Разделы администрирования",
         "overview": "Обзор",

@@ -7356,6 +7356,9 @@
         "scope_all": "Les {count} cliniques affichées"
     },
     "admin_nav": {
+        "architecture": "Architecture",
+        "architecture_download": "Télécharger le HTML",
+        "architecture_sources": "Fichiers sources",
         "brand": "Administration",
         "nav_label": "Sections d’administration",
         "overview": "Aperçu",

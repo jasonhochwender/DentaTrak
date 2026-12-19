@@ -7356,6 +7356,9 @@
         "scope_all": "전체 치과 {count}곳 표시 중"
     },
     "admin_nav": {
+        "architecture": "아키텍처",
+        "architecture_download": "HTML 다운로드",
+        "architecture_sources": "소스 파일",
         "brand": "관리",
         "nav_label": "관리 섹션",
         "overview": "개요",

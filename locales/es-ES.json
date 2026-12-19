@@ -7356,6 +7356,9 @@
         "scope_all": "Mostrando las {count} clínicas"
     },
     "admin_nav": {
+        "architecture": "Arquitectura",
+        "architecture_download": "Descargar HTML",
+        "architecture_sources": "Archivos fuente",
         "brand": "Administración",
         "nav_label": "Secciones de administración",
         "overview": "Resumen",

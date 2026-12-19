@@ -7406,6 +7406,9 @@
         "scope_all": "Showing all {count} practices"
     },
     "admin_nav": {
+        "architecture": "Architecture",
+        "architecture_download": "Download HTML",
+        "architecture_sources": "Source files",
         "brand": "Administration",
         "nav_label": "Administration sections",
         "overview": "Overview",

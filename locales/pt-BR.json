@@ -7356,6 +7356,9 @@
         "scope_all": "Mostrando todos os {count} consultórios"
     },
     "admin_nav": {
+        "architecture": "Arquitetura",
+        "architecture_download": "Baixar HTML",
+        "architecture_sources": "Arquivos de origem",
         "brand": "Administração",
         "nav_label": "Seções de administração",
         "overview": "Visão geral",

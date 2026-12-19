@@ -23,6 +23,7 @@ if (!function_exists('paAdminSections')) {
         $sections = [
             'overview' => ['platform-admin.php', 'admin_nav.overview'],
             'practices' => ['admin-practices.php', 'admin_nav.practices'],
+            'architecture' => ['admin-architecture.php', 'admin_nav.architecture'],
             'ai' => ['dev-ask-usage.php', 'admin_nav.ai_analytics'],
             'announcements' => ['admin-announcements.php', 'admin_nav.announcements'],
             

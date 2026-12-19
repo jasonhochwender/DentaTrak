@@ -7356,6 +7356,9 @@
         "scope_all": "Tutti i {count} studi mostrati"
     },
     "admin_nav": {
+        "architecture": "Architettura",
+        "architecture_download": "Scarica HTML",
+        "architecture_sources": "File sorgente",
         "brand": "Amministrazione",
         "nav_label": "Sezioni di amministrazione",
         "overview": "Panoramica",

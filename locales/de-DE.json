@@ -7356,6 +7356,9 @@
         "scope_all": "Alle {count} Praxen werden angezeigt"
     },
     "admin_nav": {
+        "architecture": "Architektur",
+        "architecture_download": "HTML herunterladen",
+        "architecture_sources": "Quelldateien",
         "brand": "Verwaltung",
         "nav_label": "Verwaltungsbereiche",
         "overview": "Übersicht",
