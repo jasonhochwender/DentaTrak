@@ -227,13 +227,18 @@ foreach ($byCase as $key => $caseRows) {
                 }
             } else {
                 // dentist_name with present upstream divergence: same-provider
-                // format variants are preserved locally (no write); genuine
-                // provider differences write through with a supersession audit.
-                if ($authored && samePersonNameVariant($loc, $up)) {
+                // format variants and intentional overrides against a static
+                // upstream value are preserved locally; only upstream-originated
+                // change writes through (with supersession audit). The backlog
+                // predates the provenance baseline, which fails closed toward
+                // preserving authored content - matching the sync rule.
+                if (!$authored) {
+                    $pred = 'upstream_applied (write-through)';
+                    $stats['case_writes']++;
+                } elseif (samePersonNameVariant($loc, $up)) {
                     $pred = 'same_entity_format_variant (local formatting preserved)';
                 } else {
-                    $pred = $authored ? 'upstream_authoritative (write-through; local superseded with audit)' : 'upstream_applied (write-through)';
-                    $stats['case_writes']++;
+                    $pred = 'local_authoritative (intentional override; upstream static or unproven)';
                 }
             }
             $stats['predictions'][$pred] = ($stats['predictions'][$pred] ?? 0) + 1;

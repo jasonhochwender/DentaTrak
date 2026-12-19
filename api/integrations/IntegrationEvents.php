@@ -1067,24 +1067,31 @@ class IntegrationEvents {
             }
         }
 
-        // ---- dentist_name: upstream-owned, keep-on-absent -----------------
-        // The upstream value is the ordering provider on the lab case - the
-        // operative document - composed as "FName LName" from the provider
-        // record. Divergence resolves deterministically:
+        // ---- dentist_name: change-aware ownership, keep-on-absent ---------
+        // The upstream value is the ordering provider on the lab case,
+        // composed as "FName LName" from the provider record. Non-authored
+        // local values track upstream by default. Once a user has authored
+        // the field, the divergence origin decides deterministically:
         //   - same provider in different formatting (conservative
-        //     normalization match: honorifics/credentials/order/case only):
-        //     the local display preference is respected literally and the
-        //     row closes without any write. The resolution is shape-
-        //     fingerprinted, so a genuine upstream reassignment is a new
-        //     divergence shape that re-evaluates through this rule.
-        //   - a substantively different provider: the upstream assignment
-        //     is authoritative exactly like the appointment - legitimate
-        //     rescheduling/reassignment synchronizes. The superseded local
-        //     value is preserved encrypted in the case audit trail, so
-        //     nothing intentional is ever lost. Partial name overlap is
-        //     uncertainty, never same-person evidence.
+        //     normalization match: honorifics/credentials/order/case only -
+        //     partial overlap is uncertainty, never evidence): cosmetic,
+        //     the local display preference is kept literally, no write.
+        //   - upstream provider value CHANGED since the previous event
+        //     (provenance-tracked baseline): the divergence is upstream-
+        //     originated - a legitimate reassignment or provider rename -
+        //     and synchronizes through even over authored content, with the
+        //     superseded value preserved encrypted in the case audit.
+        //   - upstream static (or no baseline yet - fail closed toward
+        //     preserving authored content): the local edit is the sole
+        //     divergence source, an intentional display override that is
+        //     respected. Never written, never escalated - an office
+        //     normalizing how a provider's name displays is not a
+        //     discrepancy. If upstream later changes, the override's
+        //     subject is gone and the new assignment flows.
         $column = 'dentist_name';
         $cur = $currentValues[$column];
+        $upDentistHash = hash('sha256', (string)(self::semanticText($normalizeUp($canonical->providerName)) ?? ''));
+        $provenanceExtras['upstream_provider_hash'] = $upDentistHash;
         if (empty($cur['skip'])) {
             $curVal = $cur['value'];
             $newVal = $normalizeUp($canonical->providerName);
@@ -1093,11 +1100,22 @@ class IntegrationEvents {
                     $resolveConverged($column, $newVal, $curVal);
                 } else {
                     $manual = $authorship($column);
+                    $priorDentistHash = $priorMeta['upstream_provider_hash'] ?? null;
+                    $upstreamChanged = $priorDentistHash !== null && !hash_equals((string)$priorDentistHash, $upDentistHash);
                     if ($manual !== null && samePersonNameVariant($curVal, $newVal)) {
                         // Cosmetic variant of the same provider: keep the
                         // local formatting, close any open row durably.
                         $closeOpenWithRule($column, 'same_entity_format_variant',
                             'Local and upstream values denote the same provider in different formatting; local display preference preserved.',
+                            $newVal, $curVal, $manual);
+                    } elseif ($manual !== null && !$upstreamChanged) {
+                        // Intentional local display override against a static
+                        // upstream value: respected literally, never a
+                        // conflict. A missing baseline fails closed the same
+                        // way - authored content is never overwritten without
+                        // positive evidence that upstream moved.
+                        $closeOpenWithRule($column, 'local_authoritative',
+                            'Upstream provider value unchanged; intentional local display value preserved.',
                             $newVal, $curVal, $manual);
                     } else {
                         if ($manual !== null && $curVal !== null) {
@@ -1107,7 +1125,7 @@ class IntegrationEvents {
                         $closeOpenWithRule($column,
                             $manual !== null ? 'upstream_authoritative' : 'upstream_applied',
                             $manual !== null
-                                ? 'Open Dental is authoritative for provider assignment; superseded local value preserved in case audit.'
+                                ? 'Upstream provider assignment changed; superseded local value preserved in case audit.'
                                 : 'Non-authored local value updated from upstream.',
                             $newVal, $curVal, $manual ?? []);
                     }

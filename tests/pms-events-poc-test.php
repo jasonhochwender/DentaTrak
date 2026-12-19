@@ -617,41 +617,65 @@ $fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WH
 assertEquals('ownership: appointment supersession auto-resolved', 'resolved', $fc['status'] ?? null);
 assertEquals('ownership: appointment resolution is upstream_authoritative', 'upstream_authoritative', $fc['resolution'] ?? null);
 
-// -- dentist_name: substantive divergence writes through with audit ---------
-// The upstream provider assignment is authoritative exactly like the
-// appointment. An authored local value naming a genuinely different provider
-// is superseded: upstream writes through, the local value is preserved
-// encrypted in the case audit trail, and the deterministic resolution is
-// recorded. No support queue, no permanent conflict.
+// -- dentist_name: intentional override against static upstream --------------
+// First a baseline-establishing event: upstream Greg House is constant, so
+// the provenance baseline records it. The NEXT event with the same upstream
+// value then evaluates divergence origin correctly - upstream static, so the
+// user's edit is the sole divergence source: an intentional display override
+// that is respected literally. No write, no review queue - a legacy open row
+// closes as local_authoritative.
 $mockProvider = ['ProvNum' => 2, 'FName' => 'Greg', 'LName' => 'House'];
+$mockLabCase['ProvNum'] = 2;
+$mockLabCase['DateTStamp'] = '2026-02-06 12:00:00';
+$ownBase = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-base', '2026-02-06 12:00:00');
+IntegrationEvents::processEvent($pdo, $ownBase['id']);
+// The baseline event itself writes through: the upstream value differs from
+// the earlier baseline (or none), which is the correct conservative read for
+// a first-seen value. Restore the authored override for the actual test.
+$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('Dr Local Choice')) . " WHERE case_id='{$updCaseId}'");
 $mockLabCase['DateTStamp'] = '2026-02-07 00:00:00';
+$pdo->prepare("INSERT INTO integration_field_conflicts (connection_id, practice_id, case_id, external_id, field_name, first_seen_event_id, last_seen_event_id, status) VALUES (:conn, :prac, :case, '226', 'dentist_name', 0, 0, 'open')")
+    ->execute([':conn' => $connId, ':prac' => $practiceId, ':case' => $updCaseId]);
 $own3 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-1', '2026-02-07 00:00:00');
 $res = IntegrationEvents::processEvent($pdo, $own3['id']);
 $case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: different-provider upstream writes through', 'Greg House', PIIEncryption::decrypt($case['dentist_name']));
+assertEquals('ownership: intentional override preserved against static upstream', 'Dr Local Choice', PIIEncryption::decrypt($case['dentist_name']));
+$fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: legacy dentist row auto-resolved', 'resolved', $fc['status'] ?? null);
+assertEquals('ownership: override resolution is local_authoritative', 'local_authoritative', $fc['resolution'] ?? null);
+
+// -- dentist_name: upstream-originated change writes through with audit ------
+// A reassignment upstream (the provider value differs from the provenance
+// baseline) is a legitimate update: it synchronizes even over authored
+// content, and the superseded value is preserved encrypted in the audit.
+$mockProvider = ['ProvNum' => 3, 'FName' => 'John', 'LName' => 'Wilson'];
+$mockLabCase['ProvNum'] = 3;
+$mockLabCase['DateTStamp'] = '2026-02-07 06:00:00';
+$own3b = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-1b', '2026-02-07 06:00:00');
+IntegrationEvents::processEvent($pdo, $own3b['id']);
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: upstream reassignment writes through', 'John Wilson', PIIEncryption::decrypt($case['dentist_name']));
 $dentAct = $pdo->query("SELECT meta_json FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='case_updated' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $dentMeta = json_decode($dentAct['meta_json'] ?? '{}', true);
 $supersededDentist = $dentMeta['superseded_local_encrypted']['dentistName'] ?? null;
 assertEquals('ownership: superseded dentist preserved in audit', 'Dr Local Choice', $supersededDentist !== null ? PIIEncryption::decrypt($supersededDentist) : null);
-// No open conflict may exist for this shape - nothing queues for review.
 $fc = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name' AND status='open'")->fetch(PDO::FETCH_ASSOC);
 assertTrue('ownership: no open dentist conflict for substantive divergence', $fc === false);
 
 // -- dentist_name: same-provider format variant is respected -----------------
 // An authored local value that is the SAME provider in different formatting
-// (honorifics/credentials/order only) is not overwritten: the divergence is
-// cosmetic, the local display preference wins literally, and any open row
-// closes durably. Partial overlap (nicknames, dropped middle names) is NOT
-// same-person evidence and would write through instead.
-$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('Dr. Greg House, DDS')) . " WHERE case_id='{$updCaseId}'");
+// (honorifics/credentials/order only) is cosmetic: the display preference is
+// kept literally and rows close as same_entity_format_variant.
+$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('Dr. John Wilson, DDS')) . " WHERE case_id='{$updCaseId}'");
 logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['dentistName']], null, false, $anyUser, 'manual@test.local');
+$pdo->exec("DELETE FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'");
 $pdo->prepare("INSERT INTO integration_field_conflicts (connection_id, practice_id, case_id, external_id, field_name, first_seen_event_id, last_seen_event_id, status) VALUES (:conn, :prac, :case, '226', 'dentist_name', 0, 0, 'open')")
     ->execute([':conn' => $connId, ':prac' => $practiceId, ':case' => $updCaseId]);
 $mockLabCase['DateTStamp'] = '2026-02-08 00:00:00';
 $own4 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-2', '2026-02-08 00:00:00');
 IntegrationEvents::processEvent($pdo, $own4['id']);
 $case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: same-provider format variant preserved', 'Dr. Greg House, DDS', PIIEncryption::decrypt($case['dentist_name']));
+assertEquals('ownership: same-provider format variant preserved', 'Dr. John Wilson, DDS', PIIEncryption::decrypt($case['dentist_name']));
 $fc = $pdo->query("SELECT status, resolution, resolved_fingerprint FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
 assertEquals('ownership: format-variant row auto-resolved', 'resolved', $fc['status'] ?? null);
 assertEquals('ownership: format-variant resolution recorded', 'same_entity_format_variant', $fc['resolution'] ?? null);
@@ -664,30 +688,31 @@ IntegrationEvents::processEvent($pdo, $own4b['id']);
 $fcCount = $pdo->query("SELECT COUNT(*) FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name' AND status='open'")->fetchColumn();
 assertEquals('ownership: unchanged format variant stays silent', 0, (int)$fcCount);
 $case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: format variant never overwritten on repeat contact', 'Dr. Greg House, DDS', PIIEncryption::decrypt($case['dentist_name']));
+assertEquals('ownership: format variant never overwritten on repeat contact', 'Dr. John Wilson, DDS', PIIEncryption::decrypt($case['dentist_name']));
 
-// -- dentist_name: genuine reassignment flows despite prior resolution -------
-// The same-person resolution is shape-fingerprinted: a genuine upstream
-// reassignment is a different divergence shape, re-evaluates statelessly,
-// and synchronizes even though the local value was user-authored.
-$mockProvider = ['ProvNum' => 3, 'FName' => 'John', 'LName' => 'Wilson'];
-$mockLabCase['ProvNum'] = 3;
+// -- dentist_name: reassignment flows despite the format-variant resolution --
+// The upstream change baseline moves, the override's subject is gone, and
+// the new assignment synchronizes even though the local value was authored.
+$mockProvider = ['ProvNum' => 4, 'FName' => 'Lisa', 'LName' => 'Cuddy'];
+$mockLabCase['ProvNum'] = 4;
 $mockLabCase['DateTStamp'] = '2026-02-09 00:00:00';
 $own5 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-3', '2026-02-09 00:00:00');
 IntegrationEvents::processEvent($pdo, $own5['id']);
 $case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: genuine reassignment synchronizes', 'John Wilson', PIIEncryption::decrypt($case['dentist_name']));
+assertEquals('ownership: genuine reassignment synchronizes', 'Lisa Cuddy', PIIEncryption::decrypt($case['dentist_name']));
 
-// Nickname/partial overlap is NOT same-person evidence: uncertain identity
-// is never guessed, so the ownership rule applies upstream.
-$mockProvider = ['ProvNum' => 3, 'FName' => 'Johnny', 'LName' => 'Wilson'];
+// Partial name overlap (a nickname) is uncertainty, never same-person
+// evidence - but uncertainty alone never overwrites authored content either:
+// with upstream static the intentional value is preserved. The display
+// override is only superseded when upstream demonstrably moves.
+$mockProvider = ['ProvNum' => 4, 'FName' => 'Lisa', 'LName' => 'Cuddy'];
 $mockLabCase['DateTStamp'] = '2026-02-10 00:00:00';
-$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('John Wilson')) . " WHERE case_id='{$updCaseId}'");
+$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('L. Cuddy')) . " WHERE case_id='{$updCaseId}'");
 logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['dentistName']], null, false, $anyUser, 'manual@test.local');
 $own6 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-4', '2026-02-10 00:00:00');
 IntegrationEvents::processEvent($pdo, $own6['id']);
 $case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: partial name overlap is never guessed same-person', 'Johnny Wilson', PIIEncryption::decrypt($case['dentist_name']));
+assertEquals('ownership: uncertain identity never overwrites authored content', 'L. Cuddy', PIIEncryption::decrypt($case['dentist_name']));
 
 // Integration-generated activity has no user actor and therefore must not
 // masquerade as a manual edit. With authorship cleared, upstream ownership
