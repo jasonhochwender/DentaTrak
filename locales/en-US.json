@@ -6579,8 +6579,7 @@
         "founder": {
             "eyebrow": "Built from Real Experience",
             "title": "Built by a dentist who wanted a better way to manage cases.",
-            "lead": "Dr. William Verrillo, a practicing dentist, developed DentaTrak to give dental teams one current picture of every case, from the practice to the lab and back to the patient.",
-            "role": "Practicing Dentist"
+            "lead": "Dr. William Verrillo, a practicing dentist, developed DentaTrak to give dental teams one current picture of every case, from the practice to the lab and back to the patient."
         },
         "pricing": {
             "eyebrow": "Pricing",
@@ -6601,13 +6600,13 @@
             "start_free": "Start Free Trial",
             "per_month": "/month",
             "operate_description": "For independent dental practices that want to organize cases, track progress, and improve communication with dental labs.",
-            "operate_features_1": "Unlimited cases",
-            "operate_features_attachments": "Unlimited case attachments",
+            "operate_features_1": "<strong>Unlimited</strong> cases",
+            "operate_features_attachments": "<strong>Unlimited</strong> case attachments",
             "operate_features_2": "Up to 10 users",
             "operate_features_3": "1 practice",
             "control_description": "For practices that want to connect their existing systems, reduce manual work, and improve operational performance through integrations and insights.",
             "control_features_1": "Everything in Operate",
-            "control_features_2": "Unlimited users",
+            "control_features_2": "<strong>Unlimited</strong> users",
             "control_features_3": "Up to 2 practices",
             "control_features_4": "Practice and Lab Insights",
             "control_features_6": "Open Dental integration",

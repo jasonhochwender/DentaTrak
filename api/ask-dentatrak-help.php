@@ -122,8 +122,10 @@ function buildAskDentatrakHelpText(int $practiceId): string {
 
     /* --- Pricing & plans: all values from the localized public pricing
        section (marketing.pricing) and display_prices in appConfig - never
-       invent numbers or features. --- */
-    $p = function (string $k) { return t('marketing.pricing.' . $k); };
+       invent numbers or features. Pricing feature strings may carry
+       presentational emphasis markup for the landing page; the knowledge
+       corpus is plain text, so it is stripped here. --- */
+    $p = function (string $k) { return strip_tags(t('marketing.pricing.' . $k)); };
     $perMonth = $p('per_month'); // "/month"
     $help[] = <<<TXT
 Pricing and plans (current public pricing):

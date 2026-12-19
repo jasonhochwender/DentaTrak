@@ -6529,8 +6529,7 @@
         "founder": {
             "eyebrow": "Conçu à partir d'une expérience réelle",
             "title": "Créé par un dentiste qui voulait une meilleure façon de gérer les cas.",
-            "lead": "Le Dr William Verrillo, dentiste en exercice, a développé DentaTrak pour offrir aux équipes dentaires une vision actuelle de chaque cas, du cabinet au laboratoire et retour au patient.",
-            "role": "Dentiste en exercice"
+            "lead": "Le Dr William Verrillo, dentiste en exercice, a développé DentaTrak pour offrir aux équipes dentaires une vision actuelle de chaque cas, du cabinet au laboratoire et retour au patient."
         },
         "pricing": {
             "eyebrow": "Tarifs",
@@ -6551,13 +6550,13 @@
             "start_free": "Démarrer l’essai gratuit",
             "per_month": "/mois",
             "operate_description": "Pour les cabinets dentaires indépendants qui souhaitent organiser les cas, suivre la progression et améliorer la communication avec les laboratoires dentaires.",
-            "operate_features_1": "Cas illimités",
-            "operate_features_attachments": "Pièces jointes illimitées",
+            "operate_features_1": "Cas <strong>illimités</strong>",
+            "operate_features_attachments": "Pièces jointes <strong>illimitées</strong>",
             "operate_features_2": "Jusqu'à 10 utilisateurs",
             "operate_features_3": "1 cabinet",
             "control_description": "Pour les cabinets qui souhaitent connecter leurs systèmes existants, réduire le travail manuel et améliorer la performance opérationnelle grâce aux intégrations et aux indicateurs.",
             "control_features_1": "Tout ce qui est dans Operate",
-            "control_features_2": "Utilisateurs illimités",
+            "control_features_2": "Utilisateurs <strong>illimités</strong>",
             "control_features_3": "Jusqu'à 2 cabinets",
             "control_features_4": "Practice et Lab Insights",
             "control_features_6": "Intégration Open Dental",

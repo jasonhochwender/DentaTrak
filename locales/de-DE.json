@@ -4654,8 +4654,7 @@
         "founder": {
             "eyebrow": "Aus echter Erfahrung entstanden",
             "title": "Entwickelt von einem Zahnarzt, der einen besseren Weg zur Fallverwaltung suchte.",
-            "lead": "Dr. William Verrillo, praktizierender Zahnarzt, entwickelte DentaTrak, um Dentalteams ein aktuelles Bild jedes Falls zu geben: von der Praxis zum Labor und zurück zum Patienten.",
-            "role": "Praktizierender Zahnarzt"
+            "lead": "Dr. William Verrillo, praktizierender Zahnarzt, entwickelte DentaTrak, um Dentalteams ein aktuelles Bild jedes Falls zu geben: von der Praxis zum Labor und zurück zum Patienten."
         },
         "cta": {
             "final_title": "Starten Sie Ihre kostenlose 90-Tage-Testversion.",
@@ -4809,13 +4808,13 @@
             "start_free": "Kostenlose Testversion starten",
             "per_month": "/Monat",
             "operate_description": "Für unabhängige Zahnarztpraxen, die Fälle organisieren, den Fortschritt verfolgen und die Kommunikation mit Dentallaboren verbessern möchten.",
-            "operate_features_1": "Unbegrenzte Fälle",
-            "operate_features_attachments": "Unbegrenzte Fallanhänge",
+            "operate_features_1": "<strong>Unbegrenzte</strong> Fälle",
+            "operate_features_attachments": "<strong>Unbegrenzte</strong> Fallanhänge",
             "operate_features_2": "Bis zu 10 Benutzer",
             "operate_features_3": "1 Praxis",
             "control_description": "Für Praxen, die ihre bestehenden Systeme verbinden, manuelle Arbeit reduzieren und die betriebliche Leistung durch Integrationen und Auswertungen verbessern möchten.",
             "control_features_1": "Alles aus Operate",
-            "control_features_2": "Unbegrenzte Benutzer",
+            "control_features_2": "<strong>Unbegrenzte</strong> Benutzer",
             "control_features_3": "Bis zu 2 Praxen",
             "control_features_4": "Practice und Lab Insights",
             "control_features_6": "Open-Dental-Integration",

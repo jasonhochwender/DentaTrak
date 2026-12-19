@@ -1992,8 +1992,7 @@
         "founder": {
             "eyebrow": "Criado a partir de experiência real",
             "title": "Criado por um dentista que queria uma forma melhor de gerenciar casos.",
-            "lead": "O Dr. William Verrillo, dentista em atividade, desenvolveu o DentaTrak para dar às equipes odontológicas uma visão única e atual de cada caso, da clínica ao laboratório e de volta ao paciente.",
-            "role": "Dentista em atividade"
+            "lead": "O Dr. William Verrillo, dentista em atividade, desenvolveu o DentaTrak para dar às equipes odontológicas uma visão única e atual de cada caso, da clínica ao laboratório e de volta ao paciente."
         },
         "hero": {
             "title": "Proteja o tempo de cadeira antecipando atrasos nos casos de laboratório.",
@@ -2099,13 +2098,13 @@
             "start_free": "Iniciar teste gratuito",
             "per_month": "/mês",
             "operate_description": "Para consultórios odontológicos independentes que querem organizar casos, acompanhar o progresso e melhorar a comunicação com laboratórios de prótese.",
-            "operate_features_1": "Casos ilimitados",
-            "operate_features_attachments": "Anexos de casos ilimitados",
+            "operate_features_1": "Casos <strong>ilimitados</strong>",
+            "operate_features_attachments": "Anexos de casos <strong>ilimitados</strong>",
             "operate_features_2": "Até 10 usuários",
             "operate_features_3": "1 clínica",
             "control_description": "Para consultórios que querem conectar seus sistemas existentes, reduzir o trabalho manual e melhorar o desempenho operacional por meio de integrações e insights.",
             "control_features_1": "Tudo do Operate",
-            "control_features_2": "Usuários ilimitados",
+            "control_features_2": "Usuários <strong>ilimitados</strong>",
             "control_features_3": "Até 2 clínicas",
             "control_features_4": "Practice e Lab Insights",
             "control_features_6": "Integração com Open Dental",

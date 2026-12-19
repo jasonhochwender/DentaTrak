@@ -6529,8 +6529,7 @@
         "founder": {
             "eyebrow": "Creado desde la experiencia real",
             "title": "Creado por un dentista que quería una mejor manera de gestionar casos.",
-            "lead": "El Dr. William Verrillo, un dentista en ejercicio, desarrolló DentaTrak para dar a los equipos dentales una imagen actual de cada caso: del consultorio al laboratorio y de vuelta al paciente.",
-            "role": "Dentista en ejercicio"
+            "lead": "El Dr. William Verrillo, un dentista en ejercicio, desarrolló DentaTrak para dar a los equipos dentales una imagen actual de cada caso: del consultorio al laboratorio y de vuelta al paciente."
         },
         "pricing": {
             "eyebrow": "Precios",
@@ -6551,13 +6550,13 @@
             "start_free": "Iniciar prueba gratuita",
             "per_month": "/mes",
             "operate_description": "Para consultorios dentales independientes que desean organizar casos, seguir el progreso y mejorar la comunicación con los laboratorios dentales.",
-            "operate_features_1": "Casos ilimitados",
-            "operate_features_attachments": "Archivos adjuntos de casos ilimitados",
+            "operate_features_1": "Casos <strong>ilimitados</strong>",
+            "operate_features_attachments": "Archivos adjuntos de casos <strong>ilimitados</strong>",
             "operate_features_2": "Hasta 10 usuarios",
             "operate_features_3": "1 consultorio",
             "control_description": "Para consultorios que desean conectar sus sistemas actuales, reducir el trabajo manual y mejorar el rendimiento operativo mediante integraciones y métricas.",
             "control_features_1": "Todo lo de Operate",
-            "control_features_2": "Usuarios ilimitados",
+            "control_features_2": "Usuarios <strong>ilimitados</strong>",
             "control_features_3": "Hasta 2 consultorios",
             "control_features_4": "Insights del consultorio y del laboratorio",
             "control_features_6": "Integración con Open Dental",

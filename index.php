@@ -479,7 +479,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
     .founder-initials { font-size: 4.5rem; font-weight: 700; letter-spacing: -0.04em; margin-bottom: 16px; }
     .founder-initials span { color: var(--dt-cyan); }
     .founder-name { font-size: 1.4rem; font-weight: 700; }
-    .founder-role { font-size: 0.95rem; color: var(--dt-ink-muted); margin-top: 4px; }
 
     /* Pricing */
     .pricing { background: var(--dt-cream); }
@@ -2398,7 +2397,6 @@ foreach (['operate', 'control', 'scale'] as $plan) {
         <div class="founder-card" data-reveal data-reveal-dir="left">
           <img src="<?= $baseUrl ?>images/dr-william-verrillo-dds.webp" alt="<?php echo htmlspecialchars(t('marketing.about.founder_name')); ?>" width="664" height="784" loading="lazy" decoding="async" class="founder-portrait">
           <div class="founder-name"><?php echo t('marketing.about.founder_name'); ?></div>
-          <div class="founder-role"><?php echo t('marketing.founder.role'); ?></div>
         </div>
         <div class="founder-copy" data-reveal data-reveal-dir="right" data-reveal-delay="100">
           <span class="eyebrow"><?php echo t('marketing.founder.eyebrow'); ?></span>

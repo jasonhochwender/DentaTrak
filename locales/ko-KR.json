@@ -6529,8 +6529,7 @@
         "founder": {
             "eyebrow": "실제 경험에서 만든 제품",
             "title": "케이스를 더 잘 관리할 방법을 원했던 치과의사가 만들었습니다.",
-            "lead": "현직 치과의사인 William Verrillo 박사가 DentaTrak을 개발하여 치과 팀이 치과에서 기공소를 거쳐 환자에게 돌아오기까지 모든 케이스를 하나의 최신 화면에서 볼 수 있게 했습니다.",
-            "role": "현직 치과의사"
+            "lead": "현직 치과의사인 William Verrillo 박사가 DentaTrak을 개발하여 치과 팀이 치과에서 기공소를 거쳐 환자에게 돌아오기까지 모든 케이스를 하나의 최신 화면에서 볼 수 있게 했습니다."
         },
         "pricing": {
             "eyebrow": "요금",
@@ -6551,13 +6550,13 @@
             "start_free": "무료 체험 시작",
             "per_month": "/월",
             "operate_description": "케이스를 정리하고 진행 상황을 추적하며 치과 기공소와의 소통을 개선하려는 독립 치과를 위한 플랜입니다.",
-            "operate_features_1": "무제한 케이스",
-            "operate_features_attachments": "무제한 케이스 첨부 파일",
+            "operate_features_1": "<strong>무제한</strong> 케이스",
+            "operate_features_attachments": "<strong>무제한</strong> 케이스 첨부 파일",
             "operate_features_2": "최대 10명 사용자",
             "operate_features_3": "치과 1곳",
             "control_description": "기존 시스템을 연결하고 수작업을 줄이며 통합과 인사이트를 통해 운영 성과를 개선하려는 치과를 위한 플랜입니다.",
             "control_features_1": "Operate의 모든 기능",
-            "control_features_2": "무제한 사용자",
+            "control_features_2": "<strong>무제한</strong> 사용자",
             "control_features_3": "최대 치과 2곳",
             "control_features_4": "Practice 및 Lab Insights",
             "control_features_6": "Open Dental 연동",

@@ -6529,8 +6529,7 @@
         "founder": {
             "eyebrow": "Nato dall'esperienza reale",
             "title": "Creato da un dentista che voleva un modo migliore di gestire i casi.",
-            "lead": "Il Dr. William Verrillo, dentista in attività, ha sviluppato DentaTrak per offrire ai team dentali un quadro sempre aggiornato di ogni caso: dallo studio al laboratorio e ritorno al paziente.",
-            "role": "Dentista in attività"
+            "lead": "Il Dr. William Verrillo, dentista in attività, ha sviluppato DentaTrak per offrire ai team dentali un quadro sempre aggiornato di ogni caso: dallo studio al laboratorio e ritorno al paziente."
         },
         "pricing": {
             "eyebrow": "Prezzi",
@@ -6551,13 +6550,13 @@
             "start_free": "Avvia la prova gratuita",
             "per_month": "/mese",
             "operate_description": "Per studi dentistici indipendenti che vogliono organizzare i casi, monitorare i progressi e migliorare la comunicazione con i laboratori odontotecnici.",
-            "operate_features_1": "Casi illimitati",
-            "operate_features_attachments": "Allegati dei casi illimitati",
+            "operate_features_1": "Casi <strong>illimitati</strong>",
+            "operate_features_attachments": "Allegati dei casi <strong>illimitati</strong>",
             "operate_features_2": "Fino a 10 utenti",
             "operate_features_3": "1 studio",
             "control_description": "Per studi che vogliono collegare i sistemi esistenti, ridurre il lavoro manuale e migliorare le prestazioni operative tramite integrazioni e analisi.",
             "control_features_1": "Tutto ciò che include Operate",
-            "control_features_2": "Utenti illimitati",
+            "control_features_2": "Utenti <strong>illimitati</strong>",
             "control_features_3": "Fino a 2 studi",
             "control_features_4": "Practice Insights e Lab Insights",
             "control_features_6": "Integrazione con Open Dental",
