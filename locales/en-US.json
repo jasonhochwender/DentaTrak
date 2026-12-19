@@ -6622,7 +6622,7 @@
             "operate_features_4": "Flexible workflow stages and Board/List views",
             "operate_features_5": "Comments, @mentions, and notifications",
             "operate_features_6": "Ask DentaTrak in-product help",
-            "scanner_available": "Primescan / DS Core and Medit Link scan import (in development)"
+            "scanner_available": "Primescan / DS Core and Medit Link scan import"
         },
         "plan_features": {
             "title": "Plan features",

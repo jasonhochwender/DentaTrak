@@ -6572,7 +6572,7 @@
             "operate_features_4": "Étapes de flux flexibles et vues tableau/liste",
             "operate_features_5": "Commentaires, @mentions et notifications",
             "operate_features_6": "Aide Ask DentaTrak dans le produit",
-            "scanner_available": "Importation de scans Primescan / DS Core et Medit Link (en développement)"
+            "scanner_available": "Importation de scans Primescan / DS Core et Medit Link"
         },
         "security": {
             "practice_based_access": "Accès basé sur le cabinet",

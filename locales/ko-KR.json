@@ -6572,7 +6572,7 @@
             "operate_features_4": "유연한 워크플로 단계와 보드/목록 보기",
             "operate_features_5": "댓글, @멘션, 알림",
             "operate_features_6": "제품 내 Ask DentaTrak 도움말",
-            "scanner_available": "Primescan / DS Core 및 Medit Link 스캔 가져오기(개발 중)"
+            "scanner_available": "Primescan / DS Core 및 Medit Link 스캔 가져오기"
         },
         "security": {
             "practice_based_access": "치과 기반 접근",

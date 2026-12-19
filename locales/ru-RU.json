@@ -4849,7 +4849,7 @@
             "operate_features_4": "Гибкие этапы процесса и виды «доска/список»",
             "operate_features_5": "Комментарии, @упоминания и уведомления",
             "operate_features_6": "Помощь Ask DentaTrak внутри продукта",
-            "scanner_available": "Импорт сканов Primescan / DS Core и Medit Link (в разработке)"
+            "scanner_available": "Импорт сканов Primescan / DS Core и Medit Link"
         },
         "resources": {
             "title": "Материалы по отслеживанию стоматологических случаев | DentaTrak",
