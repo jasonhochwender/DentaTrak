@@ -617,60 +617,77 @@ $fc = $pdo->query("SELECT status, resolution FROM integration_field_conflicts WH
 assertEquals('ownership: appointment supersession auto-resolved', 'resolved', $fc['status'] ?? null);
 assertEquals('ownership: appointment resolution is upstream_authoritative', 'upstream_authoritative', $fc['resolution'] ?? null);
 
-// -- dentist_name: authored divergence stays a genuine conflict -------------
-// This is the remaining open-conflict path: a user-intentional local value
-// diverging from a present upstream assertion is genuinely ambiguous and
-// queues for support review - durable, occurrence-counted, never overwritten.
+// -- dentist_name: substantive divergence writes through with audit ---------
+// The upstream provider assignment is authoritative exactly like the
+// appointment. An authored local value naming a genuinely different provider
+// is superseded: upstream writes through, the local value is preserved
+// encrypted in the case audit trail, and the deterministic resolution is
+// recorded. No support queue, no permanent conflict.
 $mockProvider = ['ProvNum' => 2, 'FName' => 'Greg', 'LName' => 'House'];
 $mockLabCase['DateTStamp'] = '2026-02-07 00:00:00';
 $own3 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-1', '2026-02-07 00:00:00');
 $res = IntegrationEvents::processEvent($pdo, $own3['id']);
 $case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: authored dentist name preserved', 'Dr Local Choice', PIIEncryption::decrypt($case['dentist_name']));
-$fc = $pdo->query("SELECT status, occurrence_count, divergence_fingerprint FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: dentist conflict open for review', 'open', $fc['status'] ?? null);
-assertEquals('ownership: first observation counted', 1, (int)($fc['occurrence_count'] ?? 0));
-assertTrue('ownership: divergence fingerprint recorded', !empty($fc['divergence_fingerprint']));
-$dentistFp = $fc['divergence_fingerprint'];
+assertEquals('ownership: different-provider upstream writes through', 'Greg House', PIIEncryption::decrypt($case['dentist_name']));
+$dentAct = $pdo->query("SELECT meta_json FROM case_activity_log WHERE case_id='{$updCaseId}' AND event_type='case_updated' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$dentMeta = json_decode($dentAct['meta_json'] ?? '{}', true);
+$supersededDentist = $dentMeta['superseded_local_encrypted']['dentistName'] ?? null;
+assertEquals('ownership: superseded dentist preserved in audit', 'Dr Local Choice', $supersededDentist !== null ? PIIEncryption::decrypt($supersededDentist) : null);
+// No open conflict may exist for this shape - nothing queues for review.
+$fc = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name' AND status='open'")->fetch(PDO::FETCH_ASSOC);
+assertTrue('ownership: no open dentist conflict for substantive divergence', $fc === false);
 
+// -- dentist_name: same-provider format variant is respected -----------------
+// An authored local value that is the SAME provider in different formatting
+// (honorifics/credentials/order only) is not overwritten: the divergence is
+// cosmetic, the local display preference wins literally, and any open row
+// closes durably. Partial overlap (nicknames, dropped middle names) is NOT
+// same-person evidence and would write through instead.
+$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('Dr. Greg House, DDS')) . " WHERE case_id='{$updCaseId}'");
+logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['dentistName']], null, false, $anyUser, 'manual@test.local');
+$pdo->prepare("INSERT INTO integration_field_conflicts (connection_id, practice_id, case_id, external_id, field_name, first_seen_event_id, last_seen_event_id, status) VALUES (:conn, :prac, :case, '226', 'dentist_name', 0, 0, 'open')")
+    ->execute([':conn' => $connId, ':prac' => $practiceId, ':case' => $updCaseId]);
 $mockLabCase['DateTStamp'] = '2026-02-08 00:00:00';
 $own4 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-2', '2026-02-08 00:00:00');
 IntegrationEvents::processEvent($pdo, $own4['id']);
-$fc = $pdo->query("SELECT status, occurrence_count FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: repeated observation increments', 2, (int)($fc['occurrence_count'] ?? 0));
-assertEquals('ownership: repeated observation remains open', 'open', $fc['status'] ?? null);
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: same-provider format variant preserved', 'Dr. Greg House, DDS', PIIEncryption::decrypt($case['dentist_name']));
+$fc = $pdo->query("SELECT status, resolution, resolved_fingerprint FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: format-variant row auto-resolved', 'resolved', $fc['status'] ?? null);
+assertEquals('ownership: format-variant resolution recorded', 'same_entity_format_variant', $fc['resolution'] ?? null);
+assertTrue('ownership: resolution fingerprint stamped', !empty($fc['resolved_fingerprint']));
 
-// Convergence resolves the open row with a fingerprint.
-$mockProvider = ['ProvNum' => 2, 'FName' => 'Dr Local', 'LName' => 'Choice'];
+// Repeat contact with the unchanged shape: no new row, no write, silent.
+$mockLabCase['DateTStamp'] = '2026-02-08 01:00:00';
+$own4b = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-2b', '2026-02-08 01:00:00');
+IntegrationEvents::processEvent($pdo, $own4b['id']);
+$fcCount = $pdo->query("SELECT COUNT(*) FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name' AND status='open'")->fetchColumn();
+assertEquals('ownership: unchanged format variant stays silent', 0, (int)$fcCount);
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: format variant never overwritten on repeat contact', 'Dr. Greg House, DDS', PIIEncryption::decrypt($case['dentist_name']));
+
+// -- dentist_name: genuine reassignment flows despite prior resolution -------
+// The same-person resolution is shape-fingerprinted: a genuine upstream
+// reassignment is a different divergence shape, re-evaluates statelessly,
+// and synchronizes even though the local value was user-authored.
+$mockProvider = ['ProvNum' => 3, 'FName' => 'John', 'LName' => 'Wilson'];
+$mockLabCase['ProvNum'] = 3;
 $mockLabCase['DateTStamp'] = '2026-02-09 00:00:00';
 $own5 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-3', '2026-02-09 00:00:00');
 IntegrationEvents::processEvent($pdo, $own5['id']);
-$fc = $pdo->query("SELECT status, resolution, resolved_fingerprint FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('ownership: convergence resolves', 'resolved', $fc['status'] ?? null);
-assertEquals('ownership: convergence resolution recorded', 'values_converged', $fc['resolution'] ?? null);
-assertTrue('ownership: resolution fingerprint stamped', !empty($fc['resolved_fingerprint']));
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: genuine reassignment synchronizes', 'John Wilson', PIIEncryption::decrypt($case['dentist_name']));
 
-// -- Resolution durability --------------------------------------------------
-// A resolved row never reopens while the discrepancy is unchanged; a
-// genuinely new divergence shape correctly reopens it.
-$pdo->exec("UPDATE integration_field_conflicts SET status='resolved', resolved_at=NOW(), resolution='values_converged' WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'");
-// Diverge again to exactly the reviewed shape, then confirm no reopen.
-$mockProvider = ['ProvNum' => 2, 'FName' => 'Greg', 'LName' => 'House'];
+// Nickname/partial overlap is NOT same-person evidence: uncertain identity
+// is never guessed, so the ownership rule applies upstream.
+$mockProvider = ['ProvNum' => 3, 'FName' => 'Johnny', 'LName' => 'Wilson'];
 $mockLabCase['DateTStamp'] = '2026-02-10 00:00:00';
-$dur1 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-dur-1', '2026-02-10 00:00:00');
-IntegrationEvents::processEvent($pdo, $dur1['id']);
-$fc = $pdo->query("SELECT status, occurrence_count FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
-// This shape was never the resolved one (resolution covered convergence),
-// so it correctly reopens as new information.
-assertEquals('durability: unresolved-shape divergence reopens', 'open', $fc['status'] ?? null);
-
-// Now mark THAT shape resolved and confirm the identical shape cannot reopen.
-$pdo->exec("UPDATE integration_field_conflicts SET status='resolved', resolved_at=NOW(), resolution='support_reviewed', resolved_fingerprint=" . $pdo->quote($dentistFp) . " WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'");
-$mockLabCase['DateTStamp'] = '2026-02-11 00:00:00';
-$dur2 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-dur-2', '2026-02-11 00:00:00');
-IntegrationEvents::processEvent($pdo, $dur2['id']);
-$fc = $pdo->query("SELECT status FROM integration_field_conflicts WHERE connection_id={$connId} AND case_id='{$updCaseId}' AND field_name='dentist_name'")->fetch(PDO::FETCH_ASSOC);
-assertEquals('durability: unchanged reviewed discrepancy stays resolved', 'resolved', $fc['status'] ?? null);
+$pdo->exec("UPDATE cases_cache SET dentist_name=" . $pdo->quote(PIIEncryption::encrypt('John Wilson')) . " WHERE case_id='{$updCaseId}'");
+logCaseActivity($updCaseId, 'case_updated', null, null, ['changed_fields' => ['dentistName']], null, false, $anyUser, 'manual@test.local');
+$own6 = IntegrationEvents::record($pdo, $connId, 'labcase', '226', 'dedupkey-own-dentist-4', '2026-02-10 00:00:00');
+IntegrationEvents::processEvent($pdo, $own6['id']);
+$case = $pdo->query("SELECT dentist_name FROM cases_cache WHERE case_id='{$updCaseId}'")->fetch(PDO::FETCH_ASSOC);
+assertEquals('ownership: partial name overlap is never guessed same-person', 'Johnny Wilson', PIIEncryption::decrypt($case['dentist_name']));
 
 // Integration-generated activity has no user actor and therefore must not
 // masquerade as a manual edit. With authorship cleared, upstream ownership

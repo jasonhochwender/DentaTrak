@@ -1068,6 +1068,21 @@ class IntegrationEvents {
         }
 
         // ---- dentist_name: upstream-owned, keep-on-absent -----------------
+        // The upstream value is the ordering provider on the lab case - the
+        // operative document - composed as "FName LName" from the provider
+        // record. Divergence resolves deterministically:
+        //   - same provider in different formatting (conservative
+        //     normalization match: honorifics/credentials/order/case only):
+        //     the local display preference is respected literally and the
+        //     row closes without any write. The resolution is shape-
+        //     fingerprinted, so a genuine upstream reassignment is a new
+        //     divergence shape that re-evaluates through this rule.
+        //   - a substantively different provider: the upstream assignment
+        //     is authoritative exactly like the appointment - legitimate
+        //     rescheduling/reassignment synchronizes. The superseded local
+        //     value is preserved encrypted in the case audit trail, so
+        //     nothing intentional is ever lost. Partial name overlap is
+        //     uncertainty, never same-person evidence.
         $column = 'dentist_name';
         $cur = $currentValues[$column];
         if (empty($cur['skip'])) {
@@ -1078,15 +1093,23 @@ class IntegrationEvents {
                     $resolveConverged($column, $newVal, $curVal);
                 } else {
                     $manual = $authorship($column);
-                    if ($manual !== null) {
-                        self::recordFieldConflict($pdo, $connection, $caseId, $externalId,
-                            $column, $eventId, $canonical, $manual, $newVal, $curVal);
-                        $conflictedFields[] = $column;
+                    if ($manual !== null && samePersonNameVariant($curVal, $newVal)) {
+                        // Cosmetic variant of the same provider: keep the
+                        // local formatting, close any open row durably.
+                        $closeOpenWithRule($column, 'same_entity_format_variant',
+                            'Local and upstream values denote the same provider in different formatting; local display preference preserved.',
+                            $newVal, $curVal, $manual);
                     } else {
+                        if ($manual !== null && $curVal !== null) {
+                            $supersededAudit[$column] = $curVal;
+                        }
                         $changes[$column] = [$newVal, true];
-                        $closeOpenWithRule($column, 'upstream_applied',
-                            'Non-authored local value updated from upstream.',
-                            $newVal, $curVal);
+                        $closeOpenWithRule($column,
+                            $manual !== null ? 'upstream_authoritative' : 'upstream_applied',
+                            $manual !== null
+                                ? 'Open Dental is authoritative for provider assignment; superseded local value preserved in case audit.'
+                                : 'Non-authored local value updated from upstream.',
+                            $newVal, $curVal, $manual ?? []);
                     }
                 }
             } elseif ($curVal !== null) {

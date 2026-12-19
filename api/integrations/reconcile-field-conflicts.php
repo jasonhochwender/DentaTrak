@@ -226,9 +226,15 @@ foreach ($byCase as $key => $caseRows) {
                     $stats['case_writes']++;
                 }
             } else {
-                // dentist_name with present upstream divergence
-                $pred = $authored ? 'STAYS OPEN - support review (genuine ambiguity)' : 'upstream_applied (write-through)';
-                if (!$authored) $stats['case_writes']++;
+                // dentist_name with present upstream divergence: same-provider
+                // format variants are preserved locally (no write); genuine
+                // provider differences write through with a supersession audit.
+                if ($authored && samePersonNameVariant($loc, $up)) {
+                    $pred = 'same_entity_format_variant (local formatting preserved)';
+                } else {
+                    $pred = $authored ? 'upstream_authoritative (write-through; local superseded with audit)' : 'upstream_applied (write-through)';
+                    $stats['case_writes']++;
+                }
             }
             $stats['predictions'][$pred] = ($stats['predictions'][$pred] ?? 0) + 1;
             $line[] = "{$field}=>{$pred}";
