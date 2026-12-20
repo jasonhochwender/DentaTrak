@@ -1,38 +1,61 @@
 # DentaTrak architecture
 
-The Architecture section of Platform Administration reads a static, private snapshot.
-The viewer requires a signed-in super user in production. Each view can be downloaded
-as standalone HTML. Treat exports as internal documentation.
+Extract the entire ZIP before opening index.html. Start with Architecture review,
+then explore the database, PHP dependencies, workflows and JavaScript Atlas.
+Each workflow's Code Analysis button opens the review. The ZIP is private
+technical documentation. Keep it within the authorized team.
 
-## Manual refresh
+## Coverage
 
-1. Use a clean checkout of the revision you want to document. Copy the approved Archify
-   3.3.5 package into the ignored scripts/architecture/archify directory. Its CLI should
-   be at scripts/architecture/archify/bin/archify.mjs. Use Node 20 or later.
-2. Review the component descriptions, edges and line ranges in build.mjs against the
-   source. Do not include credentials, logs, customer data or environment values.
-3. From the repository root run `node scripts/architecture/build.mjs` for Archify
-   finalize with browser checks. The ignored review directory holds working artifacts.
-   In a sandbox without hard links, `node scripts/architecture/build.mjs --embed`
-   validates source references and layouts with Archify and renders HTML in memory.
-   This mode does not issue finalize receipts. Test each embedded view in a browser.
-4. Run `php tests/admin-architecture-test.php`, verify downloads as an administrator
-   and review the catalog diff. Commit the generated api/architecture/catalog.php with
-   any changes to the generator. The snapshot records the analyzed commit, so it
-   may precede the release containing the catalog.
+- Database explorer groups every table in the captured database. Choose a table
+  to inspect its columns, follow a declared relationship, or expand Group ERD.
+  Arrows point from referencing columns to referenced columns. A blank graph
+  means no declared foreign keys were found. Application joins may still exist.
+  Column metadata uses MySQL DATA_TYPE and COLUMN_KEY. No values, defaults,
+  comments, expressions, customer records or secrets are exported. This is a
+  documentation snapshot, not a schema backup or migration script.
+- PHP dependencies covers tracked root pages, API files and partials, excluding
+  the documentation portal. Select a file to explore its callers and include
+  targets. Search by file or function name. Includes can be conditional.
+  Branch counts use PHP tokens and differ from Archify complexity scores.
+- The Atlas covers js/ only. Its graph cannot infer browser globals, PHP calls
+  or dynamic dispatch. Excerpts and source-based tasks have been removed.
+- The reviewed findings have their own pinned revision. Recheck them when the
+  snapshot changes. A static warning alone does not establish a defect.
 
-Generation is manual. No Archify CLI, private Git credentials or Node runtime is
-required by the deployed page.
+## Freshness
 
-## Offline bundle and diagnostics
+Use Check source changes in Platform Administration to compare the snapshot
+with previously documented PHP and JavaScript files on the server. On a local
+checkout run php scripts/architecture/freshness.php for the broader tracked-file
+inventory. This advisory command detects added, missing and modified files.
+Neither check reads a live database or regenerates documentation. Review
+migrations and compare the capture time with schema changes separately.
 
-Use Download all (ZIP) to save the portal, diagrams, editable models, source
-references, checksums and generation tools. Extract all files before opening
-index.html. The 3D Atlas is scoped to JavaScript under js/. Static imports
-exclude browser globals, dynamic calls and PHP. Warnings are review suggestions.
-The exported workbench omits code excerpts, local paths and source-based tasks.
+## Manual regeneration
 
-Run node scripts/architecture/atlas.mjs from the repository root for a fresh
-JavaScript analysis. Run build.mjs at the same revision to update the diagrams.
-The ZIP is assembled from the private catalog on request. No working-tree files
-or production database rows are read by the exporter.
+Use a clean DentaTrak checkout and run from its root. Use PHP 8.3 with tokenizer,
+PDO MySQL, ZIP and zlib, Git, Node 20 or later and the approved Archify 3.3.5
+package at scripts/architecture/archify. No generator runs in production.
+
+1. Create the ignored scripts/architecture/review directory. Review all source
+   ranges and workflow labels in build.mjs. Update reviewed findings and their
+   revision in reports.mjs only after a fresh source review.
+2. Run php -d memory_limit=512M scripts/architecture/analyze.php --local
+   for a development schema on port 3308. For a production snapshot, omit
+   --local and use an authorized read-only PDO session via Cloud SQL Auth Proxy
+   on a dedicated port. Call architectureSchema from schema.php and save the
+   returned metadata as scripts/architecture/review/schema.json. Confirm the
+   environment and capture date. Close the proxy after use.
+3. Run node scripts/architecture/atlas.mjs and node scripts/architecture/reports.mjs.
+4. Run node scripts/architecture/build.mjs for Archify finalize. When hard
+   links are unavailable, --embed validates source references and layouts
+   with Archify and renders in memory. This mode has no finalize receipts.
+   Verify the rendered diagrams in a browser.
+5. Run php tests/admin-architecture-test.php and exercise the administrator
+   downloads. Verify the extracted checksums and offline navigation.
+   Commit the private catalog, reports and Atlas together after review.
+
+The ZIP contains editable diagram JSON, metadata reports and generator sources.
+It does not include the application or the Archify distribution. The portal
+creates ZIP files on request from static, prebuilt documentation.

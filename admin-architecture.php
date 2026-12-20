@@ -17,6 +17,7 @@ require_once __DIR__ . '/admin-layout.php';
 $catalog = require __DIR__ . '/api/architecture/catalog.php';
 require_once __DIR__ . '/api/architecture/export.php';
 $catalog['atlas'] = require __DIR__ . '/api/architecture/atlas.php';
+$catalog['reports'] = require __DIR__ . '/api/architecture/reports.php';
 $format = $_GET['download'] ?? null;
 if ($format === 'zip') {
     $bytes = architectureZip($catalog);
@@ -33,6 +34,11 @@ if ($format === 'manifest') {
     exit;
 }
 $key = $_GET['view'] ?? 'platform';
+$diagramCount = count($catalog['views']);
+$reports = $catalog['reports']['docs'];
+foreach ($reports as $slug => $report) {
+    $catalog['views'][$slug] = $report + ['refs'=>[]];
+}
 if ($key === 'atlas') {
     $catalog['views']['atlas'] = [
         'title' => 'Diagnostics & 3D Atlas',
@@ -42,6 +48,12 @@ if ($key === 'atlas') {
 }
 if (!is_string($key) || !isset($catalog['views'][$key])) { http_response_code(404); exit; }
 $view = $catalog['views'][$key];
+if ($format === 'json' && isset($view['json'])) {
+    header('Content-Type: application/json');
+    header('Content-Disposition: attachment; filename="dentatrak-' . $key . '.json"');
+    echo gzdecode(base64_decode($view['json'], true));
+    exit;
+}
 if ($format === 'json' && isset($view['model'])) {
     header('Content-Type: application/json');
     header('Content-Disposition: attachment; filename="dentatrak-' . $key . '.json"');
@@ -53,8 +65,19 @@ if ($html === false) { http_response_code(500); exit; }
 if ($format === '1') {
     header('Content-Type: application/octet-stream');
     header('Content-Disposition: attachment; filename="dentatrak-' . $key . '.html"');
+    // A single downloaded diagram has no sibling diagnostics folder.
+    if (isset($view['model'])) {
+        $review = gzdecode(base64_decode($reports['review']['data'], true));
+        $html = str_replace("location.href='../diagnostics/review.html'", "location.href=URL.createObjectURL(new Blob([" . json_encode($review, JSON_HEX_TAG | JSON_THROW_ON_ERROR) . "],{type:'text/html'}))", $html);
+    }
     echo $html;
     exit;
+}
+// Compare only files shipped in the application. The CLI also checks migrations and new files.
+$freshness = null;
+if (isset($_GET['check'])) {
+    $graph = json_decode(gzdecode(base64_decode($reports['php']['json'],true)),true,512,JSON_THROW_ON_ERROR);
+    $freshness = architectureFreshness($graph['fingerprints'], __DIR__);
 }
 $title = t('admin_nav.architecture');
 ?>
@@ -85,18 +108,31 @@ $title = t('admin_nav.architecture');
 </style></head>
 <?php paAdminChrome('architecture', $title, 'Archify ' . $catalog['version'] . ' · ' . substr($catalog['revision'], 0, 10)); ?>
 <div class="arch-tools">
-<small><?= count(array_diff_key($catalog['views'], ['atlas'=>true])) ?> <?= paAdminEscape(t('admin_nav.architecture_diagrams')) ?> · <?= count($catalog['sources']) ?> <?= paAdminEscape(t('admin_nav.architecture_sources')) ?> · <?= paAdminEscape(substr($catalog['generated'],0,10)) ?></small>
+<small><?= $diagramCount ?> <?= paAdminEscape(t('admin_nav.architecture_diagrams')) ?> · <?= count($catalog['sources']) ?> <?= paAdminEscape(t('admin_nav.architecture_sources')) ?> · <?= paAdminEscape(substr($catalog['generated'],0,10)) ?></small>
 <div class="arch-bar">
+<a href="?view=<?= rawurlencode($key) ?>&amp;check=1"><?= paAdminEscape(t('admin_nav.architecture_check')) ?></a>
 <a href="?download=manifest">Manifest JSON</a>
-<?php if (isset($view['model'])): ?><a href="?view=<?= rawurlencode($key) ?>&amp;download=json">Diagram JSON</a><?php endif; ?>
+<?php if (isset($view['model']) || isset($view['json'])): ?><a href="?view=<?= rawurlencode($key) ?>&amp;download=json">JSON ↓</a><?php endif; ?>
 <a href="?view=<?= rawurlencode($key) ?>&amp;download=1"><?= paAdminEscape(t('admin_nav.architecture_download')) ?></a>
 <a class="arch-zip" href="?download=zip"><?= paAdminEscape(t('admin_nav.architecture_zip')) ?> ↓</a>
 </div></div>
+<?php if ($freshness !== null): ?>
+<details class="arch-refs" open>
+<summary><?= paAdminEscape(t('admin_nav.architecture_check')) ?> · <?= count($freshness['changed']) ?> / <?= $freshness['checked'] ?> <?= paAdminEscape(t('admin_nav.architecture_differ')) ?></summary>
+<p><?= paAdminEscape(t('admin_nav.architecture_scope')) ?></p>
+<?php foreach ($freshness['changed'] as $file): ?><div><code><?= paAdminEscape($file) ?></code></div><?php endforeach; ?>
+</details>
+<?php endif; ?>
 <nav class="arch-bar" aria-label="<?= paAdminEscape($title) ?>">
-<?php foreach ($catalog['views'] as $slug => $entry): ?>
+<?php foreach (['review','database','php','atlas'] as $slug): ?>
+<a href="?view=<?= $slug ?>" <?= $slug === $key ? 'aria-current="page"' : '' ?>><?= paAdminEscape($reports[$slug]['title'] ?? 'JavaScript & 3D Atlas') ?></a>
+<?php endforeach; ?>
+</nav>
+<nav class="arch-bar" aria-label="<?= paAdminEscape(t('admin_nav.architecture_diagrams')) ?>">
+<?php foreach ($catalog['views'] as $slug => $entry): if (!isset($entry['model'])) continue; ?>
 <a href="?view=<?= rawurlencode($slug) ?>" <?= $slug === $key ? 'aria-current="page"' : '' ?>><?= paAdminEscape($entry['title']) ?></a>
 <?php endforeach; ?>
-<?php if ($key !== 'atlas'): ?><a href="?view=atlas">Diagnostics &amp; 3D Atlas</a><?php endif; ?>
+
 </nav>
 <p><?= paAdminEscape($view['summary']) ?></p>
 <iframe class="arch-map" title="<?= paAdminEscape($view['title']) ?>" sandbox="allow-scripts allow-downloads allow-popups" referrerpolicy="no-referrer" srcdoc="<?= paAdminEscape($html) ?>"></iframe>
@@ -108,4 +144,12 @@ $title = t('admin_nav.architecture');
 </ul></details>
 <?php endif; ?>
 <details class="arch-refs"><summary><?= paAdminEscape(t('admin_nav.architecture_guide')) ?></summary><pre class="arch-notes"><?= paAdminEscape($catalog['guide']) ?></pre></details>
+<script>
+window.addEventListener('message', function (event) {
+    const viewer = document.querySelector('.arch-map');
+    if (viewer && event.source === viewer.contentWindow && event.data === 'dtk-architecture-review') {
+        location.assign('?view=review');
+    }
+});
+</script>
 <?php paAdminChromeEnd(); ?></html>

@@ -7356,6 +7356,9 @@
         "scope_all": "Tutti i {count} studi mostrati"
     },
     "admin_nav": {
+        "architecture_check": "Verifica sorgenti",
+        "architecture_differ": "file modificati o mancanti",
+        "architecture_scope": "Verifica i file PHP e JavaScript documentati. Sono esclusi i nuovi file e le modifiche al database di produzione.",
         "architecture_zip": "Scarica tutto (ZIP)",
         "architecture_diagrams": "diagrammi",
         "architecture_guide": "Istruzioni per la rigenerazione",

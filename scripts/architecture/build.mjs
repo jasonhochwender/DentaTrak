@@ -37,6 +37,14 @@ async function diagram(key,title,summary,rows,links,notes){
  console.log(key,receipt.status);
  content=fs.readFileSync(html);
  }
+ // Bind the native help control to the actual report in the portal and ZIP.
+ const link=`<script>document.addEventListener('click',function(e){
+   if (!e.target.closest('#code-analysis-info')) return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(window.parent!==window) parent.postMessage('dtk-architecture-review','*');
+   else location.href='../diagnostics/review.html';
+ },true);</script>`;
+ content=content.toString().replace('</body>',link+'</body>');
  catalog.views[key]={model,title,summary,refs:components.map(c=>c.sources[0]),data:gzipSync(content).toString('base64')};
 }
 const worker='api/integration-event-worker.php', build='cloudbuild.yaml';
@@ -88,9 +96,52 @@ await diagram('medit','Medit authorization','Follow a scheduled grant through th
  ['tokens','database','Credentials','Atomic update',medit,668,695],
  ['reconnect','backend','Reconnect alert','Admin action',medit,848,863]
 ],[['clock','sweep','When enabled'],['sweep','lock','When due'],['lock','oauth','Eligible grant'],['lock','tokens','On success'],['lock','reconnect','Invalid credentials']],['An unchanged refresh deadline suppresses redundant proactive requests.','A rejected refresh token requires interactive authorization.']);
+const create='api/create-case.php', service='api/CaseService.php', lab='api/lab-acknowledgment-action.php', stripe='api/stripe-webhook.php', drive='api/google-drive.php';
+await diagram('security','Practice access','Trace session, membership and request checks for case creation.',[
+ ['request','external','Case form','Signed-in user',create,3,26],
+ ['api','backend','Create endpoint','POST request',create,18,35],
+ ['session','security','Session guard','User identity','api/practice-security.php',892,910],
+ ['members','database','Practice users','Active membership','api/practice-security.php',929,955],
+ ['csrf','security','CSRF check','Session token','api/csrf.php',33,82],
+ ['service','backend','Case service','Validated input',create,422,436]
+],[['request','api','Submit'],['api','session','Check context'],['session','members','Verify access'],['api','csrf','Validate POST'],['api','service','After checks']],['A signed-in session identifies the user. The practice guard checks membership in the active practice.','The form token is checked for POST requests. Cross-practice creation also requires an authorized target.']);
+await diagram('creation','Case creation','Follow attachment checks, field encryption and the canonical case write.',[
+ ['entry','backend','Case endpoint','Validate fields',create,350,363],
+ ['files','cloud','GCS attachments','Check uploads',create,396,416],
+ ['service','backend','Case service','Create case',create,422,436],
+ ['pii','security','Field encryption','Selected case fields','api/encryption.php',103,114],
+ ['storage','backend','Case storage','Drive or cache',service,140,145],
+ ['cache','database','Case cache','Verify saved row',service,170,191]
+],[['entry','files','If supplied'],['entry','service','After validation'],['service','pii','Protect fields'],['service','storage','Create'],['service','cache','Persist and verify']],['The service encrypts selected fields before writing the case.','After creation the service saves the canonical cache entry and checks for the row.']);
+await diagram('lab','Lab collaboration','Trace a lab confirmation and see where stale assignments are rejected.',[
+ ['user','external','Lab recipient','Confirm receipt',lab,341,350],
+ ['api','backend','Lab action','Case access',lab,52,88],
+ ['current','security','Current assignment','Open request',lab,327,339],
+ ['identity','security','Recipient check','User or label',lab,341,350],
+ ['record','database','Acknowledgment','Confirmation',lab,350,376],
+ ['activity','database','Case activity','History entry',lab,394,407]
+],[['user','api','Confirm'],['api','current','Feature enabled'],['current','identity','If current'],['identity','record','If matched and new'],['api','activity','On change']],['Archived cases are read-only. A reassigned lab cannot confirm a stale request.','Repeated confirmations use an idempotent response.']);
+await diagram('billing','Subscription billing','Follow Stripe webhook verification, event tracking and subscription changes.',[
+ ['stripe','external','Stripe','Webhook event',stripe,75,105],
+ ['signature','security','Signature check','Verify payload',stripe,78,110],
+ ['events','database','Webhook events','Record event ID',stripe,146,170],
+ ['dispatch','backend','Event dispatch','Accepted events',stripe,224,259],
+ ['plans','backend','Subscription change','Update or cancel',stripe,230,243],
+ ['invoice','backend','Invoice status','Paid or failed',stripe,246,258],
+ ['db','database','Subscriptions','Owner plan state',stripe,508,530]
+],[['stripe','signature','POST'],['signature','events','Valid signature'],['events','dispatch','If processable'],['dispatch','plans','Plan events'],['dispatch','invoice','Invoice events'],['plans','db','Apply change'],['invoice','db','Update payment state']],['Signature validation precedes event processing. The webhook records event IDs in a transaction.','Invoice and subscription handlers take separate paths to update billing state.']);
+await diagram('drive','Google Drive backup','Follow optional backup after the case response has been sent.',[
+ ['response','backend','Case response','Flush result',create,438,459],
+ ['task','backend','Backup step','Optional data',create,460,472],
+ ['root','cloud','Practice folder','Get or create',drive,461,487],
+ ['casefolder','cloud','Case folder','Drive client',drive,514,540],
+ ['files','cloud','Attachments','Copy to backup',drive,563,583],
+ ['db','database','Case cache','Backup folder ID',create,471,480]
+],[['response','task','If backup requested'],['task','root','Resolve root'],['root','casefolder','When available'],['casefolder','files','If present'],['task','db','On folder success']],['The backup is separate from the primary case write. A successful case response does not confirm backup completion.','A usable Drive token is required. The backup folder ID is recorded only when a folder is returned.']);
 catalog.generated=new Date().toISOString();
 catalog.sources={};
 for(const {refs} of Object.values(catalog.views))for(const {path:file} of refs){
+ if(catalog.sources[file]) continue;
  const text=execFileSync('git',['show',revision+':'+file],{encoding:'utf8',maxBuffer:12000000}).replaceAll('\r\n','\n');
  catalog.sources[file]={lines:text.split('\n').length,sha256:createHash('sha256').update(text).digest('hex')};
 }

@@ -7372,6 +7372,9 @@
         "scope_all": "Показаны все клиники: {count}"
     },
     "admin_nav": {
+        "architecture_check": "Проверить исходные файлы",
+        "architecture_differ": "файлов изменено или отсутствует",
+        "architecture_scope": "Проверяются ранее учтённые файлы PHP и JavaScript. Новые файлы и изменения в рабочей базе данных не учитываются.",
         "architecture_zip": "Скачать всё (ZIP)",
         "architecture_diagrams": "диаграмм",
         "architecture_guide": "Инструкции по повторному созданию",

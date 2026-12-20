@@ -7356,6 +7356,9 @@
         "scope_all": "Les {count} cabinets affichés"
     },
     "admin_nav": {
+        "architecture_check": "Vérifier les sources",
+        "architecture_differ": "fichiers modifiés ou absents",
+        "architecture_scope": "La vérification porte sur les fichiers PHP et JavaScript documentés. Les nouveaux fichiers et les modifications de la base de production sont exclus.",
         "architecture_zip": "Tout télécharger (ZIP)",
         "architecture_diagrams": "diagrammes",
         "architecture_guide": "Instructions de régénération",

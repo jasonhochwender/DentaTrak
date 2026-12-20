@@ -7356,6 +7356,9 @@
         "scope_all": "전체 치과 {count}곳 표시 중"
     },
     "admin_nav": {
+        "architecture_check": "소스 변경 확인",
+        "architecture_differ": "변경되거나 누락된 파일",
+        "architecture_scope": "기존 문서에 포함된 PHP 및 JavaScript 파일을 검사합니다. 새 파일과 운영 데이터베이스 변경 사항은 제외됩니다.",
         "architecture_zip": "전체 다운로드 (ZIP)",
         "architecture_diagrams": "다이어그램",
         "architecture_guide": "다시 생성하는 방법",

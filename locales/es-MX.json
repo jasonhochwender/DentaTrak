@@ -7400,6 +7400,9 @@
         "scope_all": "Mostrando las {count} clínicas"
     },
     "admin_nav": {
+        "architecture_check": "Comprobar cambios",
+        "architecture_differ": "archivos modificados o ausentes",
+        "architecture_scope": "Se revisan los archivos PHP y JavaScript documentados. Se excluyen los archivos nuevos y los cambios en la base de datos en producción.",
         "architecture_zip": "Descargar todo (ZIP)",
         "architecture_diagrams": "diagramas",
         "architecture_guide": "Instrucciones de regeneración",

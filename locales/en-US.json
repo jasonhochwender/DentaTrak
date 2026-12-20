@@ -7406,6 +7406,9 @@
         "scope_all": "Showing all {count} practices"
     },
     "admin_nav": {
+        "architecture_check": "Check source changes",
+        "architecture_differ": "files changed or missing",
+        "architecture_scope": "Checks previously documented PHP and JavaScript files. New files and live database changes are outside this check.",
         "architecture_zip": "Download all (ZIP)",
         "architecture_diagrams": "diagrams",
         "architecture_guide": "Regeneration instructions",

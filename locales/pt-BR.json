@@ -7356,6 +7356,9 @@
         "scope_all": "Mostrando todos os {count} consultórios"
     },
     "admin_nav": {
+        "architecture_check": "Verificar alterações",
+        "architecture_differ": "arquivos alterados ou ausentes",
+        "architecture_scope": "Verifica os arquivos PHP e JavaScript documentados. Exclui arquivos novos e alterações no banco de dados de produção.",
         "architecture_zip": "Baixar tudo (ZIP)",
         "architecture_diagrams": "diagramas",
         "architecture_guide": "Instruções de regeneração",

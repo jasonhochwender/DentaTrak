@@ -7356,6 +7356,9 @@
         "scope_all": "Alle {count} Praxen werden angezeigt"
     },
     "admin_nav": {
+        "architecture_check": "Quelldateien prüfen",
+        "architecture_differ": "Dateien geändert oder fehlend",
+        "architecture_scope": "Geprüft werden dokumentierte PHP- und JavaScript-Dateien. Neue Dateien und Änderungen in der laufenden Datenbank sind ausgenommen.",
         "architecture_zip": "Alles herunterladen (ZIP)",
         "architecture_diagrams": "Diagramme",
         "architecture_guide": "Anleitung zur Neuerstellung",
