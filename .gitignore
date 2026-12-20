@@ -319,3 +319,15 @@ NUL
 !/tests/marketing-org-dnc-test.php
 !/tests/admin-emails-test.php
 !/tests/settings-session-sync-test.js
+!/tests/unified-identity-test.php
+!/tests/password-reset-flow-test.php
+!/tests/totp-2fa-test.php
+!/tests/tenant-isolation-test.php
+!/tests/session-revocation-test.php
+!/tests/case-remakes-test.php
+!/tests/attachment-management-test.php
+!/tests/phi-audit-test.php
+!/tests/run-tests.js
+!/tests/critical-suite.txt
+!/tests/fixtures/
+!/tests/fixtures/baseline-schema.sql

@@ -2,6 +2,55 @@ options:
   logging: CLOUD_LOGGING_ONLY
 
 steps:
+  # ---------- Regression gate: build the CI test-runner image ----------
+  # Everything in this group runs BEFORE the application image build: a failing
+  # critical test stops the build here, so no revision can reach the candidate
+  # or production services. Uses an isolated scratch MySQL container, the
+  # committed baseline schema + migration replay, synthetic fixtures only, and
+  # no credentials for any external service (EMAIL_OUTBOUND_DISABLED set in
+  # ci-run-tests.sh; no integration/network writes are possible).
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      [
+        'build',
+        '-f',
+        'Dockerfile.ci',
+        '-t',
+        'ci-runner',
+        '.'
+      ]
+
+  # ---------- Regression gate: start isolated scratch MySQL ----------
+  # Daemonized container on the shared 'cloudbuild' network; steps reach it as
+  # host 'testdb'. mysql:8.4 matches production (Cloud SQL MYSQL_8_4). Credentials
+  # are synthetic and scratch-only - this database never holds real data.
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      [
+        'run',
+        '-d',
+        '--network', 'cloudbuild',
+        '--name', 'testdb',
+        '-e', 'MYSQL_ROOT_PASSWORD=ci-scratch-only',
+        '-e', 'MYSQL_DATABASE=ci_bootstrap',
+        'mysql:8.4',
+        '--character-set-server=utf8mb4',
+        '--collation-server=utf8mb4_unicode_ci'
+      ]
+
+  # ---------- Regression gate: provision schema + run critical suite ----------
+  - name: 'ci-runner'
+    entrypoint: bash
+    args:
+      [
+        'scripts/ci-run-tests.sh'
+      ]
+    env:
+      - 'DB_HOST_LOCAL=testdb'
+      - 'DB_PORT_LOCAL=3306'
+      - 'DB_USER_LOCAL=root'
+      - 'DB_PASSWORD_LOCAL=ci-scratch-only'
+
   # ---------- Build container ----------
   # --pull guarantees a fresh base image: the runtime patch level must not
   # depend on cached layers from earlier builds.

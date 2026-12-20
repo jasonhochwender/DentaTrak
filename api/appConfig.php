@@ -565,8 +565,10 @@ $appConfigUAT = array_merge($commonConfig, [
 // Credentials should be set in .env file - no hardcoded fallbacks for security
 $appConfigLocalDev = array_merge($commonConfig, [
     'environment' => 'development',
-    'db_host'     => '127.0.0.1',
-    'db_port'     => 3308, // MAMP MySQL port (check MAMP preferences if different)
+    // Host/port overridable so isolated test databases (CI scratch containers,
+    // local disposable databases) need no code changes - defaults unchanged.
+    'db_host'     => getEnvVar('DB_HOST_LOCAL', '127.0.0.1'),
+    'db_port'     => (int)getEnvVar('DB_PORT_LOCAL', 3308), // MAMP MySQL port (check MAMP preferences if different)
     'db_user'     => getEnvVar('DB_USER_LOCAL'),
     'db_password' => getEnvVar('DB_PASSWORD_LOCAL'),
     'db_name'     => getEnvVar('DB_NAME', 'dental_case_tracker'),

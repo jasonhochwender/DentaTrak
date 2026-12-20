@@ -202,6 +202,7 @@ $createdScanIds = [];
 $createdCaseIds = [];
 $createdFilePaths = [];
 $createdPracticeIds = [];
+$createdUserIds = [];
 
 function seedConnection(PDO $pdo, int $practiceId, array $config = []): int {
     $stmt = $pdo->prepare("
@@ -273,9 +274,18 @@ function insertFixtureCase(PDO $pdo, int $practiceId): string {
     return $caseId;
 }
 
-$practiceId = (int)$pdo->query("SELECT id FROM practices ORDER BY id LIMIT 1")->fetchColumn();
-$otherPracticeId = (int)$pdo->query("SELECT id FROM practices WHERE id <> {$practiceId} ORDER BY id LIMIT 1")->fetchColumn();
-$userId = (int)$pdo->query("SELECT user_id FROM practice_users WHERE practice_id = {$practiceId} ORDER BY user_id LIMIT 1")->fetchColumn();
+// Self-provisioned fixtures: never depend on ambient database rows, so the
+// test runs identically against dev and pristine scratch databases. The user
+// and both practices are tracked below for cleanup.
+$fixtureUserEmail = 'dsc-scan-fixture-' . bin2hex(random_bytes(4)) . '@test.invalid';
+$pdo->prepare("INSERT INTO users (email, password_hash, auth_method, role, is_active, email_verified, created_at) VALUES (?, '', 'email', 'user', 1, 0, NOW())")
+    ->execute([$fixtureUserEmail]);
+$userId = (int)$pdo->lastInsertId();
+$createdUserIds[] = $userId;
+$practiceId = mkFixturePractice($pdo, $userId);
+$otherPracticeId = mkFixturePractice($pdo, $userId);
+$createdPracticeIds[] = $practiceId;
+$createdPracticeIds[] = $otherPracticeId;
 assertTrue($practiceId > 0 && $userId > 0 && $otherPracticeId > 0, 'fixture practices + user exist');
 dsAllow($practiceId);
 dsAllow($otherPracticeId);
@@ -957,6 +967,11 @@ try {
     foreach ($createdPracticeIds as $pid) {
         $pdo->prepare("DELETE FROM practice_users WHERE practice_id = :id")->execute([':id' => $pid]);
         $pdo->prepare("DELETE FROM practices WHERE id = :id")->execute([':id' => $pid]);
+    }
+    foreach ($createdUserIds as $uid) {
+        try { $pdo->prepare("DELETE FROM user_auth_methods WHERE user_id = :id")->execute([':id' => $uid]); } catch (Throwable $e) {}
+        try { $pdo->prepare("DELETE FROM practice_users WHERE user_id = :id")->execute([':id' => $uid]); } catch (Throwable $e) {}
+        $pdo->prepare("DELETE FROM users WHERE id = :id")->execute([':id' => $uid]);
     }
 }
 

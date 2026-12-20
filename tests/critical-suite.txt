@@ -1,0 +1,47 @@
+# Critical regression suite - the deployment gate.
+#
+# These tests run in Cloud Build BEFORE the application image build; any
+# failure blocks the entire pipeline (no candidate deploy, no production
+# promotion). Inclusion criteria:
+#   - covers an audit-critical workflow (auth, permissions, isolation, case
+#     workflow, attachments, integration sync, PHI/session security)
+#   - verified reliable: passes standalone AND in batch, self-contained
+#     fixtures, no external service dependency, no fixed-clock sensitivity
+#   - runtime well under the 90s CI timeout
+# Expansion rule: a test may be added only after demonstrating three
+# consecutive green runs in CI. Never weaken an assertion to gain entry.
+#
+# One test per line, repo-relative path. Comments with '#' are ignored
+# by the runner only if blank-strip keeps them out - keep this file clean.
+
+# --- identity / authentication (Phase 1 behavioral coverage) ---
+tests/unified-identity-test.php
+tests/password-reset-flow-test.php
+tests/totp-2fa-test.php
+
+# --- session security ---
+tests/session-revocation-test.php
+tests/session-db-handler-test.php
+
+# --- tenant isolation / permissions ---
+tests/tenant-isolation-test.php
+tests/practice-security-authorization-test.php
+tests/subscription-practice-access-test.php
+tests/practice-access-defensive-test.php
+tests/scan-inbox-permission-test.php
+tests/org-case-view-test.php
+tests/workflow-remove-isolation-test.php
+
+# --- case workflow ---
+tests/workflow-columns-test.php
+tests/workflow-archive-sql-test.php
+tests/case-list-view-test.php
+tests/case-remakes-test.php
+tests/case-filter-sort-test.js
+
+# --- attachments ---
+tests/attachment-management-test.php
+
+# --- integration synchronization ---
+tests/integration-alerts-reconcile-test.php
+tests/dscore-scan-connector-test.php

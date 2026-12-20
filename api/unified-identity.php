@@ -545,32 +545,35 @@ function checkAccountLockout($email) {
     $lockoutWindow = LOCKOUT_DURATION_MINUTES;
     
     try {
-        // Count failed attempts within the lockout window
+        // Count failed attempts within the lockout window.
+        // remaining_seconds is computed entirely in MySQL's session frame:
+        // attempt_time is a TIMESTAMP returned in the session timezone while PHP
+        // runs in UTC, so strtotime() on the returned string produces wrong epochs
+        // whenever the two differ - silently disabling lockout in timezones behind
+        // UTC. TIMESTAMPDIFF against NOW() never crosses that boundary.
         $stmt = $pdo->prepare("
-            SELECT COUNT(*) as attempt_count, MAX(attempt_time) as last_attempt
+            SELECT COUNT(*) as attempt_count, MAX(attempt_time) as last_attempt,
+                   TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(MAX(attempt_time), INTERVAL :lockout_add MINUTE)) as remaining_seconds
             FROM login_attempts 
             WHERE email = :email 
             AND attempt_time > DATE_SUB(NOW(), INTERVAL :lockout_minutes MINUTE)
         ");
         $stmt->execute([
             'email' => $email,
-            'lockout_minutes' => $lockoutWindow
+            'lockout_minutes' => $lockoutWindow,
+            'lockout_add' => $lockoutWindow
         ]);
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
         
         $attemptCount = (int)($result['attempt_count'] ?? 0);
         $lastAttempt = $result['last_attempt'] ?? null;
+        $remainingSeconds = isset($result['remaining_seconds']) ? (int)$result['remaining_seconds'] : 0;
         
         if ($attemptCount >= MAX_FAILED_LOGIN_ATTEMPTS && $lastAttempt) {
-            // Calculate remaining lockout time
-            $lastAttemptTime = strtotime($lastAttempt);
-            $lockoutEndsAt = $lastAttemptTime + (LOCKOUT_DURATION_MINUTES * 60);
-            $remainingSeconds = $lockoutEndsAt - time();
-            
             if ($remainingSeconds > 0) {
                 return [
                     'locked' => true,
-                    'remaining_minutes' => ceil($remainingSeconds / 60),
+                    'remaining_minutes' => (int)ceil($remainingSeconds / 60),
                     'attempts' => $attemptCount
                 ];
             }
