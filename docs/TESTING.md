@@ -40,14 +40,25 @@ Exit code is 0 only when every executed test passes. Results land in
 | live | hits external vendor sandboxes (Open Dental demo, webhook.site, DS Core, Medit staging) | operational probing only, never a gate |
 | prod | touches production dentatrak.com | deliberate post-deploy verification only |
 
-Browser-lane prerequisites: the MAMP site on http://localhost/DentaTrak,
-playwright browsers installed, and test credentials via
-`DENTATRAK_TEST_EMAIL`/`DENTATRAK_TEST_PASSWORD` (several suites fall back
-to hardcoded e2e users that must exist in the database). Suites sharing the
-same account must run sequentially - parallel execution collides on shared
-session state. As of this writing the browser lane has not been executed as
-a suite; individual suites run green when their credential precondition is
-met. Recommended: a weekly scheduled execution rather than per-build.
+Browser-lane automated execution (configured 2026-12-20):
+`scripts/run-browser-lane-isolated.sh` runs the lane in a fully isolated
+environment - scratch database reset, dedicated `php -S` instance with
+`DB_NAME` pointed at scratch, per-run synthetic shared credentials seeded
+through test-helpers, `DT_SKIP_SERVER_SWEEP=1` protecting the isolation
+server from the runner's zombie sweep. Scheduled weekly on the dev
+workstation (Sundays 03:00, task `DentaTrakBrowserRegressionWeekly`,
+registration script `scripts/register-weekly-browser-task.ps1`); results in
+`tests/.results/browser-weekly/`. Manual: `bash scripts/run-browser-lane-isolated.sh`.
+
+Browser-lane prerequisites for MAMP-based manual runs: the MAMP site on
+http://localhost/DentaTrak, playwright browsers installed, and test
+credentials via `DENTATRAK_TEST_EMAIL`/`DENTATRAK_TEST_PASSWORD`. Suites
+sharing the same account must run sequentially (the lane runner uses
+--jobs 1 for browser lanes for this reason). Known per-test content rot
+(selector/marker drift, hardcoded credential expectations in some suites)
+is tracked as a separate work item from infrastructure - infrastructure
+validated 2026-12-20: zero connection failures, UI login succeeds through
+the isolated environment.
 
 Classification is automatic by content (see `classify()` in run-tests.js) -
 no manifest to keep in sync. A test that starts hitting a vendor sandbox
