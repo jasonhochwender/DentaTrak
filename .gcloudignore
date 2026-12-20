@@ -3,7 +3,12 @@ vendor/**
 node_modules/**
 
 # Test files and artifacts
-tests/**
+# tests/ itself MUST upload: the Cloud Build regression gate runs the critical
+# suite from the build workspace. The production image stays clean because
+# .dockerignore excludes tests/ from the docker build context independently.
+# Scratch files, result artifacts and browser-lane configs stay excluded.
+tests/.results/**
+tests/_*
 testResults/**
 *.spec.ts
 *.spec.js
