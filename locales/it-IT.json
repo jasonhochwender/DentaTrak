@@ -7356,6 +7356,9 @@
         "scope_all": "Tutti i {count} studi mostrati"
     },
     "admin_nav": {
+        "architecture_zip": "Scarica tutto (ZIP)",
+        "architecture_diagrams": "diagrammi",
+        "architecture_guide": "Istruzioni per la rigenerazione",
         "architecture": "Architettura",
         "architecture_download": "Scarica HTML",
         "architecture_sources": "File sorgente",

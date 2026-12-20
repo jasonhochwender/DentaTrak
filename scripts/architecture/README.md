@@ -23,3 +23,16 @@ as standalone HTML. Treat exports as internal documentation.
 
 Generation is manual. No Archify CLI, private Git credentials or Node runtime is
 required by the deployed page.
+
+## Offline bundle and diagnostics
+
+Use Download all (ZIP) to save the portal, diagrams, editable models, source
+references, checksums and generation tools. Extract all files before opening
+index.html. The 3D Atlas is scoped to JavaScript under js/. Static imports
+exclude browser globals, dynamic calls and PHP. Warnings are review suggestions.
+The exported workbench omits code excerpts, local paths and source-based tasks.
+
+Run node scripts/architecture/atlas.mjs from the repository root for a fresh
+JavaScript analysis. Run build.mjs at the same revision to update the diagrams.
+The ZIP is assembled from the private catalog on request. No working-tree files
+or production database rows are read by the exporter.

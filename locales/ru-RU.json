@@ -7372,6 +7372,9 @@
         "scope_all": "Показаны все клиники: {count}"
     },
     "admin_nav": {
+        "architecture_zip": "Скачать всё (ZIP)",
+        "architecture_diagrams": "диаграмм",
+        "architecture_guide": "Инструкции по повторному созданию",
         "architecture": "Архитектура",
         "architecture_download": "Скачать HTML",
         "architecture_sources": "Исходные файлы",

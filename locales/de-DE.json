@@ -7356,6 +7356,9 @@
         "scope_all": "Alle {count} Praxen werden angezeigt"
     },
     "admin_nav": {
+        "architecture_zip": "Alles herunterladen (ZIP)",
+        "architecture_diagrams": "Diagramme",
+        "architecture_guide": "Anleitung zur Neuerstellung",
         "architecture": "Architektur",
         "architecture_download": "HTML herunterladen",
         "architecture_sources": "Quelldateien",

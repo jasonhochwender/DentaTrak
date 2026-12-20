@@ -7356,6 +7356,9 @@
         "scope_all": "Mostrando todos os {count} consultórios"
     },
     "admin_nav": {
+        "architecture_zip": "Baixar tudo (ZIP)",
+        "architecture_diagrams": "diagramas",
+        "architecture_guide": "Instruções de regeneração",
         "architecture": "Arquitetura",
         "architecture_download": "Baixar HTML",
         "architecture_sources": "Arquivos de origem",

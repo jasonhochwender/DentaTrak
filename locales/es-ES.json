@@ -7356,6 +7356,9 @@
         "scope_all": "Mostrando las {count} clínicas"
     },
     "admin_nav": {
+        "architecture_zip": "Descargar todo (ZIP)",
+        "architecture_diagrams": "diagramas",
+        "architecture_guide": "Instrucciones de regeneración",
         "architecture": "Arquitectura",
         "architecture_download": "Descargar HTML",
         "architecture_sources": "Archivos fuente",

@@ -7406,6 +7406,9 @@
         "scope_all": "Showing all {count} practices"
     },
     "admin_nav": {
+        "architecture_zip": "Download all (ZIP)",
+        "architecture_diagrams": "diagrams",
+        "architecture_guide": "Regeneration instructions",
         "architecture": "Architecture",
         "architecture_download": "Download HTML",
         "architecture_sources": "Source files",
