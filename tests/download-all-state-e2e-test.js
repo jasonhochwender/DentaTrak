@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { randomUUID } = require('node:crypto');
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const suffix = randomUUID().slice(0, 8);
 const email = `e2e-dlall-${suffix}@example.test`;
 const password = 'LocalTest-' + randomUUID() + '!';

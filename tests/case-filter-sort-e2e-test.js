@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { chromium, firefox, webkit } = require('playwright');
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const EMAIL = process.env.DENTATRAK_TEST_EMAIL || 'e2e_test_browser2@dentatrak.com';
 const PASSWORD = process.env.DENTATRAK_TEST_PASSWORD || 'TestPass123!';
 const marker = 'DentaTrakTest-Sort-' + Date.now();

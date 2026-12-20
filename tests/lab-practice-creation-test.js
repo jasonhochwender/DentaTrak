@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const SCREEN_DIR = require('path').join(__dirname, '..', 'screenshots');
 
 async function callHelper(page, action, extra = {}) {

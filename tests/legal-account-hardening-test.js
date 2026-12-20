@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { execSync } = require('child_process');
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const SCREEN_DIR = path.join(__dirname, '..', 'screenshots');
 
 const PROTECTED_FILES = [

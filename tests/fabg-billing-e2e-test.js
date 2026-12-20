@@ -25,7 +25,7 @@
 
 const { chromium } = require('playwright');
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const EMAIL = 'e2e.fabg-billing@dentatrak.com';
 const PASSWORD = 'TestPass123!';
 const TEST_MARKER = 'DentaTrakTest';

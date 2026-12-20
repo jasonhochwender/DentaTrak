@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const EMAIL = 'e2e_test_browser2@dentatrak.com';
 const PASSWORD = 'TestPass123!';
 const SCREEN_DIR = path.join(__dirname, '..', 'screenshots');

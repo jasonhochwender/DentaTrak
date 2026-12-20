@@ -20,7 +20,7 @@ const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const { randomUUID } = require('node:crypto');
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const suffix = randomUUID().slice(0, 8);
 const ownerEmail = `e2e-rec-owner-${suffix}@example.test`;
 const memberEmail = `e2e-rec-member-${suffix}@example.test`;

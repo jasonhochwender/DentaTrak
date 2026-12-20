@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { chromium } = require('playwright');
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const TEST_MARKER = 'DentaTrakTest';
 const PASSWORD = randomBytes(24).toString('hex');
 

@@ -37,7 +37,7 @@ const fs = require('fs');
 const path = require('path');
 const BROWSER = { chromium, firefox, webkit }[process.env.DT_BROWSER || 'chromium'] || chromium;
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const EMAIL = process.env.DENTATRAK_TEST_EMAIL || 'e2e_test_browser2@dentatrak.com';
 const PASSWORD = process.env.DENTATRAK_TEST_PASSWORD || 'TestPass123!';
 const STUB_BASE = 'http://127.0.0.1:18700/api/v1';

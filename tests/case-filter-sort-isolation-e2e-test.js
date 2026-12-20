@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { randomUUID } = require('node:crypto');
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const suffix = randomUUID();
 const ownerEmail = 'e2e-sort-' + suffix + '@example.test';
 const memberEmail = 'e2e-sort-member-' + suffix + '@example.test';

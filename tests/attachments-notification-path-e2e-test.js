@@ -22,7 +22,7 @@
 const { chromium, firefox, webkit } = require('playwright');
 const BROWSER = { chromium, firefox, webkit }[process.env.DT_BROWSER || 'chromium'] || chromium;
 
-const BASE = 'http://localhost/DentaTrak';
+const BASE = process.env.BASE_URL || 'http://localhost/DentaTrak';
 const EMAIL = 'e2e_test_browser2@dentatrak.com';
 const PASSWORD = 'TestPass123!';
 const TEST_MARKER = 'DentaTrakTest-AttachPath';
