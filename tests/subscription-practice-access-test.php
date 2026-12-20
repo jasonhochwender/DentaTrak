@@ -175,12 +175,19 @@ check(hasControlAccess($nonePdo, 100, 'staff@verrillo.example') === true,
     'personally-bypassed member still passes via their own email');
 
 // ── 10. BILLING_ENABLED=false: unconditional full access ────────────────────
+// The application reads getenv() FIRST and only falls back to $_ENV - a real
+// exported variable is authoritative by design. Manipulating $_ENV alone
+// therefore cannot test the disabled path in any environment (like CI) where
+// the variable is genuinely exported; the override must go through putenv.
+$prevPutenv = getenv('BILLING_ENABLED');
 $prevEnv = $_ENV['BILLING_ENABLED'] ?? null;
+putenv('BILLING_ENABLED=false');
 $_ENV['BILLING_ENABLED'] = 'false';
 $pdo = new FakePDO(['owner_user_id' => 10, 'owner_email' => $PLAIN_EMAIL, 'subscription' => null]);
 $access = getPracticeSubscriptionAccess($pdo, 100);
 check($access !== null && $access['full_access'] === true,
     'billing disabled grants full access regardless of subscription row');
+if ($prevPutenv === false) { putenv('BILLING_ENABLED'); } else { putenv('BILLING_ENABLED=' . $prevPutenv); }
 if ($prevEnv === null) { unset($_ENV['BILLING_ENABLED']); } else { $_ENV['BILLING_ENABLED'] = $prevEnv; }
 
 echo "\n{$passed} passed, {$failed} failed.\n";

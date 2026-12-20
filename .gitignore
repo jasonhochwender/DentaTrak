@@ -343,3 +343,4 @@ NUL
 !/tests/notification-destination-test.php
 !/tests/practice-2fa-enforcement-test.php
 !/tests/scan-inbox-permission-test.php
+!/tests/subscription-practice-access-test.php

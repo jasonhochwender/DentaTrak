@@ -64,6 +64,7 @@ export DB_USER_LOCAL="$USER" DB_PASSWORD_LOCAL="$PASS"
 export ENCRYPTION_KEY="ci-scratch-key-not-a-secret-$(echo -n ci | sha256sum | cut -c1-32)"
 export BILLING_ENABLED=true
 export OPEN_DENTAL_DEVELOPER_KEY="ci-synthetic-dev-key-no-vendor-contact"
+export STRIPE_ENVIRONMENT=test
 
 # jobs=2 balances speed against fixture-table contention; the scratch mysql
 # in CI has no competing load so timeouts reflect genuine hangs.

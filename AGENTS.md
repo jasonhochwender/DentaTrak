@@ -1,3 +1,12 @@
+# Regression testing & CI deployment gate
+
+- **Full procedures: `docs/TESTING.md`**; phase report: `docs/2026-12-20-phase1-regression-testing-report.md`.
+- Runner: `node tests/run-tests.js` (lanes fast/browser/live/prod, automatic classification). Use an isolated scratch DB, never the polluted dev DB: `bash scripts/provision-test-database.sh` then `DB_NAME=dental_case_tracker_test node tests/run-tests.js`.
+- CI gate: `cloudbuild.yaml` runs `tests/critical-suite.txt` (20 tests) in a php+node runner against scratch `mysql:8.4` BEFORE the image build; any failure blocks all deploy steps. Synthetic-only env (`ENCRYPTION_KEY`, `BILLING_ENABLED=true`, `OPEN_DENTAL_DEVELOPER_KEY`) is provided by `scripts/ci-run-tests.sh` — no real credentials exist in CI.
+- House style: self-provisioned uniquely-suffixed fixtures with shutdown cleanup; behavioral assertions over source-grep; `EMAIL_OUTBOUND_DISABLED=true` before any include; never compare `strtotime()` of a DB timestamp with `time()` (timezone frames differ); main.php has CRLF endings — normalize before structural greps.
+- Known hazards: zombie `php -S` servers from killed self-hosting tests (runner sweeps them; ports are fixed per-test); marketing-crm tests share fixed-name fixtures and must not run concurrently; `demo-request-spam` needs 120s+; `medit-archive-verify` correctly fails on Windows (p7zip is a container dependency); admin-practice self-hosting tests depend on the `e2e.test@dentatrak.com` dev fixture user.
+- New test files are gitignored by default: add an allowlist line to `.gitignore` or the test never reaches the repo/CI.
+
 # Public-page maintenance
 
 - Marketing copy is rendered through `t()` from `locales/en-US.json`. The homepage and About page also contain page-specific inline CSS and JSON-LD.
