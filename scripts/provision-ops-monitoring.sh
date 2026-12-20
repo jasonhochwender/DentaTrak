@@ -112,6 +112,13 @@ conditions:
 notificationChannels:
   - $CHANNEL
 alertStrategy:
+  # OPENED+CLOSED: recovery notifications are OPT-IN for metric-based policies
+  # (default is OPENED only). Validated 2026-12-20: without CLOSED no recovery
+  # email is ever sent. Log-based policies cannot send closure notifications
+  # at all (platform limitation - they are always OPENED-only).
+  notificationPrompts:
+    - OPENED
+    - CLOSED
   autoClose: 1800s
 EOF
 upsert_policy "infra-uptime-check-failing" "$TMPD/uptime-alert.yaml"
@@ -141,6 +148,9 @@ conditions:
 notificationChannels:
   - $CHANNEL
 alertStrategy:
+  notificationPrompts:
+    - OPENED
+    - CLOSED
   autoClose: 3600s
 EOF
 upsert_policy "infra-application-5xx-elevated" "$TMPD/5xx-alert.yaml"
@@ -152,7 +162,7 @@ echo "== 4/6 worker-liveness absence alert =="
 gcloud logging metrics create worker_invocations \
     --project="$PROJECT" \
     --description="integration-event-worker request-log invocations per minute" \
-    --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="dtk-app-prod" AND logName:"run.googleapis.com/requests" AND httpRequest.requestUrl:"integration-event-worker.php"' \
+    --log-filter='resource.type="cloud_run_revision" AND resource.labels.service_name="dtk-app-prod" AND logName:"run.googleapis.com%2Frequests" AND httpRequest.requestUrl:"integration-event-worker.php"' \
     --quiet 2>/dev/null || echo "metric exists or filter needs adjustment"
 cat > "$TMPD/worker-absence.yaml" <<EOF
 displayName: infra-integration-worker-silent
@@ -176,6 +186,13 @@ conditions:
 notificationChannels:
   - $CHANNEL
 alertStrategy:
+  # OPENED+CLOSED: recovery notifications are OPT-IN for metric-based policies
+  # (default is OPENED only). Validated 2026-12-20: without CLOSED no recovery
+  # email is ever sent. Log-based policies cannot send closure notifications
+  # at all (platform limitation - they are always OPENED-only).
+  notificationPrompts:
+    - OPENED
+    - CLOSED
   autoClose: 1800s
 EOF
 upsert_policy "infra-integration-worker-silent" "$TMPD/worker-absence.yaml"
@@ -205,6 +222,13 @@ conditions:
 notificationChannels:
   - $CHANNEL
 alertStrategy:
+  # OPENED+CLOSED: recovery notifications are OPT-IN for metric-based policies
+  # (default is OPENED only). Validated 2026-12-20: without CLOSED no recovery
+  # email is ever sent. Log-based policies cannot send closure notifications
+  # at all (platform limitation - they are always OPENED-only).
+  notificationPrompts:
+    - OPENED
+    - CLOSED
   autoClose: 1800s
 EOF
 upsert_policy "infra-cloudsql-unavailable" "$TMPD/sql-down.yaml"
