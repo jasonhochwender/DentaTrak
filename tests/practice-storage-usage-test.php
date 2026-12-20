@@ -19,6 +19,7 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
+require_once __DIR__ . '/test-server-helper.php';
 require_once __DIR__ . '/../api/appConfig.php';
 require_once __DIR__ . '/../api/practice-storage-usage.php';
 
@@ -28,7 +29,7 @@ if (($appConfig['current_environment'] ?? '') !== 'development') {
     die("SKIP: requires development environment\n");
 }
 if (!$pdo) {
-    die("FAIL: no database connection\n");
+    testFatal("FAIL: no database connection\n");
 }
 
 $passed = 0;
@@ -69,7 +70,7 @@ $userId = null;
 $userStmt = $pdo->query("SELECT id FROM users ORDER BY id LIMIT 1");
 $userId = (int)$userStmt->fetchColumn();
 if (!$userId) {
-    die("FAIL: no users table rows for fixture\n");
+    testFatal("FAIL: no users table rows for fixture\n");
 }
 
 function mkLocalObject(int $pid, string $rel, int $bytes, string $fill = 'x'): string {

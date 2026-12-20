@@ -19,7 +19,8 @@
  */
 
 $baseDir = __DIR__ . '/..';
-$port = 18501;
+require_once __DIR__ . '/test-server-helper.php';
+$port = allocateTestPort();
 $base = 'http://127.0.0.1:' . $port;
 $cookieFile = sys_get_temp_dir() . '/dentatrak-remember-test-' . getmypid() . '.txt';
 $reopenFile = sys_get_temp_dir() . '/dentatrak-remember-test-reopen-' . getmypid() . '.txt';

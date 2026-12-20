@@ -50,16 +50,11 @@ function assertEquals(string $name, $expected, $actual, ?string $detail = null):
 // ---------------------------------------------------------------------
 // Server + HTTP helpers (pattern from admin-practices-csrf-and-auth-test)
 // ---------------------------------------------------------------------
+require_once __DIR__ . '/test-server-helper.php';
+
 function startServer(int &$port, array $extraEnv = []) {
     $base = __DIR__ . '/..';
-    for ($p = 18300; $p < 18380; $p++) {
-        $socket = @fsockopen('127.0.0.1', $p, $errno, $errstr, 0.2);
-        if ($socket === false) {
-            $port = $p;
-            break;
-        }
-        fclose($socket);
-    }
+    $port = allocateTestPort();
 
     $stderrPath = sys_get_temp_dir() . '/dentatrak-integrations-' . $port . '.log';
     @file_put_contents(sys_get_temp_dir() . '/dt-null-in.txt', '');

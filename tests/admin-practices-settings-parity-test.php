@@ -9,7 +9,8 @@
  */
 
 $base = __DIR__ . '/..';
-$port = 18301;
+require_once __DIR__ . '/test-server-helper.php';
+$port = allocateTestPort();
 $docRoot = realpath($base);
 
 $serverCmd = "php -S 127.0.0.1:{$port} -t \"{$docRoot}\"";
@@ -25,7 +26,7 @@ $descriptors = [
 ];
 $process = proc_open($serverCmd, $descriptors, $pipes);
 if (!$process) {
-    die("FAIL: Could not start dev server\n");
+    testFatal("FAIL: Could not start dev server\n");
 }
 register_shutdown_function(function () use ($process, $pipes) {
     foreach ($pipes as $p) { if (is_resource($p)) fclose($p); }
@@ -39,7 +40,7 @@ for ($i = 0; $i < 20; $i++) {
     if ($fp) { fclose($fp); $ready = true; break; }
     usleep(200000);
 }
-if (!$ready) die("FAIL: Dev server did not start\n");
+if (!$ready) testFatal("FAIL: Dev server did not start\n");
 
 $passed = 0;
 $failed = 0;

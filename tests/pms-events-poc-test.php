@@ -1416,12 +1416,10 @@ IntegrationManager::registerAdapterFactory('open_dental', function ($c) { return
 // =====================================================================
 echo "--- e2e: subscribe -> webhook -> dedup -> drain ---\n";
 
+require_once __DIR__ . '/test-server-helper.php';
+
 function startPhpServer(int &$port, string $docroot, array $extraEnv = [], ?string $router = null) {
-    for ($p = 18400; $p < 18480; $p++) {
-        $socket = @fsockopen('127.0.0.1', $p, $errno, $errstr, 0.2);
-        if ($socket === false) { $port = $p; break; }
-        fclose($socket);
-    }
+    $port = allocateTestPort();
     $log = sys_get_temp_dir() . '/pms-events-' . $port . '.log';
     @file_put_contents(sys_get_temp_dir() . '/dt-null-in.txt', '');
     $descriptors = [

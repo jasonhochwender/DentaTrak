@@ -65,16 +65,11 @@ function assertContains(string $name, string $needle, string $haystack): void {
     }
 }
 
+require_once __DIR__ . '/test-server-helper.php';
+
 function startServer(int &$port) {
     $base = __DIR__ . '/..';
-    for ($p = 18090; $p < 18150; $p++) {
-        $socket = @fsockopen('127.0.0.1', $p, $errno, $errstr, 0.2);
-        if ($socket === false) {
-            $port = $p;
-            break;
-        }
-        fclose($socket);
-    }
+    $port = allocateTestPort();
 
     $stderrPath = sys_get_temp_dir() . '/dentatrak-server-' . $port . '.log';
     @file_put_contents(sys_get_temp_dir() . '/dt-null-in.txt', '');

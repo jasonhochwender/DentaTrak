@@ -155,12 +155,10 @@ clearOdEnv();
 // =====================================================================
 echo "--- e2e: generate_key lifecycle ---\n";
 
+require_once __DIR__ . '/test-server-helper.php';
+
 function startPhpServer(int &$port, string $docroot, array $extraEnv = [], ?string $router = null) {
-    for ($p = 18500; $p < 18580; $p++) {
-        $s = @fsockopen('127.0.0.1', $p, $e, $er, 0.2);
-        if ($s === false) { $port = $p; break; }
-        fclose($s);
-    }
+    $port = allocateTestPort();
     $log = sys_get_temp_dir() . '/obcred-' . $port . '.log';
     @file_put_contents(sys_get_temp_dir() . '/dt-null-in.txt', '');
     $desc = [

@@ -48,12 +48,13 @@ foreach ($uaCases as [$name, $ua, $wantBrowser, $wantOs]) {
 // ---------------------------------------------------------------------------
 // Part B: end-to-end capture through the app
 // ---------------------------------------------------------------------------
-$port = 18302;
+require_once __DIR__ . '/test-server-helper.php';
+$port = allocateTestPort();
 $docRoot = realpath($base);
 $serverCmd = "php -S 127.0.0.1:{$port} -t \"{$docRoot}\"";
 $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
 $process = proc_open($serverCmd, $descriptors, $pipes);
-if (!$process) die("FAIL: Could not start dev server\n");
+if (!$process) testFatal("FAIL: Could not start dev server\n");
 stream_set_blocking($pipes[1], false);
 stream_set_blocking($pipes[2], false);
 register_shutdown_function(function () use ($process, $pipes) {
@@ -68,7 +69,7 @@ for ($i = 0; $i < 20; $i++) {
     if ($fp) { fclose($fp); $ready = true; break; }
     usleep(200000);
 }
-if (!$ready) die("FAIL: Dev server did not start\n");
+if (!$ready) testFatal("FAIL: Dev server did not start\n");
 
 $baseUrl = "http://127.0.0.1:{$port}";
 

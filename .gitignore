@@ -344,3 +344,4 @@ NUL
 !/tests/practice-2fa-enforcement-test.php
 !/tests/scan-inbox-permission-test.php
 !/tests/subscription-practice-access-test.php
+!/tests/test-server-helper.php

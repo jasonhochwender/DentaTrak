@@ -13,13 +13,14 @@
 require __DIR__ . '/../api/appConfig.php';
 
 $base = __DIR__ . '/..';
-$port = 18312;
+require_once __DIR__ . '/test-server-helper.php';
+$port = allocateTestPort();
 $docRoot = realpath($base);
 
 $serverCmd = "php -S 127.0.0.1:{$port} -t \"{$docRoot}\"";
 $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
 $process = proc_open($serverCmd, $descriptors, $pipes);
-if (!$process) die("FAIL: Could not start dev server\n");
+if (!$process) testFatal("FAIL: Could not start dev server\n");
 stream_set_blocking($pipes[1], false);
 stream_set_blocking($pipes[2], false);
 register_shutdown_function(function () use ($process, $pipes) {
@@ -34,7 +35,7 @@ for ($i = 0; $i < 20; $i++) {
     if ($fp) { fclose($fp); $ready = true; break; }
     usleep(200000);
 }
-if (!$ready) die("FAIL: Dev server did not start\n");
+if (!$ready) testFatal("FAIL: Dev server did not start\n");
 
 $passed = 0;
 $failed = 0;
@@ -68,15 +69,13 @@ function req(string $method, string $url, array $body = [], string $cookieJar = 
 $baseUrl = "http://127.0.0.1:{$port}";
 $jar = tempnam(sys_get_temp_dir(), 'scocook');
 
-$email = getenv('DENTATRAK_TEST_EMAIL') ?: 'e2e.test@dentatrak.com';
-$password = getenv('DENTATRAK_TEST_PASSWORD') ?: '';
-if ($password === '') die("FAIL: DENTATRAK_TEST_PASSWORD not set\n");
-
+// Self-provisioned login-capable user - no dependence on ambient dev
+// credentials or pre-existing fixture accounts (see test-server-helper.php).
 global $pdo;
-$stmtU = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
-$stmtU->execute([$email]);
-$adminUserId = (int)$stmtU->fetchColumn();
-if (!$adminUserId) die("FAIL: test user {$email} not found\n");
+$fixture = createLoginFixtureUser($pdo, 'scopetest');
+$email = $fixture['email'];
+$password = $fixture['password'];
+$adminUserId = $fixture['id'];
 
 $suffix = 'ScopeTest ' . substr(uniqid(), -6);
 $fixturePracticeIds = [];

@@ -8,7 +8,8 @@
  */
 
 $base = __DIR__ . '/..';
-$port = 18300;
+require_once __DIR__ . '/test-server-helper.php';
+$port = allocateTestPort();
 $docRoot = realpath($base);
 
 // Start a local PHP dev server for this test run.
@@ -25,7 +26,7 @@ $descriptors = [
 ];
 $process = proc_open($serverCmd, $descriptors, $pipes);
 if (!$process) {
-    die("FAIL: Could not start dev server\n");
+    testFatal("FAIL: Could not start dev server\n");
 }
 foreach ($pipes as $pipe) {
     if (is_resource($pipe)) stream_set_blocking($pipe, false);
@@ -50,7 +51,7 @@ for ($i = 0; $i < 20; $i++) {
     usleep(200000);
 }
 if (!$ready) {
-    die("FAIL: Dev server did not start\n");
+    testFatal("FAIL: Dev server did not start\n");
 }
 
 $passed = 0;

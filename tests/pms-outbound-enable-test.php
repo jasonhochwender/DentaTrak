@@ -48,12 +48,10 @@ function assertEquals(string $name, $expected, $actual, ?string $detail = null):
         ($detail ? $detail . ' - ' : '') . 'expected ' . var_export($expected, true) . ', got ' . var_export($actual, true));
 }
 
+require_once __DIR__ . '/test-server-helper.php';
+
 function startPhpServer(int &$port, string $docroot, array $extraEnv = [], ?string $router = null) {
-    for ($p = 18500; $p < 18580; $p++) {
-        $socket = @fsockopen('127.0.0.1', $p, $errno, $errstr, 0.2);
-        if ($socket === false) { $port = $p; break; }
-        fclose($socket);
-    }
+    $port = allocateTestPort();
     $log = sys_get_temp_dir() . '/pms-enable-' . $port . '.log';
     @file_put_contents(sys_get_temp_dir() . '/dt-null-in.txt', '');
     $descriptors = [
