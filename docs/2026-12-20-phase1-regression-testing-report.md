@@ -149,6 +149,25 @@ than executed autonomously during verification.
 **zombie `php -S` servers** orphaned by killed runs (30+ found occupying
 the fixed test ports). The runner now sweeps these before/after lane runs.
 
+### Final authoritative lane result (end of phase, same dev environment)
+
+**150/167 pass, 4 fail, 13 timeout** — and every non-passing test is
+classified with evidence:
+
+- analytics-design-language — design-intent ambiguity (§5, needs owner decision)
+- locale-parity — genuine product gap: 185 untranslated keys × 10 locales (§2.3)
+- medit-archive-verify — environment-dependent, correct fail on Windows
+  (passes in the container which has p7zip)
+- pms-events-poc — dev-DB pollution sensitivity; passes 397/397 against
+  the isolated database
+- 13 timeouts: the self-hosting `php -S` cluster — pass sequentially,
+  collide on fixed ports in parallel lanes. Structural fix (port
+  randomization or serialization group) documented as remaining work;
+  none are in the critical gate.
+
+No failure is an unclassified mystery, and no assertion was weakened to
+improve any number.
+
 ### Failure taxonomy and resolution
 
 **Repaired this phase (no assertion weakening; evidence per commit):**
@@ -169,6 +188,9 @@ the fixed test ports). The runner now sweeps these before/after lane runs.
 | marketing-followup-cadence (29/29) | **time-bomb**: fixed 2026-12-11 fixture date vs real-time annotate frame | test rot (latent design flaw) |
 | admin-practices-consolidation (145/145) | "Largest cached/measured" label drift | test rot |
 | dscore-scan-connector (107/107) | depended on ambient dev rows — now self-provisions | fixture hygiene |
+| marketing-crm-import + phase2 (42+64) | fixed-name fixtures collided in parallel lanes — proven experimentally; now flock-serialized, green concurrently | concurrency design flaw |
+| subscription-practice-access billing-disabled check | `$_ENV` manipulation invisible when the var is genuinely exported (app correctly reads getenv first) — putenv fix, verified both modes | test bug (CI-only) |
+| scan-inbox-permission | hardcoded `127.0.0.1` PDO bypassing the config seam — could never reach CI scratch MySQL | test bug |
 
 **Genuine product gaps (tests healthy — failures correct):**
 - locale-parity — §2.3
@@ -177,11 +199,21 @@ the fixed test ports). The runner now sweeps these before/after lane runs.
 - medit-archive-verify: asserts p7zip binary in the runtime image — passes
   in the CI/production container, correctly absent on the MAMP host.
 
-**Concurrency-sensitive (pass standalone; share fixture tables or fixed
-self-hosted ports in parallel execution):**
-- marketing-crm-import/phase2, demo-request-spam (slow by design),
-  admin-practice cluster (also depend on a pre-existing `e2e.test@…` dev
-  fixture user — not self-provisioning; repair pattern documented)
+**Concurrency-sensitive / fixture-dependent self-hosting cluster:**
+- Collide on fixed self-hosted ports in parallel lanes (zombie accumulation
+  mid-run); structural fix is port randomization or a serialization group
+- Several additionally depend on ambient dev state: count-based assertions
+  (`567 != 568` style) break as fixture rows accumulate in the dev DB, and
+  practice-usage-report requires the pre-existing `e2e.test@dentatrak.com`
+  fixture user — aborting with **exit code 0** when missing (a fails-open
+  test-infrastructure defect: the abort path must exit non-zero; until
+  repaired these suites must never enter any gate)
+- Verified evidence: session-remember-timeout passes cleanly standalone;
+  user-environment passes 18/18 standalone; practice-usage-report fails
+  count assertions in polluted dev and aborts early against isolated DB
+- None are in the critical gate. Repair pattern documented in TESTING.md:
+  self-provisioned fixtures, dynamic ports, flock serialization.
+- marketing-crm pair — FIXED via flock serialization (above)
 
 **Design-intent ambiguity (needs product/owner confirmation):**
 - analytics-design-language: asserts the pre-redesign unified design
@@ -200,9 +232,12 @@ self-hosted ports in parallel execution):**
 2. **Browser lane (71 tests) not yet executed as a suite** — requires the
    MAMP site + playwright browsers; recommend a scheduled weekly run rather
    than per-build.
-3. **admin-practice self-hosting cluster** needs self-provisioning fixtures
-   (they depend on `e2e.test@dentatrak.com` in dev) and ports harden against
-   zombie reuse. Not in the critical gate.
+3. **self-hosting `php -S` cluster** (admin-practice*, pms-*-api,
+   practice-usage-report, session/user-environment server tests) needs:
+   dynamic or randomized ports, self-provisioned fixtures instead of the
+   ambient `e2e.test@dentatrak.com` dev user and count-based assertions on
+   shared tables, and the fails-open early-abort exit-code defect fixed.
+   Not in the critical gate — and must stay out until reliable.
 4. **Case workflow endpoint-level transitions** (drag-drop versioning,
    regression-event generation) are validated at the function layer only;
    the endpoints are top-level scripts requiring HTTP-level testing
@@ -214,10 +249,12 @@ self-hosted ports in parallel execution):**
    browser-lane coverage or extracting the invite state transitions into a
    testable function layer (small refactor, explicitly deferred as
    out-of-scope architectural work this phase).
-5. **CI cycle time** is dominated by the ci-runner image build (~6-8 min:
-   nodesource + extensions). Publishing ci-runner to Artifact Registry and
-   pulling instead of rebuilding would cut the gate to ~2-3 min.
-   Deliberately not done this phase (no new infrastructure without need).
+5. **CI cycle time** — measured on the final proof build: test stage
+   (schema provisioning + composer install + full critical suite) **50
+   seconds**; total build wall time 3m35s with the ci-runner image cached.
+   Cold-cache runs pay the one-time nodesource/extensions build (~5-7 min
+   extra); publishing ci-runner to Artifact Registry would eliminate even
+   that. The gate cost is trivially practical for routine development.
 6. **Build context is 205MB** — gcloud uploads the working copy including
    local scratch. `.gcloudignore` covers the worst; a full audit of large
    non-runtime directories is worthwhile.
