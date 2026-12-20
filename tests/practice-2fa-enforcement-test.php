@@ -25,7 +25,9 @@ $swpr    = file_get_contents($root . '/api/switch-practice.php');
 $baa     = file_get_contents($root . '/api/accept-baa.php');
 $invite  = file_get_contents($root . '/api/practice-invite-email.php');
 $saveset = file_get_contents($root . '/api/save-settings.php');
-$main    = file_get_contents($root . '/main.php');
+// Normalize CRLF -> LF: main.php is edited on Windows and line-ending
+// differences must not break structural assertions (behavior unchanged).
+$main    = str_replace("\r\n", "\n", file_get_contents($root . '/main.php'));
 $billing = file_get_contents($root . '/billing.php');
 $tfaPage = file_get_contents($root . '/2fa-required.php');
 $sess    = file_get_contents($root . '/api/session.php');

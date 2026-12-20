@@ -174,10 +174,17 @@ $mkRec = function (array $over) {
 };
 
 $ledgerSent = ['ex@x.com' => true, 'recent@x.com' => true, 'imp@x.com' => true];
+// annotateRecords() evaluates cadence in the REAL time() frame, not the
+// fixed $now used by the direct OutreachEligibility checks above. Ledger
+// ages must therefore be relative to real time, or this test time-bombs:
+// a fixture "5 days ago" of the fixed date drifts outside the cooldown
+// window as real time advances. The asserted invariants (5d inside the
+// 14-day cooldown, 20d/30d outside) are frame-independent.
+$realNow = time();
 $ledgerDetail = [
-    'ex@x.com'     => ['count' => 3, 'last' => $now - 30 * $day],
-    'recent@x.com' => ['count' => 1, 'last' => $now - 5 * $day],
-    'imp@x.com'    => ['count' => 1, 'last' => $now - 20 * $day],
+    'ex@x.com'     => ['count' => 3, 'last' => $realNow - 30 * $day],
+    'recent@x.com' => ['count' => 1, 'last' => $realNow - 5 * $day],
+    'imp@x.com'    => ['count' => 1, 'last' => $realNow - 20 * $day],
 ];
 $ann = ProspectDirectory::annotateRecords([
     'ex' => $mkRec(['email' => 'ex@x.com', 'status' => 'Sent', 'followup_date' => '2026-12-15']),

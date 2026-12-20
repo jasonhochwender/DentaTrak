@@ -336,3 +336,9 @@ NUL
 !/tests/archive-filters-test.php
 !/tests/admin-practices-consolidation-test.php
 !/tests/regression-remake-prompt-test.php
+!/tests/case-workflow-test.php
+!/tests/lab-insights-perf-test.php
+!/tests/lab-detail-scorecard-test.php
+!/tests/marketing-followup-cadence-test.php
+!/tests/notification-destination-test.php
+!/tests/practice-2fa-enforcement-test.php

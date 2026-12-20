@@ -53,6 +53,15 @@ export DB_USER_LOCAL="$USER" DB_PASSWORD_LOCAL="$PASS"
 
 # jobs=2 balances speed against fixture-table contention; the scratch mysql
 # in CI has no competing load so timeouts reflect genuine hangs.
-node tests/run-tests.js --tests-file tests/critical-suite.txt --jobs 2 --timeout 90
+rc=0
+node tests/run-tests.js --tests-file tests/critical-suite.txt --jobs 2 --timeout 90 || rc=$?
+
+if [ "$rc" -ne 0 ]; then
+    echo "== critical suite FAILED - captured output of failing tests:"
+    # The runner tsv carries the first ~300 chars of each failure's output -
+    # print it here so Cloud Build logs diagnose without a reproduction cycle.
+    awk -F'\t' '$2 != "PASS" { print "--- " $1; print substr($5, 1, 1200) }' tests/.results/fast.tsv 2>/dev/null || true
+    exit "$rc"
+fi
 
 echo "== critical regression suite PASSED"

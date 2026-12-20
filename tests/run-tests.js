@@ -151,7 +151,7 @@ function runOne(rel, timeoutMs) {
         });
         function finish(verdict, rc) {
             const dur = ((Date.now() - start) / 1000).toFixed(1);
-            const detail = out.replace(/[\n\t]+/g, '~').replace(/ +/g, ' ').slice(0, 300);
+            const detail = out.replace(/[\n\t]+/g, '~').replace(/ +/g, ' ').slice(0, 1500);
             resolve({ rel, verdict, dur, rc: rc === null ? 'timeout' : rc, detail });
         }
     });

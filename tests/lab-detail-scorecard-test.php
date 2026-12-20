@@ -52,7 +52,10 @@ ok(strpos($js, 'lab_remake_rate') !== false, 'lab-attributed remake rate preserv
 ok(strpos($js, 'workflow_regressions') !== false, 'workflow regressions metric');
 ok(strpos($js, 'revisionCount') !== false && strpos($js, 'revisionRate') !== false, 'revision fields used');
 ok(strpos($js, 'liDetailRemakes') !== false, 'remake detail anchor');
-ok(strpos($js, 'liRevisionsSection') !== false, 'regressions anchor');
+// The redesign consolidated regressions into the quality section: the
+// scorecard regressions link now anchors to #liQualitySection (a real
+// section in main.php) instead of the retired #liRevisionsSection.
+ok(strpos($js, 'liQualitySection') !== false, 'regressions anchor');
 ok(strpos($js, 'remake_details_link') !== false && strpos($js, 'regressions_link') !== false, 'quality detail links');
 ok(strpos($js, 'rateDenominator') !== false && strpos($js, 'rateSufficient') !== false, 'remake denominator/sufficiency preserved');
 
