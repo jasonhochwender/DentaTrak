@@ -40,6 +40,15 @@ Exit code is 0 only when every executed test passes. Results land in
 | live | hits external vendor sandboxes (Open Dental demo, webhook.site, DS Core, Medit staging) | operational probing only, never a gate |
 | prod | touches production dentatrak.com | deliberate post-deploy verification only |
 
+Browser-lane prerequisites: the MAMP site on http://localhost/DentaTrak,
+playwright browsers installed, and test credentials via
+`DENTATRAK_TEST_EMAIL`/`DENTATRAK_TEST_PASSWORD` (several suites fall back
+to hardcoded e2e users that must exist in the database). Suites sharing the
+same account must run sequentially - parallel execution collides on shared
+session state. As of this writing the browser lane has not been executed as
+a suite; individual suites run green when their credential precondition is
+met. Recommended: a weekly scheduled execution rather than per-build.
+
 Classification is automatic by content (see `classify()` in run-tests.js) -
 no manifest to keep in sync. A test that starts hitting a vendor sandbox
 moves itself to the live lane automatically.

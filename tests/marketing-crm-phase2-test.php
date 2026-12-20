@@ -19,6 +19,16 @@
 
 declare(strict_types=1);
 
+// These suites share fixed-name CRMTEST fixture rows; parallel execution
+// collides on duplicate inserts and cross-contaminated counts. Serialize
+// all marketing-crm suites against one another through a shared flock -
+// released automatically on exit, including fatals.
+$__crmLock = fopen(sys_get_temp_dir() . DIRECTORY_SEPARATOR . "marketing-crm-test.lock", "c");
+if ($__crmLock === false || !flock($__crmLock, LOCK_EX)) {
+    fwrite(STDERR, "unable to acquire marketing-crm test lock" . PHP_EOL);
+    exit(1);
+}
+
 $baseDir = __DIR__ . '/..';
 require_once $baseDir . '/api/appConfig.php';
 require_once $baseDir . '/api/feature-flags.php';

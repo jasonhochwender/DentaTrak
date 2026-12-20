@@ -39,7 +39,7 @@ fs.mkdirSync(OUTDIR, { recursive: true });
 const args = process.argv.slice(2);
 let lane = 'fast';
 let jobs = 4;
-let timeoutSec = 60;
+let timeoutSec = 120;
 let filter = '';
 let listOnly = false;
 let runFast = false, runBrowser = false;
