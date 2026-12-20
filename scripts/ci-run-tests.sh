@@ -51,6 +51,20 @@ export DB_HOST_LOCAL="$HOST" DB_PORT_LOCAL="$PORT" DB_NAME="$DBNAME"
 # bootstrap expects, pointing at the scratch database.
 export DB_USER_LOCAL="$USER" DB_PASSWORD_LOCAL="$PASS"
 
+# Synthetic configuration the application requires before its behavior can be
+# exercised. Every value is throwaway and encrypts/authenticates NOTHING real:
+# - ENCRYPTION_KEY: IntegrationCredentials fails closed without a configured
+#   key (correct production behavior); the scratch key encrypts synthetic
+#   fixtures in the scratch database only.
+# - BILLING_ENABLED: subscription enforcement is gated on this flag; the
+#   critical suite verifies enforcement semantics, so billing must be ON.
+# - OPEN_DENTAL_DEVELOPER_KEY: the adapter builds auth headers from server
+#   config before the (mocked) transport is ever invoked; no network call
+#   occurs in any critical-suite test.
+export ENCRYPTION_KEY="ci-scratch-key-not-a-secret-$(echo -n ci | sha256sum | cut -c1-32)"
+export BILLING_ENABLED=true
+export OPEN_DENTAL_DEVELOPER_KEY="ci-synthetic-dev-key-no-vendor-contact"
+
 # jobs=2 balances speed against fixture-table contention; the scratch mysql
 # in CI has no competing load so timeouts reflect genuine hangs.
 rc=0

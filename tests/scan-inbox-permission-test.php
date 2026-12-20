@@ -25,9 +25,17 @@ require_once __DIR__ . '/../api/integrations/scanners/SimulatedScannerConnector.
 require_once __DIR__ . '/../api/feature-flags.php';
 require_once __DIR__ . '/../api/encryption.php';
 
+// Connect through the appConfig resolution (DB_HOST_LOCAL/DB_PORT_LOCAL/
+// DB_NAME env overrides) so the test runs against whatever database the
+// environment provides - dev MAMP, the isolated scratch database, or the CI
+// testdb container - instead of a hardcoded loopback instance.
+$dsn = sprintf(
+    'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+    $appConfig['db_host'], $appConfig['db_port'], $appConfig['db_name']
+);
 $pdo = new PDO(
-    'mysql:host=127.0.0.1;port=3308;dbname=dental_case_tracker;charset=utf8mb4',
-    'root', 'root', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    $dsn,
+    $appConfig['db_user'], $appConfig['db_password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
 );
 
 $passed = 0; $failed = 0;

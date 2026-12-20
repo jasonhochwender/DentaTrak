@@ -342,3 +342,4 @@ NUL
 !/tests/marketing-followup-cadence-test.php
 !/tests/notification-destination-test.php
 !/tests/practice-2fa-enforcement-test.php
+!/tests/scan-inbox-permission-test.php
