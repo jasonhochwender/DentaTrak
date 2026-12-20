@@ -36,6 +36,12 @@ echo "== provisioning isolated scratch database"
 DB_HOST_LOCAL="$HOST" DB_PORT_LOCAL="$PORT" DB_USER_LOCAL="$USER" DB_PASSWORD_LOCAL="$PASS" \
     bash scripts/provision-test-database.sh "$DBNAME"
 
+echo "== installing composer dependencies (vendor/ is not in the build context)"
+# Application code requires vendor/autoload.php (e.g. email-sender.php); the
+# build context excludes vendor/ by design, so install pinned dependencies
+# from composer.lock into the workspace before any test can run.
+composer install --no-interaction --no-progress --prefer-dist --quiet
+
 echo "== executing critical regression suite"
 # EMAIL_OUTBOUND_DISABLED is the documented staging guard; belt-and-braces
 # here since no credentials for any external service exist in this container.

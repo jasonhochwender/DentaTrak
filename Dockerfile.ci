@@ -4,6 +4,12 @@
 # the runtime major version in the production Dockerfile.
 FROM php:8.5-cli-bookworm
 
+# composer: vendor/ is deliberately excluded from the build context
+# (.gcloudignore), but application code requires vendor/autoload.php (e.g.
+# email-sender.php -> PHPMailer). Tests run against the workspace source, so
+# ci-run-tests.sh performs `composer install` into the workspace at runtime.
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
 # node 20 (same major as local dev), mysql client for schema provisioning,
 # bash for the provisioning scripts, p7zip for archive-dependent tests.
 RUN apt-get update \

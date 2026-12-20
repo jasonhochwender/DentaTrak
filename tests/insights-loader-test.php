@@ -30,6 +30,11 @@ $js = <<<'JS'
 
 global.window = global;
 
+// The extracted loader region calls dtThemeAllCharts() after Chart.js loads
+// (chart theming lives outside the extracted region in app.js). Stub it so
+// the harness isolates load orchestration, which is what this test verifies.
+global.dtThemeAllCharts = function () { global.__dtThemeCalls = (global.__dtThemeCalls || 0) + 1; };
+
 global.document = {
   _els: {},
   createElement: function (tag) {

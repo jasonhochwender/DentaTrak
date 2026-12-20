@@ -335,3 +335,4 @@ NUL
 !/tests/case-type-dedupe-test.php
 !/tests/archive-filters-test.php
 !/tests/admin-practices-consolidation-test.php
+!/tests/regression-remake-prompt-test.php
