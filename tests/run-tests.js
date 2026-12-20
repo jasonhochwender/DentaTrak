@@ -104,7 +104,14 @@ function classify(rel) {
 // the failures cascade. Sweep them before and after a lane run. Only processes
 // matching the test-server pattern are killed; the MAMP/dev servers never use
 // `php -S 127` invocations.
+// DT_SKIP_SERVER_SWEEP=1 opts out: the isolated weekly browser orchestrator
+// runs its own php -S isolation server through the lane - the sweep would kill
+// it mid-run (observed: every browser test ECONNREFUSED). The orchestrator owns
+// that server's lifecycle via its EXIT trap. Dynamic OS-assigned ports have
+// removed the original collision hazard the sweep defended against, so skipping
+// it costs only the resource hygiene of a post-run cleanup.
 function sweepZombieServers() {
+    if (process.env.DT_SKIP_SERVER_SWEEP === '1') return Promise.resolve();
     return new Promise(resolve => {
         try {
             const child = process.platform === 'win32'

@@ -14,7 +14,7 @@ if (-not (Test-Path $bash)) { throw "bash.exe not found - install Git for Window
 
 $taskName = 'DentaTrakBrowserRegressionWeekly'
 $script = Join-Path $repo 'scripts\run-browser-lane-isolated.sh'
-$action = New-ScheduledTaskAction -Execute $bash -Argument "-lc `"cd '$($repo -replace '\','/')' && bash scripts/run-browser-lane-isolated.sh`""
+$action = New-ScheduledTaskAction -Execute $bash -Argument "-lc `"cd '$($repo -replace '\\','/')' && bash scripts/run-browser-lane-isolated.sh`""
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 03:00
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
 

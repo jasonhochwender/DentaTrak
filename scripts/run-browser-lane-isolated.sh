@@ -60,8 +60,11 @@ seed=$(curl -s -X POST "http://127.0.0.1:$PORT/api/test-helpers.php" \
 echo "shared credential seed: $(echo "$seed" | head -c 120)"
 
 # 3. lane execution (browser tests self-provision through registration or
-#    test-helpers; tests sharing account state already serialize per house rules)
+#    test-helpers; tests sharing account state already serialize per house rules).
+# DT_SKIP_SERVER_SWEEP=1 protects this script's own isolation server from the
+# runner's zombie sweep - its lifecycle is owned by the EXIT trap above.
 BASE_URL="http://127.0.0.1:$PORT" DB_NAME=dental_case_tracker_test EMAIL_OUTBOUND_DISABLED=true \
+DT_SKIP_SERVER_SWEEP=1 \
 DENTATRAK_TEST_EMAIL="$TEST_EMAIL" DENTATRAK_TEST_PASSWORD="$TEST_PASSWORD" \
     node tests/run-tests.js --browser --jobs 1 --timeout 180
 rc=$?
