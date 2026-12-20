@@ -331,3 +331,7 @@ NUL
 !/tests/critical-suite.txt
 !/tests/fixtures/
 !/tests/fixtures/baseline-schema.sql
+!/tests/country-onboarding-test.php
+!/tests/case-type-dedupe-test.php
+!/tests/archive-filters-test.php
+!/tests/admin-practices-consolidation-test.php
