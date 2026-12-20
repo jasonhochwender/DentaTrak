@@ -1,0 +1,93 @@
+backendType: SECOND_GEN
+connectionName: dtk-prod-core:us-east1:dtk-sql-prod
+createTime: '2025-12-14T20:51:10.749Z'
+databaseInstalledVersion: MYSQL_8_4_13
+databaseVersion: MYSQL_8_4
+etag: 808e6e780994d8ef24bd8ce7e0aff1181770b012a2bd3516254c04812199f176
+gceZone: us-east1-c
+geminiConfig:
+  activeQueryEnabled: false
+  entitled: false
+  flagRecommenderEnabled: true
+  indexAdvisorEnabled: false
+includeReplicasForMajorVersionUpgrade: false
+instanceType: CLOUD_SQL_INSTANCE
+ipAddresses:
+- ipAddress: 34.139.144.136
+  type: PRIMARY
+- ipAddress: 10.20.0.3
+  type: PRIVATE
+kind: sql#instance
+maintenanceVersion: MYSQL_8_4_13.R20261126.03_06
+name: dtk-sql-prod
+project: dtk-prod-core
+region: us-east1
+satisfiesPzi: false
+selfLink: https://sqladmin.googleapis.com/sql/v1beta4/projects/dtk-prod-core/instances/dtk-sql-prod
+  <redacted-certificate>
+  certSerialNumber: '0'
+  commonName: C=US,O=Google\, Inc,CN=Google Cloud SQL Server CA,dnQualifier=bf065488-444a-4967-ba39-b18ef0d5ad3e
+  createTime: '2025-12-14T20:53:33.478Z'
+  expirationTime: '2035-12-12T20:54:33.478Z'
+  instance: dtk-sql-prod
+  kind: sql#sslCert
+  sha1Fingerprint: 89f33ee19e481042fd20c6bc6e97ff928b886ec7
+serviceAccountEmailAddress: p1029275239454-b7y9oo@gcp-sa-cloud-sql.iam.gserviceaccount.com
+settings:
+  activationPolicy: ALWAYS
+  availabilityType: ZONAL
+  backupConfiguration:
+    backupRetentionSettings:
+      retainedBackups: 30
+      retentionUnit: COUNT
+    backupTier: STANDARD
+    binaryLogEnabled: true
+    enabled: true
+    kind: sql#backupConfiguration
+    startTime: 23:00
+    transactionLogRetentionDays: 7
+    transactionalLogStorageState: CLOUD_STORAGE
+  connectorEnforcement: NOT_REQUIRED
+  dataDiskSizeGb: '10'
+  dataDiskType: PD_SSD
+  deletionProtectionEnabled: true
+  edition: ENTERPRISE
+  enableDataplexIntegration: false
+  enableGoogleMlIntegration: false
+  finalBackupConfig:
+    enabled: true
+    retentionDays: 30
+  insightsConfig: {}
+  ipConfiguration:
+    enablePrivatePathForGoogleCloudServices: false
+    ipv4Enabled: true
+    message: Configuring authorized network or using CloudSQL auth proxy or language
+      connectors is a prerequisite for connecting to Public IP. Please refer to the
+      documentation for more details https://cloud.google.com/sql/docs/mysql/authorize-networks.
+    privateNetwork: projects/dtk-prod-core/global/networks/default
+    requireSsl: false
+    serverCaMode: GOOGLE_MANAGED_INTERNAL_CA
+    serverCertificateRotationMode: SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED
+    sslMode: ALLOW_UNENCRYPTED_AND_ENCRYPTED
+  kind: sql#settings
+  locationPreference:
+    kind: sql#locationPreference
+    zone: us-east1-c
+  maintenanceWindow:
+    day: 0
+    hour: 0
+    kind: sql#maintenanceWindow
+  pricingPlan: PER_USE
+  replicationLagMaxSeconds: 31536000
+  replicationType: SYNCHRONOUS
+  retainBackupsOnDelete: true
+  settingsVersion: '487'
+  storageAutoResize: true
+  storageAutoResizeLimit: '0'
+  tier: db-g1-small
+sqlNetworkArchitecture: NEW_NETWORK_ARCHITECTURE
+state: RUNNABLE
+upgradableDatabaseVersions:
+- displayName: MySQL 9.7
+  majorVersion: MYSQL_9_7
+  name: MYSQL_9_7

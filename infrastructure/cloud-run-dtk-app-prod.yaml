@@ -1,0 +1,1134 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  annotations:
+    run.googleapis.com/client-name: gcloud
+    run.googleapis.com/client-version: 596.0.1
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/ingress-status: internal-and-cloud-load-balancing
+    run.googleapis.com/maxScale: '20'
+    run.googleapis.com/operation-id: 15612629-03d0-4dd0-88a3-bbb087292106
+    run.googleapis.com/urls: '["https://dtk-app-prod-1029275239454.us-east1.run.app","https://dtk-app-prod-6y7s3km7ra-ue.a.run.app"]'
+    serving.knative.dev/creator: jason.hochwender@dentatrak.com
+    serving.knative.dev/lastModifier: 1029275239454-compute@developer.gserviceaccount.com
+  creationTimestamp: '2025-12-14T22:20:03.172237Z'
+  generation: 1545
+  labels:
+    cloud.googleapis.com/location: us-east1
+  name: dtk-app-prod
+  namespace: '1029275239454'
+  resourceVersion: AAZjB55pfbk
+  selfLink: /apis/serving.knative.dev/v1/namespaces/1029275239454/services/dtk-app-prod
+  uid: e052ffa9-c97d-4b61-b0a4-dcb3da2c9abb
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/maxScale: '3'
+        autoscaling.knative.dev/minScale: '0'
+        run.googleapis.com/client-name: gcloud
+        run.googleapis.com/client-version: 596.0.1
+        run.googleapis.com/cloudsql-instances: dtk-prod-core:us-east1:dtk-sql-prod
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/sessionAffinity: 'false'
+        run.googleapis.com/startup-cpu-boost: 'true'
+        run.googleapis.com/vpc-access-connector: dtk-vpc-prod
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+      labels:
+        client.knative.dev/nonce: rdjkaskzfa
+        run.googleapis.com/startupProbeType: Default
+    spec:
+      containerConcurrency: 80
+      containers:
+      - env:
+        - name: CLOUD_SQL_CONNECTION_NAME
+          value: dtk-prod-core:us-east1:dtk-sql-prod
+        - name: SUPER_USERS
+          value: jason.hochwender@dentatrak.com,jason.hochwender@gmail.com,will.virrello@dentatrak.com,william.verrillo@gmail.com,dentalpractice@dentatrak.com,lab@dentatrak.com,pacoletstudios@gmail.com
+        - name: GCS_BUCKET_NAME
+          value: dtk-prod-case-files
+        - name: SHOW_DEV_TOOLS
+          value: 'true'
+        - name: BILLING_ENABLED
+          value: 'true'
+        - name: STRIPE_ENVIRONMENT
+          value: live
+        - name: STRIPE_PUBLISHABLE_KEY
+          value: pk_live_51SgudkQk34photKQutcqS1HYJ0FYOZ2yMBCKV7LHvF3PSIjdaaQX6kGcjt5c8DeWLmPTPDUz8boJ9AKjv9dYXsZh004CWrtfoO
+        - name: STRIPE_OPERATE_MONTHLY_PRICE_ID
+          value: price_1UWcoKQk34photKQkH1iLjvL
+        - name: STRIPE_OPERATE_ANNUAL_PRICE_ID
+          value: price_1UWcqeQk34photKQGjpEeLLz
+        - name: STRIPE_CONTROL_MONTHLY_PRICE_ID
+          value: price_1UWcwbQk34photKQ04DRGBy2
+        - name: STRIPE_CONTROL_ANNUAL_PRICE_ID
+          value: price_1UWd19Qk34photKQBnt8ARL0
+        - name: APP_BASE_URL
+          value: https://dentatrak.com
+        - name: SHOW_LAB_INSIGHTS
+          value: 'true'
+        - name: STRIPE_SCALE_MONTHLY_PRICE_ID
+          value: price_1UWcqfQk34photKQ6XOc8Bfu
+        - name: STRIPE_SCALE_ANNUAL_PRICE_ID
+          value: price_1UWcqfQk34photKQuMUeXgL2
+        - name: STRIPE_SCALE_ADDITIONAL_MONTHLY_PRICE_ID
+          value: price_1U5XeVQk34photKQL7vld211
+        - name: STRIPE_SCALE_ADDITIONAL_ANNUAL_PRICE_ID
+          value: price_1U5XfUQk34photKQ0PX1tCa2
+        - name: SHOW_TOUR
+          value: 'false'
+        - name: SHOW_NOTIFICATIONS
+          value: 'true'
+        - name: EMAIL_FROM
+          value: noreply@dentatrak.com
+        - name: EMAIL_FROM_NAME
+          value: DentaTrak
+        - name: SHOW_CASE_DOWNLOAD_ALL
+          value: 'true'
+        - name: DENTATRAK_BULK_ZIP_MAX_BYTES
+          value: '5368709120'
+        - name: SHOW_COMMENTS
+          value: 'true'
+        - name: SHOW_PMS_INTEGRATIONS
+          value: 'true'
+        - name: OPEN_DENTAL_DEVELOPER_PORTAL_KEY
+          value: <redacted-plain-env-secret>
+        - name: SHOW_AI_CHAT
+          value: 'True'
+        - name: STRIPE_FABG_PROMOTION_CODE
+          value: FABG25
+        - name: STRIPE_FABG_PROMOTION_CODE_ID
+          value: promo_1UPtm8Qk34photKQw0bu9TPG
+        - name: STRIPE_OPERATE_FABG_ANNUAL_PRICE_ID
+          value: price_1UWcq5Qk34photKQaxSboHvk
+        - name: STRIPE_CONTROL_FABG_ANNUAL_PRICE_ID
+          value: price_1UWd01Qk34photKQXWNcAmQR
+        - name: STRIPE_SCALE_FABG_ANNUAL_PRICE_ID
+          value: price_1UWcqgQk34photKQ2e6y7g8l
+        - name: STRIPE_SCALE_FABG_ADDITIONAL_ANNUAL_PRICE_ID
+          value: price_1UQDDtQk34photKQv6n0zGFI
+        - name: STRIPE_FABG_PORTAL_CONFIGURATION_ID
+          value: bpc_1UQDDuQk34photKQCfMGlxuL
+        - name: STRIPE_FABG_PORTAL_FALLBACK_CONFIGURATION_ID
+          value: bpc_1UQDDuQk34photKQHguQsYWh
+        - name: DS_CORE_SANDBOX_CLIENT_ID
+          value: 70506dee-2e30-4a04-b075-54351ea122b2
+        - name: DS_CORE_ENVIRONMENT
+          value: production
+        - name: DS_CORE_ALLOWED_PRACTICES
+          value: '*'
+        - name: DS_CORE_CONNECT
+          value: 'true'
+        - name: SCANNER_INBOX
+          value: 'true'
+        - name: SCANNER_INBOX_PERMISSION_UI
+          value: 'true'
+        - name: DS_CORE_PROD_CLIENT_ID
+          value: 0110161e-2e8b-4e5e-b2d0-0c94d835a3f6
+        - name: MEDIT_STAGE_CLIENT_ID
+          value: bS3Pfl0WknloFxDeQkeJD2O8FNrL2l7N
+        - name: OUTREACH_API_TOKEN
+          value: <redacted-plain-env-secret>
+        - name: MEDIT_CONNECT
+          value: 'true'
+        - name: MEDIT_ENVIRONMENT
+          value: production
+        - name: MEDIT_ALLOWED_PRACTICES
+          value: '*'
+        - name: MEDIT_PROD_CLIENT_ID
+          value: gKSDsmyZ2JmxSx9jG6M5AMri5XMSN4Ko
+        - name: MEDIT_REQUEST_PATIENT_SCOPE
+          value: '1'
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: DB_PASSWORD
+        - name: ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: ENCRYPTION_KEY
+        - name: GOOGLE_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GOOGLE_CLIENT_ID
+        - name: GOOGLE_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GOOGLE_CLIENT_SECRET
+        - name: SENDGRID_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: sendgrid-api-key
+        - name: STRIPE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: STRIPE_SECRET_KEY
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GEMINI_API_KEY
+        - name: GOOGLE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GOOGLE_API_KEY
+        - name: RESEND_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: RESEND_API_KEY
+        - name: STRIPE_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: STRIPE_WEBHOOK_SECRET
+        - name: QUEUE_WORKER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: '4'
+              name: dtk-prod-queue-worker-token
+        - name: OPEN_DENTAL_DEVELOPER_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: OPEN_DENTAL_DEVELOPER_KEY
+        - name: DS_CORE_SANDBOX_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: DS_CORE_SANDBOX_CLIENT_SECRET
+        - name: DS_CORE_PROD_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: DS_CORE_PROD_CLIENT_SECRET
+        - name: MEDIT_STAGE_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: MEDIT_STAGE_CLIENT_SECRET
+        - name: GMAIL_REFRESH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dtk-prod-gmail-refresh-token
+        - name: MEDIT_PROD_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: MEDIT_PROD_CLIENT_SECRET
+        - name: MARKETING_OUTREACH
+          value: 'true'
+        - name: EXPORT_RUN_JOB
+          value: dtk-export-worker
+        - name: DATA_EXPORT_V2
+          value: 'true'
+        - name: DATA_EXPORT_V2_PRACTICES
+          value: '19'
+        - name: ASK_CASE_DATA_TOOLS
+          value: 'false'
+        - name: MARKETING_CRM_READS
+          value: 'true'
+        - name: MARKETING_SENDING
+          value: 'true'
+        - name: MARKETING_SEND_ALLOWLIST
+          value: '*'
+        - name: AGREEMENT_CA_ID
+          value: ca_package
+        - name: AGREEMENT_CA_VERSION
+          value: v1.1-2026-11-29
+        - name: AGREEMENT_CA_PARTIAL
+          value: ca-package
+        - name: AGREEMENT_MX_ID
+          value: mx_package
+        - name: AGREEMENT_MX_VERSION
+          value: v1.1-2026-11-29
+        - name: AGREEMENT_MX_PARTIAL
+          value: mx-package
+        - name: OD_DELETE_RECONCILE
+          value: 'true'
+        - name: CUSTOMER_FEEDBACK
+          value: 'true'
+        - name: SURVEY_TOKEN_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dtk-prod-survey-token-key
+        - name: STRIPE_CONTROL_FABG_ANNUAL_LEGACY_PRICE_ID
+          value: price_1UWcqgQk34photKQuJF8OWTM
+        - name: OD_DELETE_RECONCILE_TIME_BUDGET
+          value: '20'
+        - name: OD_DELETE_RECONCILE_GLOBAL_BUDGET
+          value: '45'
+        - name: INTEGRATION_DISCOVERY_PAGES_PER_PASS
+          value: '1'
+        - name: INTEGRATION_CASE_RECONCILE_BATCH
+          value: '25'
+        image: us-east1-docker.pkg.dev/dtk-prod-core/app-repo/dtk-app-prod:12256edfb999da8b9b647a2cfe1e06ced6e605c3
+        name: dtk-app-prod-1
+        ports:
+        - containerPort: 8080
+          name: http1
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        startupProbe:
+          failureThreshold: 1
+          periodSeconds: 240
+          tcpSocket:
+            port: 8080
+          timeoutSeconds: 240
+      serviceAccountName: 1029275239454-compute@developer.gserviceaccount.com
+      timeoutSeconds: 3600
+  traffic:
+  - latestRevision: true
+    percent: 100
+  - revisionName: dtk-app-prod-00988-joh
+    tag: staged-efae051
+  - revisionName: dtk-app-prod-00989-xew
+    tag: staged-721d16f
+  - revisionName: dtk-app-prod-00991-miy
+    tag: staged-272615a
+  - revisionName: dtk-app-prod-00993-huh
+    tag: staged-01f329e
+  - revisionName: dtk-app-prod-00995-yew
+    tag: staged-8162b97
+  - revisionName: dtk-app-prod-00997-huk
+    tag: staged-c01542d
+  - revisionName: dtk-app-prod-00999-cep
+    tag: staged-7b6b13b
+  - revisionName: dtk-app-prod-01001-wik
+    tag: staged-819ade0
+  - revisionName: dtk-app-prod-01003-nav
+    tag: staged-32c8114
+  - revisionName: dtk-app-prod-01005-qog
+    tag: staged-dfd677d
+  - revisionName: dtk-app-prod-01007-xim
+    tag: staged-c3da702
+  - revisionName: dtk-app-prod-01009-gom
+    tag: staged-846ad5a
+  - revisionName: dtk-app-prod-01011-max
+    tag: staged-7dcc48b
+  - revisionName: dtk-app-prod-01013-xon
+    tag: staged-86d0548
+  - revisionName: dtk-app-prod-01015-tuk
+    tag: staged-cb1f411
+  - revisionName: dtk-app-prod-01017-jar
+    tag: staged-faababe
+  - revisionName: dtk-app-prod-01019-kad
+    tag: staged-9161de8
+  - revisionName: dtk-app-prod-01021-dis
+    tag: staged-32147a4
+  - revisionName: dtk-app-prod-01023-xer
+    tag: staged-bc7336d
+  - revisionName: dtk-app-prod-01025-suz
+    tag: staged-5589a56
+  - revisionName: dtk-app-prod-01027-kot
+    tag: staged-72ff4c0
+  - revisionName: dtk-app-prod-01029-tut
+    tag: staged-5e84dc9
+  - revisionName: dtk-app-prod-01031-xax
+    tag: staged-7ace38d
+  - revisionName: dtk-app-prod-01033-zok
+    tag: staged-27c29a1
+  - revisionName: dtk-app-prod-01035-rih
+    tag: staged-91eedf2
+  - revisionName: dtk-app-prod-01037-cuw
+    tag: staged-d79dcaf
+  - revisionName: dtk-app-prod-01041-xuj
+    tag: staged-225d2bc
+  - revisionName: dtk-app-prod-01045-dax
+    tag: staged-fc64b8c
+  - revisionName: dtk-app-prod-01049-jez
+    tag: staged-eaf766f
+  - revisionName: dtk-app-prod-01053-zek
+    tag: staged-c55b1c2
+  - revisionName: dtk-app-prod-01057-top
+    tag: staged-d0a80a0
+  - revisionName: dtk-app-prod-01060-dob
+    tag: staged-194f9ce
+  - revisionName: dtk-app-prod-01063-tuk
+    tag: staged-8789035
+  - revisionName: dtk-app-prod-01067-boc
+    tag: staged-9d76b10
+  - revisionName: dtk-app-prod-01071-juz
+    tag: staged-ee547ae
+  - revisionName: dtk-app-prod-01074-caw
+    tag: staged-c05566b
+  - revisionName: dtk-app-prod-01076-new
+    tag: staged-94f78b2
+  - revisionName: dtk-app-prod-01078-wob
+    tag: staged-e1717b0
+  - revisionName: dtk-app-prod-01082-mep
+    tag: staged-bcfd7c5
+  - revisionName: dtk-app-prod-01086-xep
+    tag: staged-1caaf3a
+  - revisionName: dtk-app-prod-01089-wur
+    tag: staged-e6af13c
+  - revisionName: dtk-app-prod-01094-yul
+    tag: staged-fb8dd11
+  - revisionName: dtk-app-prod-01096-bub
+    tag: staged-85811c4
+  - revisionName: dtk-app-prod-01097-val
+    tag: staged-5dace5b
+  - revisionName: dtk-app-prod-01099-qih
+    tag: staged-ff4abd0
+  - revisionName: dtk-app-prod-01100-yot
+    tag: staged-4db9160
+  - revisionName: dtk-app-prod-01102-viw
+    tag: staged-4bc254d
+  - revisionName: dtk-app-prod-01104-xex
+    tag: staged-c692f86
+  - revisionName: dtk-app-prod-01106-sec
+    tag: staged-fb2fd0f
+  - revisionName: dtk-app-prod-01108-fej
+    tag: staged-9225c47
+  - revisionName: dtk-app-prod-01110-reb
+    tag: staged-990e84b
+  - revisionName: dtk-app-prod-01112-fip
+    tag: staged-520fd3d
+  - revisionName: dtk-app-prod-01114-nuw
+    tag: staged-438973b
+  - revisionName: dtk-app-prod-01116-caz
+    tag: staged-06e1a72
+  - revisionName: dtk-app-prod-01118-zib
+    tag: staged-1cc5f52
+  - revisionName: dtk-app-prod-01120-wep
+    tag: staged-b1fa198
+  - revisionName: dtk-app-prod-01122-kam
+    tag: staged-3e7f903
+  - revisionName: dtk-app-prod-01124-bet
+    tag: staged-7e93327
+  - revisionName: dtk-app-prod-01126-vuf
+    tag: staged-ae71d39
+  - revisionName: dtk-app-prod-01128-zan
+    tag: staged-2a8efc7
+  - revisionName: dtk-app-prod-01130-tor
+    tag: staged-726dc00
+  - revisionName: dtk-app-prod-01132-mir
+    tag: staged-726dc008
+  - revisionName: dtk-app-prod-01134-hiq
+    tag: staged-c8f6147
+  - revisionName: dtk-app-prod-01136-som
+    tag: staged-c8f61472
+  - revisionName: dtk-app-prod-01138-toh
+    tag: staged-586a9e2
+  - revisionName: dtk-app-prod-01140-fiy
+    tag: staged-586a9e29
+  - revisionName: dtk-app-prod-01142-veb
+    tag: staged-86df229
+  - revisionName: dtk-app-prod-01144-gof
+    tag: staged-4832811
+  - revisionName: dtk-app-prod-01148-hav
+    tag: staged-d48f189
+  - revisionName: dtk-app-prod-01151-fon
+    tag: staged-173cae4
+  - revisionName: dtk-app-prod-01157-qek
+    tag: staged-0332800
+  - revisionName: dtk-app-prod-01161-tuy
+    tag: staged-bf692bc
+  - revisionName: dtk-app-prod-01163-tox
+    tag: staged-b0787a6
+  - revisionName: dtk-app-prod-01167-lep
+    tag: staged-5f5651f
+  - revisionName: dtk-app-prod-01169-buk
+    tag: staged-a5eed5d
+  - revisionName: dtk-app-prod-01172-yat
+    tag: staged-2c94ff7
+  - revisionName: dtk-app-prod-01174-wis
+    tag: staged-7af02d9
+  - revisionName: dtk-app-prod-01177-qom
+    tag: staged-057f118
+  - revisionName: dtk-app-prod-01181-xod
+    tag: staged-dbfc24e
+  - revisionName: dtk-app-prod-01185-qek
+    tag: staged-53ce5a4
+  - revisionName: dtk-app-prod-01189-jiy
+    tag: staged-25652dd
+  - revisionName: dtk-app-prod-01193-nav
+    tag: staged-f68e64f
+  - revisionName: dtk-app-prod-01197-rej
+    tag: staged-4f81d75
+  - revisionName: dtk-app-prod-01203-juw
+    tag: staged-5fec64e
+  - revisionName: dtk-app-prod-01205-tow
+    tag: staged-1299731
+  - revisionName: dtk-app-prod-01207-mom
+    tag: staged-8f57d0d
+  - revisionName: dtk-app-prod-01209-rec
+    tag: staged-ef4f9f0
+  - revisionName: dtk-app-prod-01213-fic
+    tag: staged-5a94dcd
+  - revisionName: dtk-app-prod-01215-kog
+    tag: staged-499f3b9
+  - revisionName: dtk-app-prod-01217-wow
+    tag: staged-07e7e01
+  - revisionName: dtk-app-prod-01219-yan
+    tag: staged-f0e578b
+  - revisionName: dtk-app-prod-01223-ton
+    tag: staged-d2cb30e
+  - revisionName: dtk-app-prod-01225-qur
+    tag: staged-aa880e0
+  - revisionName: dtk-app-prod-01227-tuj
+    tag: staged-fabf1bf
+  - revisionName: dtk-app-prod-01229-puq
+    tag: staged-1d897e8
+  - revisionName: dtk-app-prod-01231-viz
+    tag: staged-44c8c14
+  - revisionName: dtk-app-prod-01233-xap
+    tag: staged-1b7cebf
+  - revisionName: dtk-app-prod-01236-nep
+    tag: staged-9433fb4
+  - revisionName: dtk-app-prod-01240-nic
+    tag: staged-acddf25
+  - revisionName: dtk-app-prod-01242-huz
+    tag: staged-802df61
+  - revisionName: dtk-app-prod-01246-bev
+    tag: staged-6bc5892
+  - revisionName: dtk-app-prod-01247-xat
+    tag: staged-e44079e
+  - revisionName: dtk-app-prod-01253-say
+    tag: staged-53deb2c
+  - revisionName: dtk-app-prod-01266-xoj
+    tag: staged-97d3f41
+  - revisionName: dtk-app-prod-01274-ben
+    tag: staged-984cc53
+  - revisionName: dtk-app-prod-01283-xus
+    tag: staged-f312c09
+  - revisionName: dtk-app-prod-01286-hip
+    tag: staged-b7eba59
+  - revisionName: dtk-app-prod-01288-wer
+    tag: staged-88f7b99
+  - revisionName: dtk-app-prod-01292-nan
+    tag: staged-db89bc8
+  - revisionName: dtk-app-prod-01294-mef
+    tag: staged-ddf41d4
+  - revisionName: dtk-app-prod-01297-zad
+    tag: staged-dba1417
+  - revisionName: dtk-app-prod-01299-suh
+    tag: staged-51124cd
+  - revisionName: dtk-app-prod-01301-qut
+    tag: staged-7811b8e
+  - revisionName: dtk-app-prod-01303-xez
+    tag: staged-16d4dc2
+  - revisionName: dtk-app-prod-01305-ciy
+    tag: staged-833601d
+  - revisionName: dtk-app-prod-01307-ceb
+    tag: staged-574fbdd
+  - revisionName: dtk-app-prod-01309-jer
+    tag: staged-712998c
+  - revisionName: dtk-app-prod-01311-biw
+    tag: staged-1d316bf
+  - revisionName: dtk-app-prod-01313-qaw
+    tag: staged-5d13bc6
+  - revisionName: dtk-app-prod-01315-yer
+    tag: staged-3acb52d
+  - revisionName: dtk-app-prod-01317-yep
+    tag: staged-ce090c9
+  - revisionName: dtk-app-prod-01322-cus
+    tag: staged-85fd717
+  - revisionName: dtk-app-prod-01325-nok
+    tag: staged-54278a1
+  - revisionName: dtk-app-prod-01330-hoz
+    tag: staged-36a12b6
+  - revisionName: dtk-app-prod-01333-roc
+    tag: staged-ed48d03
+  - revisionName: dtk-app-prod-01335-taq
+    tag: staged-c9daeb7
+  - revisionName: dtk-app-prod-01339-gul
+    tag: staged-2fe6a9a
+  - revisionName: dtk-app-prod-01348-saz
+    tag: staged-99ae7ac
+  - revisionName: dtk-app-prod-01354-vit
+    tag: staged-410a75c
+  - revisionName: dtk-app-prod-01358-juz
+    tag: staged-a960fa5
+  - revisionName: dtk-app-prod-01362-kav
+    tag: staged-57bd704
+  - revisionName: dtk-app-prod-01364-dav
+    tag: staged-15d3352
+  - revisionName: dtk-app-prod-01368-tep
+    tag: staged-cef3211
+  - revisionName: dtk-app-prod-01370-gut
+    tag: staged-1bb415a
+  - revisionName: dtk-app-prod-01372-gix
+    tag: staged-a48197f
+  - revisionName: dtk-app-prod-01374-xob
+    tag: staged-f52e2cc
+  - revisionName: dtk-app-prod-01376-him
+    tag: staged-b42de2b
+  - revisionName: dtk-app-prod-01378-zom
+    tag: staged-17d82d6
+  - revisionName: dtk-app-prod-01382-vuw
+    tag: staged-1fcb7a5
+  - revisionName: dtk-app-prod-01386-tif
+    tag: staged-421b741
+  - revisionName: dtk-app-prod-01390-tij
+    tag: staged-9baab74
+  - revisionName: dtk-app-prod-01392-qes
+    tag: staged-c6992ab
+  - revisionName: dtk-app-prod-01394-qoy
+    tag: staged-ed5e7ef
+  - revisionName: dtk-app-prod-01396-puh
+    tag: staged-38b07aa
+  - revisionName: dtk-app-prod-01398-wug
+    tag: staged-7055849
+  - revisionName: dtk-app-prod-01400-yun
+    tag: staged-34729ee
+  - revisionName: dtk-app-prod-01402-cit
+    tag: staged-160b9e3
+  - revisionName: dtk-app-prod-01404-zay
+    tag: staged-0fd751f
+  - revisionName: dtk-app-prod-01406-voh
+    tag: staged-99cd55c
+  - revisionName: dtk-app-prod-01408-mef
+    tag: staged-2760985
+  - revisionName: dtk-app-prod-01410-sez
+    tag: staged-f2cc0dd
+  - revisionName: dtk-app-prod-01412-vaw
+    tag: staged-c7904e4
+  - revisionName: dtk-app-prod-01414-wuz
+    tag: staged-95bc55a
+  - revisionName: dtk-app-prod-01416-gah
+    tag: staged-c161630
+  - revisionName: dtk-app-prod-01418-tep
+    tag: staged-c43ef80
+  - revisionName: dtk-app-prod-01420-nos
+    tag: staged-67dcd16
+  - revisionName: dtk-app-prod-01422-fim
+    tag: staged-7c69589
+  - revisionName: dtk-app-prod-01424-moq
+    tag: staged-efce137
+  - revisionName: dtk-app-prod-01426-xud
+    tag: staged-51fbc98
+  - revisionName: dtk-app-prod-01428-fin
+    tag: staged-4539f19
+  - revisionName: dtk-app-prod-01430-bux
+    tag: staged-a5f07f1
+  - revisionName: dtk-app-prod-01432-vec
+    tag: staged-678fbb2
+  - revisionName: dtk-app-prod-00943-rjz
+    tag: verify-ade4823
+status:
+  address:
+    url: https://dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  conditions:
+  - lastTransitionTime: '2026-12-20T02:37:13.897890Z'
+    status: 'True'
+    type: Ready
+  - lastTransitionTime: '2026-12-20T02:37:07.336570Z'
+    status: 'True'
+    type: ConfigurationsReady
+  - lastTransitionTime: '2026-12-20T02:37:13.867779Z'
+    status: 'True'
+    type: RoutesReady
+  latestCreatedRevisionName: dtk-app-prod-01048-bwk
+  latestReadyRevisionName: dtk-app-prod-01048-bwk
+  observedGeneration: 1545
+  traffic:
+  - revisionName: dtk-app-prod-00943-rjz
+    tag: verify-ade4823
+    url: https://verify-ade4823---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00988-joh
+    tag: staged-efae051
+    url: https://staged-efae051---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00989-xew
+    tag: staged-721d16f
+    url: https://staged-721d16f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00991-miy
+    tag: staged-272615a
+    url: https://staged-272615a---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00993-huh
+    tag: staged-01f329e
+    url: https://staged-01f329e---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00995-yew
+    tag: staged-8162b97
+    url: https://staged-8162b97---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00997-huk
+    tag: staged-c01542d
+    url: https://staged-c01542d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-00999-cep
+    tag: staged-7b6b13b
+    url: https://staged-7b6b13b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01001-wik
+    tag: staged-819ade0
+    url: https://staged-819ade0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01003-nav
+    tag: staged-32c8114
+    url: https://staged-32c8114---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01005-qog
+    tag: staged-dfd677d
+    url: https://staged-dfd677d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01007-xim
+    tag: staged-c3da702
+    url: https://staged-c3da702---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01009-gom
+    tag: staged-846ad5a
+    url: https://staged-846ad5a---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01011-max
+    tag: staged-7dcc48b
+    url: https://staged-7dcc48b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01013-xon
+    tag: staged-86d0548
+    url: https://staged-86d0548---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01015-tuk
+    tag: staged-cb1f411
+    url: https://staged-cb1f411---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01017-jar
+    tag: staged-faababe
+    url: https://staged-faababe---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01019-kad
+    tag: staged-9161de8
+    url: https://staged-9161de8---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01021-dis
+    tag: staged-32147a4
+    url: https://staged-32147a4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01023-xer
+    tag: staged-bc7336d
+    url: https://staged-bc7336d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01025-suz
+    tag: staged-5589a56
+    url: https://staged-5589a56---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01027-kot
+    tag: staged-72ff4c0
+    url: https://staged-72ff4c0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01029-tut
+    tag: staged-5e84dc9
+    url: https://staged-5e84dc9---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01031-xax
+    tag: staged-7ace38d
+    url: https://staged-7ace38d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01033-zok
+    tag: staged-27c29a1
+    url: https://staged-27c29a1---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01035-rih
+    tag: staged-91eedf2
+    url: https://staged-91eedf2---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01037-cuw
+    tag: staged-d79dcaf
+    url: https://staged-d79dcaf---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01041-xuj
+    tag: staged-225d2bc
+    url: https://staged-225d2bc---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01045-dax
+    tag: staged-fc64b8c
+    url: https://staged-fc64b8c---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - latestRevision: true
+    percent: 100
+    revisionName: dtk-app-prod-01048-bwk
+  - revisionName: dtk-app-prod-01049-jez
+    tag: staged-eaf766f
+    url: https://staged-eaf766f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01053-zek
+    tag: staged-c55b1c2
+    url: https://staged-c55b1c2---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01057-top
+    tag: staged-d0a80a0
+    url: https://staged-d0a80a0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01060-dob
+    tag: staged-194f9ce
+    url: https://staged-194f9ce---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01063-tuk
+    tag: staged-8789035
+    url: https://staged-8789035---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01067-boc
+    tag: staged-9d76b10
+    url: https://staged-9d76b10---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01071-juz
+    tag: staged-ee547ae
+    url: https://staged-ee547ae---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01074-caw
+    tag: staged-c05566b
+    url: https://staged-c05566b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01076-new
+    tag: staged-94f78b2
+    url: https://staged-94f78b2---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01078-wob
+    tag: staged-e1717b0
+    url: https://staged-e1717b0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01082-mep
+    tag: staged-bcfd7c5
+    url: https://staged-bcfd7c5---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01086-xep
+    tag: staged-1caaf3a
+    url: https://staged-1caaf3a---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01089-wur
+    tag: staged-e6af13c
+    url: https://staged-e6af13c---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01094-yul
+    tag: staged-fb8dd11
+    url: https://staged-fb8dd11---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01096-bub
+    tag: staged-85811c4
+    url: https://staged-85811c4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01097-val
+    tag: staged-5dace5b
+    url: https://staged-5dace5b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01099-qih
+    tag: staged-ff4abd0
+    url: https://staged-ff4abd0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01100-yot
+    tag: staged-4db9160
+    url: https://staged-4db9160---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01102-viw
+    tag: staged-4bc254d
+    url: https://staged-4bc254d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01104-xex
+    tag: staged-c692f86
+    url: https://staged-c692f86---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01106-sec
+    tag: staged-fb2fd0f
+    url: https://staged-fb2fd0f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01108-fej
+    tag: staged-9225c47
+    url: https://staged-9225c47---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01110-reb
+    tag: staged-990e84b
+    url: https://staged-990e84b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01112-fip
+    tag: staged-520fd3d
+    url: https://staged-520fd3d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01114-nuw
+    tag: staged-438973b
+    url: https://staged-438973b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01116-caz
+    tag: staged-06e1a72
+    url: https://staged-06e1a72---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01118-zib
+    tag: staged-1cc5f52
+    url: https://staged-1cc5f52---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01120-wep
+    tag: staged-b1fa198
+    url: https://staged-b1fa198---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01122-kam
+    tag: staged-3e7f903
+    url: https://staged-3e7f903---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01124-bet
+    tag: staged-7e93327
+    url: https://staged-7e93327---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01126-vuf
+    tag: staged-ae71d39
+    url: https://staged-ae71d39---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01128-zan
+    tag: staged-2a8efc7
+    url: https://staged-2a8efc7---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01130-tor
+    tag: staged-726dc00
+    url: https://staged-726dc00---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01132-mir
+    tag: staged-726dc008
+    url: https://staged-726dc008---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01134-hiq
+    tag: staged-c8f6147
+    url: https://staged-c8f6147---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01136-som
+    tag: staged-c8f61472
+    url: https://staged-c8f61472---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01138-toh
+    tag: staged-586a9e2
+    url: https://staged-586a9e2---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01140-fiy
+    tag: staged-586a9e29
+    url: https://staged-586a9e29---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01142-veb
+    tag: staged-86df229
+    url: https://staged-86df229---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01144-gof
+    tag: staged-4832811
+    url: https://staged-4832811---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01148-hav
+    tag: staged-d48f189
+    url: https://staged-d48f189---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01151-fon
+    tag: staged-173cae4
+    url: https://staged-173cae4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01157-qek
+    tag: staged-0332800
+    url: https://staged-0332800---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01161-tuy
+    tag: staged-bf692bc
+    url: https://staged-bf692bc---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01163-tox
+    tag: staged-b0787a6
+    url: https://staged-b0787a6---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01167-lep
+    tag: staged-5f5651f
+    url: https://staged-5f5651f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01169-buk
+    tag: staged-a5eed5d
+    url: https://staged-a5eed5d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01172-yat
+    tag: staged-2c94ff7
+    url: https://staged-2c94ff7---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01174-wis
+    tag: staged-7af02d9
+    url: https://staged-7af02d9---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01177-qom
+    tag: staged-057f118
+    url: https://staged-057f118---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01181-xod
+    tag: staged-dbfc24e
+    url: https://staged-dbfc24e---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01185-qek
+    tag: staged-53ce5a4
+    url: https://staged-53ce5a4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01189-jiy
+    tag: staged-25652dd
+    url: https://staged-25652dd---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01193-nav
+    tag: staged-f68e64f
+    url: https://staged-f68e64f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01197-rej
+    tag: staged-4f81d75
+    url: https://staged-4f81d75---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01203-juw
+    tag: staged-5fec64e
+    url: https://staged-5fec64e---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01205-tow
+    tag: staged-1299731
+    url: https://staged-1299731---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01207-mom
+    tag: staged-8f57d0d
+    url: https://staged-8f57d0d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01209-rec
+    tag: staged-ef4f9f0
+    url: https://staged-ef4f9f0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01213-fic
+    tag: staged-5a94dcd
+    url: https://staged-5a94dcd---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01215-kog
+    tag: staged-499f3b9
+    url: https://staged-499f3b9---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01217-wow
+    tag: staged-07e7e01
+    url: https://staged-07e7e01---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01219-yan
+    tag: staged-f0e578b
+    url: https://staged-f0e578b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01223-ton
+    tag: staged-d2cb30e
+    url: https://staged-d2cb30e---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01225-qur
+    tag: staged-aa880e0
+    url: https://staged-aa880e0---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01227-tuj
+    tag: staged-fabf1bf
+    url: https://staged-fabf1bf---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01229-puq
+    tag: staged-1d897e8
+    url: https://staged-1d897e8---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01231-viz
+    tag: staged-44c8c14
+    url: https://staged-44c8c14---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01233-xap
+    tag: staged-1b7cebf
+    url: https://staged-1b7cebf---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01236-nep
+    tag: staged-9433fb4
+    url: https://staged-9433fb4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01240-nic
+    tag: staged-acddf25
+    url: https://staged-acddf25---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01242-huz
+    tag: staged-802df61
+    url: https://staged-802df61---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01246-bev
+    tag: staged-6bc5892
+    url: https://staged-6bc5892---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01247-xat
+    tag: staged-e44079e
+    url: https://staged-e44079e---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01253-say
+    tag: staged-53deb2c
+    url: https://staged-53deb2c---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01266-xoj
+    tag: staged-97d3f41
+    url: https://staged-97d3f41---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01274-ben
+    tag: staged-984cc53
+    url: https://staged-984cc53---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01283-xus
+    tag: staged-f312c09
+    url: https://staged-f312c09---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01286-hip
+    tag: staged-b7eba59
+    url: https://staged-b7eba59---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01288-wer
+    tag: staged-88f7b99
+    url: https://staged-88f7b99---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01292-nan
+    tag: staged-db89bc8
+    url: https://staged-db89bc8---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01294-mef
+    tag: staged-ddf41d4
+    url: https://staged-ddf41d4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01297-zad
+    tag: staged-dba1417
+    url: https://staged-dba1417---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01299-suh
+    tag: staged-51124cd
+    url: https://staged-51124cd---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01301-qut
+    tag: staged-7811b8e
+    url: https://staged-7811b8e---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01303-xez
+    tag: staged-16d4dc2
+    url: https://staged-16d4dc2---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01305-ciy
+    tag: staged-833601d
+    url: https://staged-833601d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01307-ceb
+    tag: staged-574fbdd
+    url: https://staged-574fbdd---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01309-jer
+    tag: staged-712998c
+    url: https://staged-712998c---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01311-biw
+    tag: staged-1d316bf
+    url: https://staged-1d316bf---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01313-qaw
+    tag: staged-5d13bc6
+    url: https://staged-5d13bc6---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01315-yer
+    tag: staged-3acb52d
+    url: https://staged-3acb52d---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01317-yep
+    tag: staged-ce090c9
+    url: https://staged-ce090c9---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01322-cus
+    tag: staged-85fd717
+    url: https://staged-85fd717---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01325-nok
+    tag: staged-54278a1
+    url: https://staged-54278a1---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01330-hoz
+    tag: staged-36a12b6
+    url: https://staged-36a12b6---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01333-roc
+    tag: staged-ed48d03
+    url: https://staged-ed48d03---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01335-taq
+    tag: staged-c9daeb7
+    url: https://staged-c9daeb7---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01339-gul
+    tag: staged-2fe6a9a
+    url: https://staged-2fe6a9a---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01348-saz
+    tag: staged-99ae7ac
+    url: https://staged-99ae7ac---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01354-vit
+    tag: staged-410a75c
+    url: https://staged-410a75c---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01358-juz
+    tag: staged-a960fa5
+    url: https://staged-a960fa5---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01362-kav
+    tag: staged-57bd704
+    url: https://staged-57bd704---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01364-dav
+    tag: staged-15d3352
+    url: https://staged-15d3352---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01368-tep
+    tag: staged-cef3211
+    url: https://staged-cef3211---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01370-gut
+    tag: staged-1bb415a
+    url: https://staged-1bb415a---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01372-gix
+    tag: staged-a48197f
+    url: https://staged-a48197f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01374-xob
+    tag: staged-f52e2cc
+    url: https://staged-f52e2cc---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01376-him
+    tag: staged-b42de2b
+    url: https://staged-b42de2b---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01378-zom
+    tag: staged-17d82d6
+    url: https://staged-17d82d6---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01382-vuw
+    tag: staged-1fcb7a5
+    url: https://staged-1fcb7a5---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01386-tif
+    tag: staged-421b741
+    url: https://staged-421b741---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01390-tij
+    tag: staged-9baab74
+    url: https://staged-9baab74---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01392-qes
+    tag: staged-c6992ab
+    url: https://staged-c6992ab---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01394-qoy
+    tag: staged-ed5e7ef
+    url: https://staged-ed5e7ef---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01396-puh
+    tag: staged-38b07aa
+    url: https://staged-38b07aa---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01398-wug
+    tag: staged-7055849
+    url: https://staged-7055849---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01400-yun
+    tag: staged-34729ee
+    url: https://staged-34729ee---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01402-cit
+    tag: staged-160b9e3
+    url: https://staged-160b9e3---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01404-zay
+    tag: staged-0fd751f
+    url: https://staged-0fd751f---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01406-voh
+    tag: staged-99cd55c
+    url: https://staged-99cd55c---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01408-mef
+    tag: staged-2760985
+    url: https://staged-2760985---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01410-sez
+    tag: staged-f2cc0dd
+    url: https://staged-f2cc0dd---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01412-vaw
+    tag: staged-c7904e4
+    url: https://staged-c7904e4---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01414-wuz
+    tag: staged-95bc55a
+    url: https://staged-95bc55a---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01416-gah
+    tag: staged-c161630
+    url: https://staged-c161630---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01418-tep
+    tag: staged-c43ef80
+    url: https://staged-c43ef80---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01420-nos
+    tag: staged-67dcd16
+    url: https://staged-67dcd16---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01422-fim
+    tag: staged-7c69589
+    url: https://staged-7c69589---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01424-moq
+    tag: staged-efce137
+    url: https://staged-efce137---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01426-xud
+    tag: staged-51fbc98
+    url: https://staged-51fbc98---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01428-fin
+    tag: staged-4539f19
+    url: https://staged-4539f19---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01430-bux
+    tag: staged-a5f07f1
+    url: https://staged-a5f07f1---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  - revisionName: dtk-app-prod-01432-vec
+    tag: staged-678fbb2
+    url: https://staged-678fbb2---dtk-app-prod-6y7s3km7ra-ue.a.run.app
+  url: https://dtk-app-prod-6y7s3km7ra-ue.a.run.app

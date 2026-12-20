@@ -1,0 +1,239 @@
+---
+creationTimestamp: '2026-11-21T09:31:26.367-08:00'
+description: DentaTrak edge protection - preview-first
+fingerprint: lwpIlLRLXvM=
+id: '3461889492123413377'
+kind: compute#securityPolicy
+labelFingerprint: 42WmSpB8rSM=
+name: dtk-edge-armor
+rules:
+- action: deny(404)
+  description: Deny confirmed scanner IPs
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: inIpRange(origin.ip, '195.178.110.22/32') || inIpRange(origin.ip,
+        '3.90.14.7/32') || inIpRange(origin.ip, '34.204.53.128/32')
+  preview: false
+  priority: 1000
+- action: deny(404)
+  description: Deny vuln-scanner path probes
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: request.path.matches('(?i)(?:^|/)(?:[.]env|[.]git|[.]aws|wp-admin|wp-content|wp-includes|wp-json|wp-login|wp-signup|xmlrpc[.]php|phpinfo[.]php|composer[.]json|composer[.]lock|installed[.]json|[.]dockerignore|[.]gcloudignore|[.]htaccess|[.]htpasswd|dockerfile|cloudbuild[.]yaml|litellm|doctl|[.]gemini|[.]claude)(?:/|[.]|$)|(?:^|/)dentatrak[^/]*[.](?:sql|bak|zip|tar|gz)$|(?:^|/)[^/]*[.](?:sql|bak|old|orig|swp)$')
+  preview: false
+  priority: 1100
+- action: deny(404)
+  description: Deny internal/deploy artifact dirs
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: request.path.matches('(?i)^/(?:vendor|node_modules|backups|docs|documentation|exports[^/]*|logs|sessions|migrations|scripts|tests[^/]*|screenshots|partials)(?:/|$)')
+  preview: false
+  priority: 1200
+- action: deny(403)
+  description: WAF - SQL injection (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('sqli-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1300
+- action: deny(403)
+  description: WAF - XSS (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('xss-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1310
+- action: deny(403)
+  description: WAF - Local file inclusion (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('lfi-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1320
+- action: deny(403)
+  description: WAF - Remote file inclusion (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('rfi-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1330
+- action: deny(403)
+  description: WAF - Remote code execution (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('rce-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1340
+- action: deny(403)
+  description: WAF - Scanner detection (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('scannerdetection-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1350
+- action: deny(403)
+  description: 'WAF - Protocol attack on multipart endpoints (CRS 921150+921120 opted
+    out: multipart/file-upload false positives)'
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "(request.path == '/api/update-case.php' || request.path == '/api/create-case.php'\
+        \ || request.path == '/api/upload-logo.php' || request.path == '/api/data-export-v2.php'\
+        \ || request.path == '/api/seasonal-admin.php') && (has(request.headers['content-type'])\
+        \ && request.headers['content-type'].lower().contains('multipart/form-data'))\
+        \ && evaluatePreconfiguredWaf('protocolattack-v33-stable', {'sensitivity':\
+        \ 1, 'opt_out_rule_ids': ['owasp-crs-v030301-id921150-protocolattack', 'owasp-crs-v030301-id921120-protocolattack']})"
+  preview: false
+  priority: 1355
+- action: deny(403)
+  description: WAF - Protocol attack (OWASP CRS stable, sensitivity 1; 921150 skipped
+    for legit multipart on case/logo/export/seasonal endpoints)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path.matches('(?i)^/api/(?:google-auth-callback|dscore-callback|medit-callback|google-drive-callback|stripe-webhook|medit-webhook)\\\
+        \\.php$')) && !(request.path.matches('(?i)^/api/(?:update-case|create-case|upload-logo|data-export-v2|seasonal-admin)\\\
+        \\.php$') && (has(request.headers['content-type']) && request.headers['content-type'].lower().contains('multipart/form-data')))\
+        \ && evaluatePreconfiguredWaf('protocolattack-v33-stable', {'sensitivity':\
+        \ 1})"
+  preview: false
+  priority: 1360
+- action: deny(403)
+  description: WAF - Method enforcement (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && evaluatePreconfiguredWaf('methodenforcement-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1370
+- action: deny(403)
+  description: 'WAF - PHP injection on OD events webhook (CRS 933210 opted out: false
+    positive on dental lab instruction text)'
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "request.path == '/api/integrations/open-dental-events.php' && request.method\
+        \ == 'POST' && evaluatePreconfiguredWaf('php-v33-stable', {'sensitivity':\
+        \ 1, 'opt_out_rule_ids': ['owasp-crs-v030301-id933210-php']})"
+  preview: false
+  priority: 1375
+- action: deny(403)
+  description: WAF - PHP injection (OWASP CRS stable, sensitivity 1)
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: "!(request.path == '/api/google-auth-callback.php' || request.path\
+        \ == '/api/dscore-callback.php' || request.path == '/api/medit-callback.php'\
+        \ || request.path == '/api/google-drive-callback.php' || request.path == '/api/stripe-webhook.php'\
+        \ || request.path == '/api/medit-webhook.php') && !(request.path == '/api/integrations/open-dental-events.php'\
+        \ && request.method == 'POST') && evaluatePreconfiguredWaf('php-v33-stable',\
+        \ {'sensitivity': 1})"
+  preview: false
+  priority: 1380
+- action: rate_based_ban
+  description: Rate limit - auth endpoints part 1 >15 req/min per IP
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: request.path == '/login.php' || request.path == '/forgot-password.php'
+        || request.path == '/signup' || request.path == '/signup.php' || request.path
+        == '/reset-password.php' || request.path == '/verify-email.php' || request.path
+        == '/2fa-verify.php' || request.path == '/2fa-challenge.php' || request.path
+        == '/2fa-setup.php' || request.path == '/api/auth-email.php'
+  preview: false
+  priority: 1900
+  rateLimitOptions:
+    banDurationSec: 600
+    conformAction: allow
+    enforceOnKey: IP
+    exceedAction: deny(429)
+    rateLimitThreshold:
+      count: 15
+      intervalSec: 60
+- action: rate_based_ban
+  description: 'Rate limit - auth endpoints part 2 >15 req/min per IP (session keepalive/logout
+    excluded: shared-IP false positives)'
+  kind: compute#securityPolicyRule
+  match:
+    expr:
+      expression: request.path == '/api/unified-identity.php' || request.path == '/api/auth-login.php'
+        || request.path == '/api/auth-register.php' || request.path == '/api/forgot-password.php'
+        || request.path == '/api/reset-password.php' || request.path == '/api/verify-email.php'
+        || request.path == '/api/2fa-verify.php' || request.path == '/api/2fa-setup.php'
+  preview: false
+  priority: 1910
+  rateLimitOptions:
+    banDurationSec: 600
+    conformAction: allow
+    enforceOnKey: IP
+    exceedAction: deny(429)
+    rateLimitThreshold:
+      count: 15
+      intervalSec: 60
+- action: rate_based_ban
+  description: Rate limit - general >300 req/min per IP
+  kind: compute#securityPolicyRule
+  match:
+    config:
+      srcIpRanges:
+      - '*'
+    versionedExpr: SRC_IPS_V1
+  preview: false
+  priority: 2000
+  rateLimitOptions:
+    banDurationSec: 600
+    conformAction: allow
+    enforceOnKey: IP
+    exceedAction: deny(429)
+    rateLimitThreshold:
+      count: 300
+      intervalSec: 60
+- action: allow
+  description: default rule
+  kind: compute#securityPolicyRule
+  match:
+    config:
+      srcIpRanges:
+      - '*'
+    versionedExpr: SRC_IPS_V1
+  preview: false
+  priority: 2147483647
+selfLink: https://www.googleapis.com/compute/v1/projects/dtk-prod-core/global/securityPolicies/dtk-edge-armor
+type: CLOUD_ARMOR

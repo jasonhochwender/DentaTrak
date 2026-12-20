@@ -1,0 +1,684 @@
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 900s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=subscription_delivery_failing"
+  displayName: Subscription delivery failures
+  name: projects/dtk-prod-core/alertPolicies/10153964417415113462/conditions/10153964417415112633
+creationRecord:
+  mutateTime: '2026-12-10T00:28:33.887713881Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-subscription-delivery-failing
+documentation:
+  content: Open Dental reports consecutive delivery failures on a registered subscription
+    (warning severity). The marker carries conn/practice/provider/practice_name. Check
+    the webhook endpoint and edge WAF before Open Dental auto-stops the subscription.
+    Internal/test connections are excluded automatically (suppressed marker cannot
+    match).
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-10T00:28:33.887713881Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/10153964417415113462
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 900s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=subscription_recovered"
+  displayName: Integration health recovered
+  name: projects/dtk-prod-core/alertPolicies/10153964417415114076/conditions/10153964417415113247
+creationRecord:
+  mutateTime: '2026-12-10T00:28:44.048991125Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-subscription-recovered
+documentation:
+  content: 'Recovery notification (info severity): an open integration alert auto-recovered.
+    Emitted exactly once per resolved incident by IntegrationAlerts::recovered().
+    The marker carries conn/practice/provider/practice_name. Internal/test connections
+    are excluded automatically (suppressed marker cannot match). No action needed
+    unless recoveries recur frequently.'
+  mimeType: text/markdown
+enabled: false
+mutationRecord:
+  mutateTime: '2026-12-18T18:13:29.061783989Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/10153964417415114076
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=health_check_failing"
+  displayName: Repeated remote health check failures
+  name: projects/dtk-prod-core/alertPolicies/13041458593023193753/conditions/13041458593023193740
+creationRecord:
+  mutateTime: '2026-12-08T20:25:43.506047678Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-health-check-failing
+documentation:
+  content: Remote Open Dental API unreachable for 3+ consecutive checks (~45 min).
+    Verify the practice's OD API and credentials.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T20:25:43.506047678Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/13041458593023193753
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"[IntegrationAlert] type=auth_reconnect_required"
+  displayName: Integration requires re-authorization
+  name: projects/dtk-prod-core/alertPolicies/13162869608896541164/conditions/13162869608896542181
+creationRecord:
+  mutateTime: '2026-12-08T22:11:35.902916282Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-auth-reconnect-required
+documentation:
+  content: An integration's stored credentials were rejected and it cannot recover
+    on its own. A practice admin must reconnect from Settings > Integrations.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T22:11:35.902916282Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/13162869608896541164
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=patient_identity_ambiguity"
+  displayName: Patient identity ambiguity
+  name: projects/dtk-prod-core/alertPolicies/14034739987554447091/conditions/14034739987554445012
+creationRecord:
+  mutateTime: '2026-12-11T13:21:55.174945861Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-patient-identity-ambiguity
+documentation:
+  content: Outbound synchronization could not resolve a unique upstream patient/provider
+    identity and requires explicit review. Marker content is PHI-free.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-11T13:21:55.174945861Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/14034739987554447091
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"[IntegrationAlert] type=connection_error"
+  displayName: Integration connection error
+  name: projects/dtk-prod-core/alertPolicies/14729937688478108812/conditions/14729937688478109563
+creationRecord:
+  mutateTime: '2026-12-08T22:11:37.166361064Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-connection-error
+documentation:
+  content: A token-based integration (Medit/DS Core) is in an error state per its
+    stored connection metadata. Review the integration card and last_error detail.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T22:11:37.166361064Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/14729937688478108812
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=automatic_recovery_exhausted"
+  displayName: Automatic recovery exhausted
+  name: projects/dtk-prod-core/alertPolicies/15301629683356419470/conditions/15301629683356421825
+creationRecord:
+  mutateTime: '2026-12-11T13:21:50.085941502Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-automatic-recovery-exhausted
+documentation:
+  content: Transient integration failures reached the bounded automatic recovery limit.
+    Review connection health and retry eligible failures after resolving the upstream
+    cause.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-11T13:21:50.085941502Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/15301629683356419470
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 3600s
+combiner: OR
+conditions:
+- conditionThreshold:
+    aggregations:
+    - alignmentPeriod: 300s
+      crossSeriesReducer: REDUCE_SUM
+      perSeriesAligner: ALIGN_DELTA
+    comparison: COMPARISON_GT
+    duration: 0s
+    filter: metric.type="run.googleapis.com/request_count" AND resource.type="cloud_run_revision"
+      AND resource.labels.service_name="dtk-app-prod" AND metric.labels.response_code_class="5xx"
+    thresholdValue: 10.0
+    trigger:
+      count: 1
+  displayName: Elevated 5xx responses
+  name: projects/dtk-prod-core/alertPolicies/1647180124737678079/conditions/12383247544519711798
+creationRecord:
+  mutateTime: '2026-12-20T15:33:51.424951283Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: infra-application-5xx-elevated
+documentation:
+  content: dtk-app-prod is returning elevated HTTP 5xx responses (>10 in 5 minutes).
+    Customers are hitting application errors. Check Cloud Logging for php:error entries
+    around the first failure; recent deploys are the prime suspect - rollback with
+    gcloud run services update-traffic if so.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-20T15:35:40.996904659Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/1647180124737678079
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 86400s
+  notificationRateLimit:
+    period: 300s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: resource.type="cloud_run_job" AND textPayload=~"\[OpsMonitor\] backup_stale"
+  displayName: DB backup stale marker
+  name: projects/dtk-prod-core/alertPolicies/17487865680361199688/conditions/17487865680361200917
+creationRecord:
+  mutateTime: '2026-12-20T15:36:15.622803511Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: infra-db-backup-stale
+documentation:
+  content: No successful Cloud SQL backup within 36 hours. RPO protection is degrading
+    silently. Check gcloud sql backups list --instance=dtk-sql-prod; automated backups
+    skip occasionally but never twice consecutively without cause.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-20T15:36:15.622803511Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/17487865680361199688
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 900s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=queue_backlog"
+  displayName: Integration event backlog
+  name: projects/dtk-prod-core/alertPolicies/2440264249660294659/conditions/2440264249660295658
+creationRecord:
+  mutateTime: '2026-12-10T00:28:38.755866467Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-queue-backlog
+documentation:
+  content: Integration events have been pending beyond the backlog threshold (warning
+    severity). The marker carries conn/practice/provider/practice_name. Verify the
+    integration event worker scheduler is running and the connection is entitled.
+    Internal/test connections are excluded automatically (suppressed marker cannot
+    match).
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-10T00:28:38.755866467Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/2440264249660294659
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 1800s
+combiner: OR
+conditions:
+- conditionAbsent:
+    aggregations:
+    - alignmentPeriod: 60s
+      crossSeriesReducer: REDUCE_SUM
+      perSeriesAligner: ALIGN_DELTA
+    duration: 900s
+    filter: metric.type="logging.googleapis.com/user/worker_invocations" AND resource.type="cloud_run_revision"
+    trigger:
+      count: 1
+  displayName: Worker invocations absent 15m
+  name: projects/dtk-prod-core/alertPolicies/3081009965935268258/conditions/13079402337033625010
+creationRecord:
+  mutateTime: '2026-12-20T15:34:02.913789235Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: infra-integration-worker-silent
+documentation:
+  content: No integration-event-worker invocations for 15+ minutes. The per-minute
+    scheduler may be disabled/broken or every invocation is failing before completion.
+    ALL integration sync, token rotation, scan polling and notification processing
+    is dark. Check Cloud Scheduler job dtk-prod-integration-event-worker state and
+    recent execution status.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-20T15:35:51.974786382Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/3081009965935268258
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 86400s
+  notificationRateLimit:
+    period: 300s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: resource.type="cloud_run_job" AND textPayload=~"\[OpsMonitor\] attachment_backup"
+  displayName: attachment transfer failing marker
+  name: projects/dtk-prod-core/alertPolicies/3081009965935268719/conditions/3081009965935271758
+creationRecord:
+  mutateTime: '2026-12-20T15:36:23.346953219Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: infra-attachment-backup-failing
+documentation:
+  content: The daily attachment transfer to gs://dtk-prod-case-files-backup failed
+    or has not completed in 36+ hours. Attachment RPO is degrading. Check gcloud transfer
+    jobs list and the latest run errors.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-20T15:36:23.346953219Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/3081009965935268719
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 1800s
+combiner: OR
+conditions:
+- conditionThreshold:
+    aggregations:
+    - alignmentPeriod: 60s
+      crossSeriesReducer: REDUCE_MEAN
+      perSeriesAligner: ALIGN_MEAN
+    comparison: COMPARISON_LT
+    duration: 180s
+    filter: metric.type="cloudsql.googleapis.com/database/up" AND resource.type="cloudsql_database"
+      AND resource.labels.database_id="dtk-prod-core:dtk-sql-prod"
+    thresholdValue: 1.0
+    trigger:
+      count: 1
+  displayName: Cloud SQL not serving
+  name: projects/dtk-prod-core/alertPolicies/3081009965935270507/conditions/12263698322553743886
+creationRecord:
+  mutateTime: '2026-12-20T15:34:11.942001527Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: infra-cloudsql-unavailable
+documentation:
+  content: Cloud SQL instance dtk-sql-prod is not UP. The entire application is without
+    its database. Check the Cloud SQL console; failover/restart decisions per DISASTER_RECOVERY_RUNBOOK.md.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-20T15:35:59.505504508Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/3081009965935270507
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 1800s
+combiner: OR
+conditions:
+- conditionThreshold:
+    aggregations:
+    - alignmentPeriod: 60s
+      crossSeriesReducer: REDUCE_MEAN
+      perSeriesAligner: ALIGN_FRACTION_TRUE
+    comparison: COMPARISON_LT
+    duration: 180s
+    filter: metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND
+      resource.type="uptime_url" AND metric.labels.check_id="dtk-prod-uptime-dentatrak-jbC7HkHaKNo"
+    thresholdValue: 0.5
+    trigger:
+      count: 1
+  displayName: Uptime check failing
+  name: projects/dtk-prod-core/alertPolicies/3081009965935270721/conditions/14553000947653787901
+creationRecord:
+  mutateTime: '2026-12-20T15:33:42.808803279Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: infra-uptime-check-failing
+documentation:
+  content: dentatrak.com is failing external uptime checks from multiple regions.
+    The application is DOWN or unreachable. This is the highest-severity operational
+    page. Check Cloud Run service status, then the load balancer/Cloud Armor.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-20T15:35:33.345329239Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/3081009965935270721
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=case_discovery_failing severity=(warning|critical)"
+  displayName: Case discovery repeatedly interrupted
+  name: projects/dtk-prod-core/alertPolicies/3491916521044058248/conditions/3491916521044058859
+creationRecord:
+  mutateTime: '2026-12-11T13:21:52.586101011Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-case-discovery-failing
+documentation:
+  content: Incremental post-activation case discovery has been interrupted repeatedly
+    and is backing off. Check upstream connectivity; the scan resumes automatically.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-18T18:15:12.084583201Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/3491916521044058248
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=reconciliation_pending"
+  displayName: Unresolved reconciliation candidates
+  name: projects/dtk-prod-core/alertPolicies/3955509161792762078/conditions/3955509161792763945
+creationRecord:
+  mutateTime: '2026-12-08T20:25:51.126083113Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-reconciliation-pending
+documentation:
+  content: Incoming integration records match existing manual cases and are held for
+    review. Resolve via Integrations admin actions (link / import / dismiss).
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T20:25:51.126083113Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/3955509161792762078
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 900s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=deletion_reconcile_failing"
+  displayName: Deletion reconciliation failing
+  name: projects/dtk-prod-core/alertPolicies/5715779264905062761/conditions/5715779264905061116
+creationRecord:
+  mutateTime: '2026-12-10T00:38:28.716196734Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-deletion-reconcile-failing
+documentation:
+  content: The OD deletion-reconciliation sweep hit a blocking error (warning severity).
+    The marker carries conn/practice/provider. Inspect the integration health card
+    and worker logs; the sweep backs off and retries on its own. Internal/test connections
+    are excluded automatically (suppressed marker cannot match).
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-10T00:38:28.716196734Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/5715779264905062761
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 300s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="http_load_balancer"
+      jsonPayload.enforcedSecurityPolicy.outcome="DENY"
+      httpRequest.requestUrl=~"/api/(integrations/.*|medit-webhook.php|stripe-webhook.php)"
+  displayName: Cloud Armor denial on /api/integrations/*
+  name: projects/dtk-prod-core/alertPolicies/590569634057945166/conditions/590569634057946155
+creationRecord:
+  mutateTime: '2026-12-08T20:25:34.073067485Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-waf-denial
+documentation:
+  content: A legitimate Open Dental/integration webhook delivery was denied by Cloud
+    Armor. Check the matched WAF rule in the LB log entry.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T21:43:17.630110397Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/590569634057945166
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 900s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=subscription_stopped"
+  displayName: Remote subscription stopped
+  name: projects/dtk-prod-core/alertPolicies/590569634057947296/conditions/590569634057948285
+creationRecord:
+  mutateTime: '2026-12-08T20:25:38.767891614Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-subscription-stopped
+documentation:
+  content: A remote Open Dental subscription was found stopped (DateTimeStop set).
+    Use Repair automatic updates after checking why it stopped.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T20:25:38.767891614Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/590569634057947296
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"[IntegrationAlert] type=auth_expiring"
+  displayName: Integration auth expiring
+  name: projects/dtk-prod-core/alertPolicies/6151778776172130827/conditions/6151778776172133878
+creationRecord:
+  mutateTime: '2026-12-08T22:11:34.722745072Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-auth-expiring
+documentation:
+  content: A scanner/PMS integration's OAuth refresh credential is nearing expiry
+    and automatic rotation may be failing. If it lapses, the practice must re-authorize.
+    Check outbound connectivity to the provider auth host.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T22:11:34.722745072Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/6151778776172130827
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=event_processing_failing"
+  displayName: Repeated event processing failures
+  name: projects/dtk-prod-core/alertPolicies/653370692809834427/conditions/653370692809832166
+creationRecord:
+  mutateTime: '2026-12-08T20:25:47.283391023Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-event-processing-failing
+documentation:
+  content: 3+ integration events failed within 60 minutes. Inspect failed events and
+    provider API; use retry_failed_events after resolving the cause.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-08T20:25:47.283391023Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/653370692809834427
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=field_conflicts_pending"
+  displayName: Integration field conflicts pending
+  name: projects/dtk-prod-core/alertPolicies/9469728788110490623/conditions/9469728788110491342
+creationRecord:
+  mutateTime: '2026-12-11T13:21:54.009928525Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-field-conflicts-pending
+documentation:
+  content: Provider-owned fields diverge from intentional local edits. Local values
+    are preserved pending deliberate review.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-11T13:21:54.009928525Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/9469728788110490623
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140
+---
+alertStrategy:
+  autoClose: 604800s
+  notificationRateLimit:
+    period: 21600s
+combiner: OR
+conditions:
+- conditionMatchedLog:
+    filter: |-
+      resource.type="cloud_run_revision"
+      textPayload=~"\[IntegrationAlert\] type=historical_import_failed"
+  displayName: Historical import failed
+  name: projects/dtk-prod-core/alertPolicies/9469728788110491305/conditions/9469728788110487928
+creationRecord:
+  mutateTime: '2026-12-11T13:21:51.328836339Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+displayName: integration-historical-import-failed
+documentation:
+  content: A historical import preview or confirmed import failed permanently or hit
+    the resource ceiling. Review the preview/import state before starting another
+    import.
+  mimeType: text/markdown
+enabled: true
+mutationRecord:
+  mutateTime: '2026-12-11T13:21:51.328836339Z'
+  mutatedBy: jason.hochwender@dentatrak.com
+name: projects/dtk-prod-core/alertPolicies/9469728788110491305
+notificationChannels:
+- projects/dtk-prod-core/notificationChannels/17150670081603754140

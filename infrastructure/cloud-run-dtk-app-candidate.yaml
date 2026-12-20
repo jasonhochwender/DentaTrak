@@ -1,0 +1,297 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  annotations:
+    run.googleapis.com/client-name: gcloud
+    run.googleapis.com/client-version: 596.0.1
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/ingress-status: internal-and-cloud-load-balancing
+    run.googleapis.com/maxScale: '20'
+    run.googleapis.com/operation-id: cef81014-cd7f-4170-8db7-659adaba1c87
+    run.googleapis.com/urls: '["https://dtk-app-candidate-1029275239454.us-east1.run.app","https://dtk-app-candidate-6y7s3km7ra-ue.a.run.app"]'
+    serving.knative.dev/creator: jason.hochwender@dentatrak.com
+    serving.knative.dev/lastModifier: 1029275239454-compute@developer.gserviceaccount.com
+  creationTimestamp: '2026-11-21T17:30:36.061619Z'
+  generation: 114
+  labels:
+    cloud.googleapis.com/location: us-east1
+  name: dtk-app-candidate
+  namespace: '1029275239454'
+  resourceVersion: AAZjB5vyois
+  selfLink: /apis/serving.knative.dev/v1/namespaces/1029275239454/services/dtk-app-candidate
+  uid: 08f70b1b-0e91-4bfa-89eb-8d05d38b8aa7
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/maxScale: '3'
+        autoscaling.knative.dev/minScale: '0'
+        run.googleapis.com/client-name: gcloud
+        run.googleapis.com/client-version: 596.0.1
+        run.googleapis.com/cloudsql-instances: dtk-prod-core:us-east1:dtk-sql-prod
+        run.googleapis.com/cpu-throttling: 'true'
+        run.googleapis.com/sessionAffinity: 'false'
+        run.googleapis.com/startup-cpu-boost: 'true'
+        run.googleapis.com/vpc-access-connector: dtk-vpc-prod
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+      labels:
+        client.knative.dev/nonce: vzdsxhjhyw
+        run.googleapis.com/startupProbeType: Default
+    spec:
+      containerConcurrency: 80
+      containers:
+      - env:
+        - name: CLOUD_SQL_CONNECTION_NAME
+          value: dtk-prod-core:us-east1:dtk-sql-prod
+        - name: SUPER_USERS
+          value: jason.hochwender@dentatrak.com,jason.hochwender@gmail.com,will.virrello@dentatrak.com,william.verrillo@gmail.com,dentalpractice@dentatrak.com,lab@dentatrak.com,pacoletstudios@gmail.com
+        - name: GCS_BUCKET_NAME
+          value: dtk-staging-files
+        - name: SHOW_DEV_TOOLS
+          value: 'true'
+        - name: BILLING_ENABLED
+          value: 'false'
+        - name: STRIPE_ENVIRONMENT
+          value: live
+        - name: STRIPE_PUBLISHABLE_KEY
+          value: pk_live_51SgudkQk34photKQutcqS1HYJ0FYOZ2yMBCKV7LHvF3PSIjdaaQX6kGcjt5c8DeWLmPTPDUz8boJ9AKjv9dYXsZh004CWrtfoO
+        - name: STRIPE_OPERATE_MONTHLY_PRICE_ID
+          value: price_1UWcoKQk34photKQkH1iLjvL
+        - name: STRIPE_OPERATE_ANNUAL_PRICE_ID
+          value: price_1UWcqeQk34photKQGjpEeLLz
+        - name: STRIPE_CONTROL_MONTHLY_PRICE_ID
+          value: price_1UWcwbQk34photKQ04DRGBy2
+        - name: STRIPE_CONTROL_ANNUAL_PRICE_ID
+          value: price_1UWd19Qk34photKQBnt8ARL0
+        - name: APP_BASE_URL
+          value: https://staging.dentatrak.com
+        - name: SHOW_LAB_INSIGHTS
+          value: 'true'
+        - name: STRIPE_SCALE_MONTHLY_PRICE_ID
+          value: price_1UWcqfQk34photKQ6XOc8Bfu
+        - name: STRIPE_SCALE_ANNUAL_PRICE_ID
+          value: price_1UWcqfQk34photKQuMUeXgL2
+        - name: STRIPE_SCALE_ADDITIONAL_MONTHLY_PRICE_ID
+          value: price_1U5XeVQk34photKQL7vld211
+        - name: STRIPE_SCALE_ADDITIONAL_ANNUAL_PRICE_ID
+          value: price_1U5XfUQk34photKQ0PX1tCa2
+        - name: SHOW_TOUR
+          value: 'false'
+        - name: SHOW_NOTIFICATIONS
+          value: 'true'
+        - name: EMAIL_FROM
+          value: noreply@dentatrak.com
+        - name: EMAIL_FROM_NAME
+          value: DentaTrak
+        - name: SHOW_CASE_DOWNLOAD_ALL
+          value: 'true'
+        - name: DENTATRAK_BULK_ZIP_MAX_BYTES
+          value: '5368709120'
+        - name: SHOW_COMMENTS
+          value: 'true'
+        - name: SHOW_PMS_INTEGRATIONS
+          value: 'true'
+        - name: OPEN_DENTAL_DEVELOPER_PORTAL_KEY
+          value: <redacted-plain-env-secret>
+        - name: SHOW_AI_CHAT
+          value: 'True'
+        - name: STRIPE_FABG_PROMOTION_CODE
+          value: FABG25
+        - name: STRIPE_FABG_PROMOTION_CODE_ID
+          value: promo_1UPtm8Qk34photKQw0bu9TPG
+        - name: STRIPE_OPERATE_FABG_ANNUAL_PRICE_ID
+          value: price_1UWcq5Qk34photKQaxSboHvk
+        - name: STRIPE_CONTROL_FABG_ANNUAL_PRICE_ID
+          value: price_1UWcqgQk34photKQuJF8OWTM
+        - name: STRIPE_SCALE_FABG_ANNUAL_PRICE_ID
+          value: price_1UWcqgQk34photKQ2e6y7g8l
+        - name: STRIPE_SCALE_FABG_ADDITIONAL_ANNUAL_PRICE_ID
+          value: price_1UQDDtQk34photKQv6n0zGFI
+        - name: STRIPE_FABG_PORTAL_CONFIGURATION_ID
+          value: bpc_1UQDDuQk34photKQCfMGlxuL
+        - name: STRIPE_FABG_PORTAL_FALLBACK_CONFIGURATION_ID
+          value: bpc_1UQDDuQk34photKQHguQsYWh
+        - name: DS_CORE_SANDBOX_CLIENT_ID
+          value: 70506dee-2e30-4a04-b075-54351ea122b2
+        - name: DS_CORE_ENVIRONMENT
+          value: production
+        - name: DS_CORE_ALLOWED_PRACTICES
+          value: '*'
+        - name: DS_CORE_CONNECT
+          value: 'false'
+        - name: SCANNER_INBOX
+          value: 'true'
+        - name: SCANNER_INBOX_PERMISSION_UI
+          value: 'true'
+        - name: DS_CORE_PROD_CLIENT_ID
+          value: 0110161e-2e8b-4e5e-b2d0-0c94d835a3f6
+        - name: MEDIT_STAGE_CLIENT_ID
+          value: bS3Pfl0WknloFxDeQkeJD2O8FNrL2l7N
+        - name: OUTREACH_API_TOKEN
+          value: <redacted-plain-env-secret>
+        - name: MEDIT_CONNECT
+          value: 'false'
+        - name: MEDIT_ENVIRONMENT
+          value: production
+        - name: MEDIT_ALLOWED_PRACTICES
+          value: '*'
+        - name: MEDIT_PROD_CLIENT_ID
+          value: gKSDsmyZ2JmxSx9jG6M5AMri5XMSN4Ko
+        - name: MEDIT_REQUEST_PATIENT_SCOPE
+          value: '1'
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dtk-staging-db-user
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dtk-staging-db-password
+        - name: ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: ENCRYPTION_KEY
+        - name: GOOGLE_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GOOGLE_CLIENT_ID
+        - name: GOOGLE_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GOOGLE_CLIENT_SECRET
+        - name: SENDGRID_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: sendgrid-api-key
+        - name: STRIPE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: STRIPE_SECRET_KEY
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GEMINI_API_KEY
+        - name: GOOGLE_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: GOOGLE_API_KEY
+        - name: RESEND_API_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: RESEND_API_KEY
+        - name: STRIPE_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: STRIPE_WEBHOOK_SECRET
+        - name: QUEUE_WORKER_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: '4'
+              name: dtk-prod-queue-worker-token
+        - name: OPEN_DENTAL_DEVELOPER_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: OPEN_DENTAL_DEVELOPER_KEY
+        - name: DS_CORE_SANDBOX_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: DS_CORE_SANDBOX_CLIENT_SECRET
+        - name: DS_CORE_PROD_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: DS_CORE_PROD_CLIENT_SECRET
+        - name: MEDIT_STAGE_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: MEDIT_STAGE_CLIENT_SECRET
+        - name: GMAIL_REFRESH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dtk-prod-gmail-refresh-token
+        - name: MEDIT_PROD_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: MEDIT_PROD_CLIENT_SECRET
+        - name: MARKETING_OUTREACH
+          value: 'true'
+        - name: EXPORT_RUN_JOB
+          value: dtk-export-worker-staging
+        - name: DATA_EXPORT_V2
+          value: 'false'
+        - name: DATA_EXPORT_V2_PRACTICES
+          value: '19'
+        - name: ASK_CASE_DATA_TOOLS
+          value: 'false'
+        - name: MARKETING_CRM_READS
+          value: 'true'
+        - name: MARKETING_SENDING
+          value: 'false'
+        - name: MARKETING_SEND_ALLOWLIST
+          value: '*'
+        - name: STAGING_GATE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: latest
+              name: dtk-staging-gate-key
+        - name: DB_NAME
+          value: dtk_staging
+        - name: EMAIL_OUTBOUND_DISABLED
+          value: 'true'
+        image: us-east1-docker.pkg.dev/dtk-prod-core/app-repo/dtk-app-prod:12256edfb999da8b9b647a2cfe1e06ced6e605c3
+        name: dtk-app-prod-1
+        ports:
+        - containerPort: 8080
+          name: http1
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        startupProbe:
+          failureThreshold: 1
+          periodSeconds: 240
+          tcpSocket:
+            port: 8080
+          timeoutSeconds: 240
+      serviceAccountName: 1029275239454-compute@developer.gserviceaccount.com
+      timeoutSeconds: 3600
+  traffic:
+  - latestRevision: true
+    percent: 100
+status:
+  address:
+    url: https://dtk-app-candidate-6y7s3km7ra-ue.a.run.app
+  conditions:
+  - lastTransitionTime: '2026-12-20T02:36:32.553822Z'
+    status: 'True'
+    type: Ready
+  - lastTransitionTime: '2026-12-20T02:36:26.849112Z'
+    status: 'True'
+    type: ConfigurationsReady
+  - lastTransitionTime: '2026-12-20T02:36:32.522105Z'
+    status: 'True'
+    type: RoutesReady
+  latestCreatedRevisionName: dtk-app-candidate-00112-dww
+  latestReadyRevisionName: dtk-app-candidate-00112-dww
+  observedGeneration: 114
+  traffic:
+  - latestRevision: true
+    percent: 100
+    revisionName: dtk-app-candidate-00112-dww
+  url: https://dtk-app-candidate-6y7s3km7ra-ue.a.run.app

@@ -1,0 +1,227 @@
+---
+attemptDeadline: 300s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/marketing-reply-sync.php
+lastAttemptTime: '2026-12-20T15:45:02.404683Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-marketing-reply-sync
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 60s
+  retryCount: 2
+schedule: '*/15 * * * *'
+scheduleTime: '2026-12-20T16:00:02.298385Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-12-20T02:37:31.011800Z'
+---
+attemptDeadline: 60s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/integration-event-worker.php
+lastAttemptTime: '2026-12-20T15:46:01.087319Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-integration-event-worker
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 10s
+  retryCount: 2
+schedule: '* * * * *'
+scheduleTime: '2026-12-20T15:47:00.961649Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-12-20T02:37:22.472443Z'
+---
+attemptDeadline: 30s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/notification-queue-worker.php
+lastAttemptTime: '2026-12-20T15:46:01.808065Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-notification-queue-worker
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 10s
+  retryCount: 2
+schedule: '* * * * *'
+scheduleTime: '2026-12-20T15:47:01.689711Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-08-26T23:48:29.218947Z'
+---
+attemptDeadline: 120s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/notification-maintenance.php
+lastAttemptTime: '2026-12-20T09:00:02.714124Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-notification-maintenance
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 60s
+  retryCount: 1
+schedule: 0 4 * * *
+scheduleTime: '2026-12-21T09:00:01.717094Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-08-26T23:48:33.365009Z'
+---
+attemptDeadline: 180s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+  httpMethod: POST
+  oauthToken:
+    scope: https://www.googleapis.com/auth/cloud-platform
+    serviceAccountEmail: dtk-monitor@dtk-prod-core.iam.gserviceaccount.com
+  uri: https://us-east1-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/dtk-prod-core/jobs/dtk-traffic-monitor:run
+lastAttemptTime: '2026-12-20T14:00:30.663652Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-traffic-monitor
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 5s
+schedule: 0 */2 * * *
+scheduleTime: '2026-12-20T16:00:03.780195Z'
+state: ENABLED
+status: {}
+timeZone: Etc/UTC
+userUpdateTime: '2026-11-21T20:26:06.054390Z'
+---
+attemptDeadline: 60s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/ask-dentatrak-maintenance.php
+lastAttemptTime: '2026-12-20T09:15:00.170705Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-ask-usage-retention
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 10s
+  retryCount: 2
+schedule: 15 4 * * *
+scheduleTime: '2026-12-21T09:15:04.542718Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-12-20T02:37:26.677676Z'
+---
+attemptDeadline: 300s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/marketing-send-worker.php
+lastAttemptTime: '2026-12-20T15:46:04.757642Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-marketing-send-worker
+retryConfig:
+  maxBackoffDuration: 300s
+  maxDoublings: 3
+  maxRetryDuration: 0s
+  minBackoffDuration: 60s
+  retryCount: 1
+schedule: '* * * * *'
+scheduleTime: '2026-12-20T15:47:04.653974Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-12-20T02:37:35.245863Z'
+---
+attemptDeadline: 60s
+httpTarget:
+  body: e30=
+  headers:
+    Content-Type: application/json
+    User-Agent: Google-Cloud-Scheduler
+  httpMethod: POST
+  oauthToken:
+    scope: https://www.googleapis.com/auth/cloud-platform
+    serviceAccountEmail: 1029275239454-compute@developer.gserviceaccount.com
+  uri: https://run.googleapis.com/v2/projects/dtk-prod-core/locations/us-east1/jobs/dtk-export-worker:run
+lastAttemptTime: '2026-12-20T15:45:00.785840Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-export-worker-sweep
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 5s
+  retryCount: 1
+schedule: '*/15 * * * *'
+scheduleTime: '2026-12-20T16:00:00.678849Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-12-20T02:36:56.037388Z'
+---
+attemptDeadline: 180s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+  httpMethod: POST
+  oauthToken:
+    scope: https://www.googleapis.com/auth/cloud-platform
+    serviceAccountEmail: dtk-ops-monitor@dtk-prod-core.iam.gserviceaccount.com
+  uri: https://us-east1-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/1029275239454/jobs/dtk-ops-monitor:run
+lastAttemptTime: '2026-12-20T15:43:45.590035Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-ops-monitor-daily
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 5s
+schedule: 0 6 * * *
+scheduleTime: '2026-12-21T11:00:03.070372Z'
+state: ENABLED
+status:
+  code: 7
+timeZone: America/New_York
+userUpdateTime: '2026-12-20T15:43:32.742154Z'
+---
+attemptDeadline: 60s
+httpTarget:
+  headers:
+    User-Agent: Google-Cloud-Scheduler
+    X-Queue-Worker-Token: fHdQZZiaHAU5PlJrJJiXFm62GtMxe7zgc6VWxcxIKyCBvFM5vPmMCrlkLW1hrmggeQwyBs+TRxfQOaPbWML8cw==
+  httpMethod: POST
+  uri: https://dtk-app-prod-1029275239454.us-east1.run.app/api/survey-delivery-worker.php
+lastAttemptTime: '2026-12-20T15:45:04.047175Z'
+name: projects/dtk-prod-core/locations/us-east1/jobs/dtk-prod-survey-delivery-worker
+retryConfig:
+  maxBackoffDuration: 3600s
+  maxDoublings: 5
+  maxRetryDuration: 0s
+  minBackoffDuration: 10s
+  retryCount: 2
+schedule: '*/5 * * * *'
+scheduleTime: '2026-12-20T15:50:03.026058Z'
+state: ENABLED
+status: {}
+timeZone: America/New_York
+userUpdateTime: '2026-12-10T01:02:09.852486Z'
