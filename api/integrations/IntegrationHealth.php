@@ -74,6 +74,15 @@ class IntegrationHealth {
 
     /** Pending reconciliation candidates older than this escalate severity. */
     const RECONCILE_STALE_SECONDS = 172800; // 48h
+
+    /**
+     * Field-conflict escalation thresholds. Open conflicts are a routine
+     * support-review queue (info-severity diagnostics); the alert only
+     * becomes warning-actionable when the queue is aged beyond review
+     * expectations or unusually large - the support-process signal.
+     */
+    const CONFLICT_ESCALATE_AGE_SECONDS = 604800; // 7d
+    const CONFLICT_ESCALATE_COUNT = 10;
     /** Minimum seconds between repair attempts (per connection). */
     const REPAIR_COOLDOWN_SECONDS = 900;
     /** Open Dental's "not set" datetime sentinel. */
@@ -860,20 +869,39 @@ class IntegrationHealth {
             if ($pendingCount > 0) {
                 $stale = !empty($pendingRow['oldest'])
                     && strtotime((string)$pendingRow['oldest']) <= time() - self::RECONCILE_STALE_SECONDS;
+                // Count/age ride in the context, never the message text:
+                // queue-size flapping must not qualify as a material change
+                // that re-emits the notification marker. Severity escalation
+                // (fresh info -> stale warning) remains the material signal.
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
                     self::ALERT_RECONCILE_PENDING,
                     $stale ? IntegrationAlerts::SEVERITY_WARNING : IntegrationAlerts::SEVERITY_INFO,
                     'Possible manually-created case needs review',
-                    $pendingCount . ' reconciliation candidate(s) await admin review'
-                        . ($stale ? ' - open over ' . (int)(self::RECONCILE_STALE_SECONDS / 3600) . 'h.' : '.'),
-                    'Open Integrations > review pending reconciliations.');
+                    'Reconciliation candidate(s) await admin review.'
+                        . ' Severity escalates when the oldest candidate is open over '
+                        . (int)(self::RECONCILE_STALE_SECONDS / 3600) . 'h.',
+                    'Open Integrations > review pending reconciliations.',
+                    [
+                        'category'    => 'reconciliation_pending',
+                        'consecutive' => $pendingCount,
+                        'duration_s'  => !empty($pendingRow['oldest'])
+                            ? max(0, time() - (strtotime((string)$pendingRow['oldest']) ?: time())) : 0,
+                    ]);
             } else {
                 IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_RECONCILE_PENDING, 'resolved');
             }
 
             // Field-ownership conflicts mean synchronization is deliberately
-            // preserving an intentional local edit. They are not failures,
-            // but unresolved divergence requires administrative visibility.
+            // preserving an intentional local edit. They are not failures -
+            // they are a support-review queue with no time pressure and no
+            // practice-visible effect. Routine presence is therefore
+            // info-severity diagnostics only; the alert escalates to
+            // warning solely when the QUEUE itself becomes operationally
+            // meaningful (aged beyond review expectations or unusually
+            // large), which is the support-process signal worth paging.
+            // The message text is deliberately stable - the count and age
+            // ride in the context, so queue-size flapping can never
+            // re-emit the marker as a "material change".
             $conflictStmt = $pdo->prepare("
                 SELECT COUNT(*) AS n, MIN(first_seen_at) AS oldest
                 FROM integration_field_conflicts
@@ -883,11 +911,24 @@ class IntegrationHealth {
             $conflictRow = $conflictStmt->fetch(PDO::FETCH_ASSOC) ?: [];
             $conflictCount = (int)($conflictRow['n'] ?? 0);
             if ($conflictCount > 0) {
+                $oldestTs = !empty($conflictRow['oldest']) ? strtotime((string)$conflictRow['oldest']) : time();
+                $conflictAge = max(0, time() - ($oldestTs ?: time()));
+                $escalateAge = (int)(getenv('INTEGRATION_CONFLICT_ESCALATE_AGE_SEC') ?: self::CONFLICT_ESCALATE_AGE_SECONDS);
+                $escalateCount = (int)(getenv('INTEGRATION_CONFLICT_ESCALATE_COUNT') ?: self::CONFLICT_ESCALATE_COUNT);
+                $escalated = $conflictAge >= $escalateAge || $conflictCount >= $escalateCount;
                 IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
-                    self::ALERT_FIELD_CONFLICTS, IntegrationAlerts::SEVERITY_WARNING,
+                    self::ALERT_FIELD_CONFLICTS,
+                    $escalated ? IntegrationAlerts::SEVERITY_WARNING : IntegrationAlerts::SEVERITY_INFO,
                     'Integration field conflicts need support review',
-                    $conflictCount . ' genuinely ambiguous field discrepancy(ies) are preserved pending DentaTrak support review. Deterministic ownership rules resolve routine divergence automatically; only true ambiguity reaches this queue.',
-                    'Internal: review open rows in integration_field_conflicts via the platform administration surface, determine the correct value with upstream evidence, and correct deliberately. Never involves the practice.');
+                    'Genuinely ambiguous field discrepancies are preserved pending DentaTrak support review.'
+                        . ' Deterministic ownership rules resolve routine divergence automatically; only true ambiguity reaches this queue.'
+                        . ' Severity escalates only when the queue itself is aged or unusually large.',
+                    'Internal: review open rows in integration_field_conflicts via the platform administration surface, determine the correct value with upstream evidence, and correct deliberately. Never involves the practice.',
+                    [
+                        'category'    => 'field_conflicts',
+                        'consecutive' => $conflictCount,
+                        'duration_s'  => $conflictAge,
+                    ]);
             } else {
                 self::resolveWithRecovery($pdo, $connectionId, $practiceId,
                     self::ALERT_FIELD_CONFLICTS,

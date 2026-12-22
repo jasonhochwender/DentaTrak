@@ -448,10 +448,14 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
             $q->execute($connIds);
             foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 $cid = (int)$r['connection_id'];
-                if (!isset($alerts[$cid])) $alerts[$cid] = ['open' => 0, 'critical' => 0, 'last_seen_at' => null];
+                if (!isset($alerts[$cid])) $alerts[$cid] = ['open' => 0, 'critical' => 0, 'actionable' => 0, 'last_seen_at' => null];
                 $n = (int)$r['n'];
                 $alerts[$cid]['open'] += $n;
                 if (in_array(strtolower((string)$r['severity']), ['critical', 'error'], true)) $alerts[$cid]['critical'] += $n;
+                // Info-severity rows are diagnostics/review-queue items,
+                // not integration-health problems; only warning and
+                // above may degrade the health assessment.
+                if (strtolower((string)$r['severity']) !== 'info') $alerts[$cid]['actionable'] += $n;
                 if (!empty($r['last_seen_at']) && (!$alerts[$cid]['last_seen_at'] || $r['last_seen_at'] > $alerts[$cid]['last_seen_at'])) $alerts[$cid]['last_seen_at'] = $r['last_seen_at'];
             }
         } catch (Throwable $e) { /* optional */ }
@@ -505,7 +509,7 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
             $sync = 'unknown';
         }
 
-        $alertInfo = $alerts[$cid] ?? ['open' => 0, 'critical' => 0, 'last_seen_at' => null];
+        $alertInfo = $alerts[$cid] ?? ['open' => 0, 'critical' => 0, 'actionable' => 0, 'last_seen_at' => null];
         $item = [
             'connection_id' => $cid,
             'provider' => $provider,
@@ -525,6 +529,7 @@ function apmBatchIntegrationHealth(PDO $pdo, array $practiceIds): array {
             'unresolved_failed_entities' => (int)($failureResolution[$cid]['unresolved_failed_entities'] ?? 0),
             'cases_imported' => $imported[$cid] ?? 0,
             'open_alert_count' => $alertInfo['open'],
+            'actionable_alert_count' => $alertInfo['actionable'],
             'critical_alert_count' => $alertInfo['critical'],
             'pending_reconciliations' => $reconcile[$cid] ?? 0,
             'notification_channel' => (string)($config['notifications']['channel'] ?? 'external'),
@@ -545,7 +550,12 @@ function apmIntegrationAssessment(array $status): array {
     $unresolvedEntities = (int)($status['unresolved_failed_entities'] ?? 0);
     $resolved = (int)($status['resolved_failed_events'] ?? 0);
     $pendingReconcile = (int)($status['pending_reconciliations'] ?? 0);
-    $openAlerts = (int)($status['open_alert_count'] ?? 0);
+    // Only warning-or-above alerts are integration-health problems.
+    // Info rows are diagnostics/review-queue workflow (field conflicts,
+    // fresh reconciliation candidates) and never degrade the label.
+    $openAlerts = array_key_exists('actionable_alert_count', $status)
+        ? (int)$status['actionable_alert_count']
+        : (int)($status['open_alert_count'] ?? 0);
 
     if ($critical > 0) return ['severity' => 'issue', 'reason' => $critical . ' critical integration alert(s) are open.', 'action' => 'Review the open alerts and resolve the underlying connection problem.'];
     if ($state === 'error') return ['severity' => 'issue', 'reason' => 'Connection verification is in an error state.', 'action' => 'Review the recorded error, correct configuration if needed, and run Test Connection.'];

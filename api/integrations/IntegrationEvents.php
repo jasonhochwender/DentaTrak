@@ -593,7 +593,7 @@ class IntegrationEvents {
         try {
             $fingerprint = self::divergenceFingerprint($column, $upstreamVal, $localVal);
             $existing = $pdo->prepare("
-                SELECT id, status, resolved_fingerprint FROM integration_field_conflicts
+                SELECT id, status, resolved_fingerprint, divergence_fingerprint FROM integration_field_conflicts
                 WHERE connection_id = :conn AND case_id = :case AND field_name = :field LIMIT 1
             ");
             $existing->execute([':conn' => (int)$connection['id'], ':case' => $caseId, ':field' => $column]);
@@ -602,6 +602,30 @@ class IntegrationEvents {
                 && !empty($row['resolved_fingerprint'])
                 && hash_equals((string)$row['resolved_fingerprint'], $fingerprint)) {
                 return; // unchanged, already-decided discrepancy
+            }
+            if ($row && $row['status'] === 'open'
+                && !empty($row['divergence_fingerprint'])
+                && hash_equals((string)$row['divergence_fingerprint'], $fingerprint)) {
+                // Unchanged re-detection of the SAME open divergence shape:
+                // refresh freshness evidence only. occurrence_count must
+                // mean distinct divergence episodes/shapes, not "a scan
+                // passed by" - a static discrepancy re-detected by every
+                // daily scan otherwise inflates the count (and the
+                // incident's apparent severity) forever.
+                $pdo->prepare("
+                    UPDATE integration_field_conflicts
+                    SET last_seen_event_id = :event,
+                        local_last_manual_edit_at = :manual_at,
+                        upstream_tstamp = :tstamp,
+                        last_seen_at = CURRENT_TIMESTAMP
+                    WHERE id = :id
+                ")->execute([
+                    ':event'     => $eventId,
+                    ':manual_at' => $manual['created_at'] ?? null,
+                    ':tstamp'    => $canonical->metadata['date_tstamp'] ?? null,
+                    ':id'        => (int)$row['id'],
+                ]);
+                return;
             }
             $pdo->prepare("
                 INSERT INTO integration_field_conflicts

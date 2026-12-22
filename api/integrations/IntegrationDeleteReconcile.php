@@ -45,6 +45,24 @@
  *  - Per-connection GET_LOCK prevents concurrent workers; a transient
  *    failure aborts ONLY that connection's pass with a bounded backoff
  *    (resume_at) so one unavailable practice cannot disrupt others.
+ *    Individual verification requests additionally retry inline once
+ *    (REQUEST_RETRIES/RETRY_DELAY_MS) before the pass is aborted, so a
+ *    single sporadic vendor error no longer costs a whole pass.
+ *  - COMPLETION GUARANTEE: the daily interval gates only sweeps that
+ *    COMPLETED. An incomplete sweep continues at CONTINUE_SECONDS
+ *    cadence with its persisted cursor, so completion never depends on
+ *    consecutive uninterrupted passes - vendor interruptions delay
+ *    completion by hours at most, they cannot prevent it. (The pre-
+ *    remediation design gated on last pass time instead: 20 mappings
+ *    per 24h at best, so a few hundred mappings mathematically required
+ *    weeks of uninterrupted passes and full sweeps never completed.)
+ *  - STALL-AGED ALERTING: deletion_reconcile_failing no longer fires on
+ *    individual interrupted passes (routine, self-healing vendor noise).
+ *    It fires when reconciliation is excessively aged - no sweep
+ *    completed within STALLED_AGE_SECONDS - while no verified progress
+ *    is recent (PROGRESS_WINDOW_SECONDS), i.e. genuinely stalled or
+ *    persistently failing. A sweep that completes resolves it with a
+ *    recovery record.
  *  - Rate limiting: requests are paced (REQUEST_DELAY_MS) under the
  *    ApiReadAll ~1 req/5s guidance shared with the health check, and the
  *    batch is bounded (BATCH_SIZE + TIME_BUDGET_SECONDS); the cursor
@@ -108,6 +126,33 @@ class IntegrationDeleteReconcile {
     const BACKOFF_SECONDS = 900;
     /** Longer backoff after a suspicious pass (mass-missing / no control). */
     const SUSPICIOUS_BACKOFF_SECONDS = 21600; // 6h
+    /**
+     * Cadence for continuing an INCOMPLETE sweep. Completion of the whole
+     * fleet must never depend on uninterrupted passes: progress persists
+     * in the cursor and a partially-advanced sweep continues at this
+     * cadence until it completes, so recurring vendor interruptions only
+     * delay completion (hours), never prevent it. The daily INTERVAL
+     * gates only sweeps that actually COMPLETED.
+     */
+    const CONTINUE_SECONDS = 900;
+    /** Inline retries for one verification request before aborting. */
+    const REQUEST_RETRIES = 1;
+    /** Delay before an inline retry of a failed verification request. */
+    const RETRY_DELAY_MS = 4000;
+    /**
+     * A sweep completion older than this means reconciliation is
+     * excessively aged - the genuinely actionable alert condition.
+     * Generous on purpose: a healthy sweep completes within hours of
+     * starting, so even two consecutively interrupted daily sweeps do
+     * not breach it.
+     */
+    const STALLED_AGE_SECONDS = 172800; // 48h
+    /**
+     * Verified progress inside this window suppresses the stall alert:
+     * a sweep that is actively advancing is completing late, not
+     * stalling, and interruptions are tolerated while progress continues.
+     */
+    const PROGRESS_WINDOW_SECONDS = 86400; // 24h
 
     /**
      * Upstream-error categories that mean "couldn't check" - never
@@ -144,6 +189,14 @@ class IntegrationDeleteReconcile {
             $confirmed = IntegrationEvents::markSourceDeleted($pdo, $connectionId,
                 $connection, (string)$mapping['external_id'], $eventId, 'delete_reconcile_verified');
             if ($confirmed) {
+                // Terminal state reached: clear the pending-observation
+                // bookkeeping so diagnostics never show a confirmed row
+                // as still accumulating evidence.
+                $pdo->prepare("
+                    UPDATE integration_entity_mappings
+                    SET upstream_missing_count = 0, upstream_missing_checked_at = NULL
+                    WHERE id = :id
+                ")->execute([':id' => $mappingId]);
                 IntegrationAlerts::recovered($pdo, $connectionId, (int)$connection['practice_id'],
                     self::ALERT_CONFIRMED, 'Upstream LabCase deletion verified',
                     'Repeated upstream checks confirmed mapped LabCase #'
@@ -236,6 +289,10 @@ class IntegrationDeleteReconcile {
         return [
             'last_completed_at' => $cfg['last_completed_at'] ?? null,
             'last_run_at'       => $cfg['last_run_at'] ?? null,
+            'last_progress_at'  => $cfg['last_progress_at'] ?? null,
+            'sweep_active'      => !empty($cfg['sweep_active']) || (int)($cfg['cursor'] ?? 0) > 0,
+            'sweep_started_at'  => $cfg['sweep_started_at'] ?? null,
+            'consecutive_aborts' => (int)($cfg['consecutive_aborts'] ?? 0),
             'resume_at'         => $cfg['resume_at'] ?? null,
             'last_error'        => $cfg['last_error'] ?? null,
             'last_checked'      => (int)($cfg['last_checked'] ?? 0),
@@ -276,14 +333,28 @@ class IntegrationDeleteReconcile {
             $cfg = self::reconcileConfig($connection);
             $now = time();
 
-            // Deferral (transient backoff) wins over the daily interval.
+            // Deferral (transient backoff) wins over every cadence.
             $resumeAt = strtotime((string)($cfg['resume_at'] ?? '')) ?: 0;
             if ($resumeAt > $now) {
                 $summary['deferred']++;
                 continue;
             }
-            $lastRun = strtotime((string)($cfg['last_run_at'] ?? '')) ?: 0;
-            if ($lastRun > 0 && ($now - $lastRun) < $interval) {
+            // Scheduling keys off sweep COMPLETION, never pass attempts.
+            // A sweep in progress (active flag, a mid-sweep cursor, or
+            // never yet completed) continues at the continuation cadence
+            // so completion is guaranteed despite interruptions; only a
+            // completed sweep waits out the daily interval.
+            $cursorPos    = (int)($cfg['cursor'] ?? 0);
+            $lastRun      = strtotime((string)($cfg['last_run_at'] ?? '')) ?: 0;
+            $lastComplete = strtotime((string)($cfg['last_completed_at'] ?? '')) ?: 0;
+            $inProgress   = !empty($cfg['sweep_active']) || $cursorPos > 0 || $lastComplete === 0;
+            $continueSec  = self::intEnv('OD_DELETE_RECONCILE_CONTINUE_SEC', self::CONTINUE_SECONDS);
+            if ($inProgress) {
+                if ($lastRun > 0 && ($now - $lastRun) < $continueSec) {
+                    $summary['skipped_fresh']++;
+                    continue;
+                }
+            } elseif (($now - $lastComplete) < $interval) {
                 $summary['skipped_fresh']++;
                 continue;
             }
@@ -416,27 +487,51 @@ class IntegrationDeleteReconcile {
                 }
                 $first = false;
 
-                try {
-                    $exists = $adapter->verifyLabCaseExists($credentials, (int)$mapping['external_id']);
-                } catch (OpenDentalApiException $e) {
-                    if ($e->category === 'not_found') {
-                        $exists = null; // candidate deletion - see below
-                    } else {
-                        // Transient / auth / incomplete: abort THIS
-                        // connection's pass, backoff, leave others alone.
-                        $lastError = $e->category . ': ' . substr($e->getMessage(), 0, 200);
-                        $abortCategory = $e->category;
-                        $backoff = ($e->category === 'rate_limited' && ($e->retryAfterSeconds ?? 0) > 0)
-                            ? min(3600, (int)$e->retryAfterSeconds)
-                            : self::BACKOFF_SECONDS;
-                        $resumeAt = gmdate('Y-m-d H:i:s', time() + $backoff);
-                        $out['aborted'] = true;
-                        break 2;
+                // One verification with bounded inline retries: a single
+                // sporadic vendor error (masked-400 server_error flaps
+                // are routine) must not cost the whole pass. A 404 is a
+                // definitive answer category and never retried; persistent
+                // failure after the retries still aborts the pass.
+                $retries = self::intEnv('OD_DELETE_RECONCILE_REQUEST_RETRIES', self::REQUEST_RETRIES);
+                $retryDelayMs = self::intEnv('OD_DELETE_RECONCILE_RETRY_DELAY_MS', self::RETRY_DELAY_MS);
+                $exists = false;
+                $failure = null;
+                for ($attempt = 0; $attempt <= $retries; $attempt++) {
+                    if ($attempt > 0 && $retryDelayMs > 0) {
+                        usleep($retryDelayMs * 1000);
                     }
-                } catch (Throwable $e) {
-                    $lastError = 'unexpected: ' . substr($e->getMessage(), 0, 200);
-                    $abortCategory = 'unexpected_response';
-                    $resumeAt = gmdate('Y-m-d H:i:s', time() + self::BACKOFF_SECONDS);
+                    try {
+                        $exists = $adapter->verifyLabCaseExists($credentials, (int)$mapping['external_id']);
+                        $failure = null;
+                        break;
+                    } catch (OpenDentalApiException $e) {
+                        if ($e->category === 'not_found') {
+                            $exists = null; // candidate deletion - see below
+                            $failure = null;
+                            break;
+                        }
+                        $failure = $e;
+                    } catch (Throwable $e) {
+                        $failure = $e;
+                        break; // unexpected errors are never retried inline
+                    }
+                }
+
+                if ($failure !== null) {
+                    // Persistent failure across inline retries: abort THIS
+                    // connection's pass, backoff, leave others alone.
+                    if ($failure instanceof OpenDentalApiException) {
+                        $lastError = $failure->category . ': ' . substr($failure->getMessage(), 0, 200);
+                        $abortCategory = $failure->category;
+                        $backoff = ($failure->category === 'rate_limited' && ($failure->retryAfterSeconds ?? 0) > 0)
+                            ? min(3600, (int)$failure->retryAfterSeconds)
+                            : self::BACKOFF_SECONDS;
+                    } else {
+                        $lastError = 'unexpected: ' . substr($failure->getMessage(), 0, 200);
+                        $abortCategory = 'unexpected_response';
+                        $backoff = self::BACKOFF_SECONDS;
+                    }
+                    $resumeAt = gmdate('Y-m-d H:i:s', time() + $backoff);
                     $out['aborted'] = true;
                     break 2;
                 }
@@ -479,38 +574,86 @@ class IntegrationDeleteReconcile {
             }
         }
 
-        IntegrationManager::updateConfigBlock($pdo, $connectionId, self::CONFIG_BLOCK,
-            array_merge($cfg, [
-                'last_run_at'       => gmdate('Y-m-d H:i:s'),
-                'last_completed_at' => $out['sweep_complete'] ? gmdate('Y-m-d H:i:s')
-                                                              : ($cfg['last_completed_at'] ?? null),
-                'cursor'            => $out['sweep_complete'] ? 0 : $cursor,
-                'resume_at'         => $resumeAt,
-                'last_error'        => $lastError,
-                'last_checked'      => $out['verified'],
-                'last_missing'      => $out['missing'],
-                'last_confirmed'    => $out['confirmed'],
-                'total_confirmed'   => (int)($cfg['total_confirmed'] ?? 0) + $out['confirmed'],
-            ]));
+        // Sweep lifecycle bookkeeping. A pass with a zero cursor and no
+        // active sweep begins a new sweep (sweep_started_at); completion
+        // clears the active flag and rewinds the cursor. last_progress_at
+        // records verified upstream progress - it is the evidence that
+        // separates "completing late" from "stalled". consecutive_aborts
+        // is diagnostic context for the stall alert.
+        $wasActive   = !empty($cfg['sweep_active']) || (int)($cfg['cursor'] ?? 0) > 0;
+        $startedAt   = !$wasActive && !$out['sweep_complete']
+            ? gmdate('Y-m-d H:i:s')
+            : ($cfg['sweep_started_at'] ?? null);
+        $newState = array_merge($cfg, [
+            'last_run_at'       => gmdate('Y-m-d H:i:s'),
+            'last_completed_at' => $out['sweep_complete'] ? gmdate('Y-m-d H:i:s')
+                                                          : ($cfg['last_completed_at'] ?? null),
+            'sweep_active'      => $out['sweep_complete'] ? 0 : 1,
+            'sweep_started_at'  => $out['sweep_complete'] ? null : $startedAt,
+            'last_progress_at'  => $out['verified'] > 0 ? gmdate('Y-m-d H:i:s')
+                                                        : ($cfg['last_progress_at'] ?? null),
+            'consecutive_aborts' => $out['aborted'] ? (int)($cfg['consecutive_aborts'] ?? 0) + 1 : 0,
+            'cursor'            => $out['sweep_complete'] ? 0 : $cursor,
+            'resume_at'         => $resumeAt,
+            'last_error'        => $lastError,
+            'last_checked'      => $out['verified'],
+            'last_missing'      => $out['missing'],
+            'last_confirmed'    => $out['confirmed'],
+            'total_confirmed'   => (int)($cfg['total_confirmed'] ?? 0) + $out['confirmed'],
+        ]);
+        IntegrationManager::updateConfigBlock($pdo, $connectionId, self::CONFIG_BLOCK, $newState);
 
-        // A clean pass clears the failure alert; an aborted pass raises it
-        // (deduplicated). Neither fires for internal-channel connections
-        // externally - the notification policy applies inside the alert.
-        if ($out['aborted']) {
-            IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
-                self::ALERT_FAILING, IntegrationAlerts::SEVERITY_WARNING,
-                'Deletion reconciliation pass interrupted',
-                'Upstream verification stopped early: ' . ($lastError ?? 'unavailable'),
-                'Inspect the connection; the sweep resumes automatically after backoff.',
-                ['category' => $abortCategory ?? 'unknown']);
-        } else {
+        // Alerting is stall/age-aware, never per-pass: individual
+        // interrupted passes are routine self-healing vendor noise and
+        // raise nothing. The warning fires only when no sweep has
+        // completed for STALLED_AGE_SECONDS AND no verified progress is
+        // recent - genuinely stalled or persistently failing. A sweep
+        // completion resolves it with a recovery record. External
+        // emission still follows the connection's notification channel.
+        if ($out['sweep_complete']) {
             if (IntegrationAlerts::resolve($pdo, $connectionId, self::ALERT_FAILING, 'auto_recovered') > 0) {
                 IntegrationAlerts::recovered($pdo, $connectionId, $practiceId,
                     'deletion_reconcile_recovered',
                     'Deletion reconciliation recovered',
-                    'Upstream verification is completing normally again.');
+                    'A full upstream verification sweep completed normally.');
             }
+        } else {
+            self::evaluateStallAlert($pdo, $connectionId, $practiceId, $newState);
         }
         return $out;
+    }
+
+    /**
+     * Raise the stall warning when reconciliation is excessively aged with
+     * no recent verified progress. Title/message are deliberately stable
+     * (no volatile counters or error excerpts) so dedup can never
+     * re-emit on content flapping; evidence rides in the context.
+     */
+    private static function evaluateStallAlert(PDO $pdo, int $connectionId, int $practiceId, array $state): void {
+        $stalledAge = self::intEnv('OD_DELETE_RECONCILE_STALLED_AGE_SEC', self::STALLED_AGE_SECONDS);
+        $progressWindow = self::intEnv('OD_DELETE_RECONCILE_PROGRESS_WINDOW_SEC', self::PROGRESS_WINDOW_SECONDS);
+        $completedAt = strtotime((string)($state['last_completed_at'] ?? '')) ?: 0;
+        $startedAt   = strtotime((string)($state['sweep_started_at'] ?? '')) ?: 0;
+        $progressAt  = strtotime((string)($state['last_progress_at'] ?? '')) ?: 0;
+        $ageBase = $completedAt > 0 ? $completedAt : $startedAt;
+        if ($ageBase <= 0 || (time() - $ageBase) <= $stalledAge) {
+            return; // coverage is fresh enough (or sweeping never began)
+        }
+        if ($progressAt > 0 && (time() - $progressAt) < $progressWindow) {
+            return; // actively advancing - completing late, not stalled
+        }
+        IntegrationAlerts::raise($pdo, $connectionId, $practiceId,
+            self::ALERT_FAILING, IntegrationAlerts::SEVERITY_WARNING,
+            'Deletion reconciliation stalled',
+            'No upstream deletion-verification sweep has completed in over '
+                . (int)($stalledAge / 3600) . ' hours and no verified progress is recent.'
+                . ' Upstream deletion coverage is degraded until a sweep completes.',
+            'Inspect the connection and the recorded deletion_reconcile state; persistent vendor or'
+                . ' credential failures must be repaired before sweeps can complete.',
+            [
+                'category'    => 'stalled',
+                'consecutive' => (int)($state['consecutive_aborts'] ?? 0),
+                'duration_s'  => time() - $ageBase,
+            ]);
     }
 }

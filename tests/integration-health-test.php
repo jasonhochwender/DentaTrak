@@ -744,6 +744,68 @@ try {
     ok('manual creation-time appt divergence recorded as conflict',
         ($apptConflict['status'] ?? '') === 'open');
 
+    // --- B8c: occurrence inflation cap (R5) + conflict alert policy (R1/R2) ---
+    // Unchanged re-detection of the same divergence shape refreshes
+    // freshness evidence without inflating occurrence_count - the count
+    // means distinct divergence episodes, not scan passes.
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase5, $mapping]);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase5, $mapping]);
+    $apptConflict = $pdo->query("SELECT occurrence_count, status FROM integration_field_conflicts WHERE connection_id={$cid} AND case_id='{$cidCase5}' AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+    ok('unchanged re-detection does not inflate occurrence_count',
+        (int)($apptConflict['occurrence_count'] ?? -1) === 1, (string)($apptConflict['occurrence_count'] ?? 'missing'));
+
+    // A CHANGED divergence shape is a distinct episode and increments.
+    $pdo->prepare("UPDATE cases_cache SET patient_appointment_date = '2027-01-10 09:00' WHERE case_id = :id")
+        ->execute([':id' => $cidCase5]);
+    $ucfc->invokeArgs(null, [$pdo, $evId, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase5, $mapping]);
+    $apptConflict = $pdo->query("SELECT occurrence_count FROM integration_field_conflicts WHERE connection_id={$cid} AND case_id='{$cidCase5}' AND field_name='patient_appointment_date'")->fetch(PDO::FETCH_ASSOC);
+    ok('changed divergence shape increments occurrence_count',
+        (int)($apptConflict['occurrence_count'] ?? -1) === 2, (string)($apptConflict['occurrence_count'] ?? 'missing'));
+
+    // R1: a routine (fresh, small) conflict queue raises the alert at INFO
+    // severity - diagnostics/queue visibility without warning emission.
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $fcAlert = $pdo->query("SELECT severity, message FROM integration_admin_alerts WHERE connection_id={$cid} AND alert_type='field_conflicts_pending' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    ok('routine conflict queue raises info-severity alert',
+        ($fcAlert['severity'] ?? '') === 'info', (string)($fcAlert['severity'] ?? 'missing'));
+
+    // R2: the message is count-stable - queue-size flapping can never be
+    // a "material change" that re-emits the notification marker.
+    $firstMessage = (string)($fcAlert['message'] ?? '');
+    ok('conflict alert message embeds no volatile count',
+        preg_match('/^\d+/', $firstMessage) !== 1 && strpos($firstMessage, 'discrepancy(ies)') === false, $firstMessage);
+    $cidCase6 = 'apttest' . substr(bin2hex(random_bytes(6)), 0, 8);
+    [$evId6, $mapping6] = $makeSyncFixture('{"apt_num":"55","pat_num":"1"}', $cidCase6, $fixtureUser);
+    $pdo->prepare("INSERT INTO case_activity_log (case_id, event_type, user_id, created_at) VALUES (:c, 'case_created', :u, NOW())")
+        ->execute([':c' => $cidCase6, ':u' => $fixtureUser]);
+    $ucfc->invokeArgs(null, [$pdo, $evId6, [], $connRow, new CanonicalCase([
+        'externalCaseId' => 'apttest', 'appointmentDate' => null,
+        'externalAppointmentId' => null]), $cidCase6, $mapping6]);
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $fcAlert2 = $pdo->query("SELECT severity, message FROM integration_admin_alerts WHERE connection_id={$cid} AND alert_type='field_conflicts_pending' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    ok('message unchanged when queue count grows (flap-proof)',
+        ($fcAlert2['message'] ?? '') === $firstMessage, (string)($fcAlert2['message'] ?? 'missing'));
+
+    // R1 escalation: an aged queue (beyond review expectations) escalates
+    // to warning - the support-process signal worth acting on.
+    $pdo->exec("UPDATE integration_field_conflicts SET first_seen_at = DATE_SUB(NOW(), INTERVAL 8 DAY) WHERE connection_id={$cid} AND status='open'");
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $fcAlert3 = $pdo->query("SELECT severity FROM integration_admin_alerts WHERE connection_id={$cid} AND alert_type='field_conflicts_pending' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    ok('aged conflict queue escalates to warning',
+        ($fcAlert3['severity'] ?? '') === 'warning', (string)($fcAlert3['severity'] ?? 'missing'));
+
+    // Resolving the queue resolves the alert regardless of severity.
+    $pdo->exec("UPDATE integration_field_conflicts SET status='resolved', resolved_at=NOW(), resolution='reviewed', first_seen_at=NOW() WHERE connection_id={$cid} AND status='open'");
+    $eval->invokeArgs(null, [$pdo, $cid, $practiceId]);
+    $fcOpen = $pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cid} AND alert_type='field_conflicts_pending' AND status IN ('open','acknowledged')")->fetchColumn();
+    ok('cleared conflict queue resolves the alert', (int)$fcOpen === 0);
+
     // --- B8: health check failure escalation ---
     $GLOBALS['__test_remote_subs'] = null; // simulate unreadable remote
     // Force the adapter path to "fail": listSubscriptions returning null.

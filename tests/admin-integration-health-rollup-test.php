@@ -110,5 +110,29 @@ ok('unregistered-only rows are unknown', $sync === 'unknown', (string)$sync);
 $sync = apmSyncStatusFromHealthRows($rows, []);
 ok('empty registration is conservative', $sync === 'stopped', (string)$sync);
 
+// --- Severity-aware alert assessment (info rows never degrade) ---
+// Open alerts counted only at warning-or-above: a connection whose open
+// alerts are all info-level diagnostics/review-queue items (routine field
+// conflicts, fresh reconciliation candidates) is genuinely healthy.
+$a = apmIntegrationAssessment(liveStatus(['open_alert_count' => 2, 'actionable_alert_count' => 0]));
+ok('info-only open alerts do not degrade', $a['severity'] === 'healthy', $a['severity']);
+
+// Warning-level open alerts degrade exactly as before.
+$a = apmIntegrationAssessment(liveStatus(['open_alert_count' => 2, 'actionable_alert_count' => 1]));
+ok('actionable open alerts degrade', $a['severity'] === 'warning', $a['severity']);
+
+// Legacy callers without the actionable count fall back to total open.
+$a = apmIntegrationAssessment(liveStatus(['open_alert_count' => 2]));
+ok('missing actionable count falls back to total open', $a['severity'] === 'warning', $a['severity']);
+
+// A disabled integration with only info-level alerts keeps its disabled
+// label instead of warning.
+$a = apmIntegrationAssessment(liveStatus(['state' => 'disabled', 'open_alert_count' => 1, 'actionable_alert_count' => 0]));
+ok('disabled with info-only alerts stays disabled', $a['severity'] === 'disabled', $a['severity']);
+
+// Rollup end-to-end: the field-conflict-only end-state is Healthy.
+$out = apmIntegrationRollup(['open_dental' => liveStatus(['open_alert_count' => 1, 'actionable_alert_count' => 0])], true);
+ok('info-only queue rolls up Healthy', $out['state'] === 'healthy', $out['state'] . '/' . $out['label']);
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

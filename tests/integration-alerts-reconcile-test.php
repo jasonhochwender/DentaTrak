@@ -191,6 +191,11 @@ class ReconcileStubAdapter {
     public function verifyLabCaseExists(array $credentials, int $num): bool {
         $this->calls[] = $num;
         $v = $this->verdicts[$num] ?? 'exists';
+        // Sequenced verdicts (array) are consumed one per call so tests can
+        // script transient-then-recover behavior for inline-retry coverage.
+        if (is_array($v)) {
+            $v = count($v) > 1 ? array_shift($this->verdicts[$num]) : $v[0];
+        }
         if ($v === 'exists') { return true; }
         $e = new OpenDentalApiException($v === 'missing' ? 'not_found' : $v, 500, "/labcases/{$num}");
         if ($v === 'rate_limited') { $e->retryAfterSeconds = 60; }
@@ -205,6 +210,8 @@ putenv('OD_DELETE_RECONCILE_INTERVAL_SEC=0');
 putenv('OD_DELETE_RECONCILE_BATCH=20');
 putenv('OD_DELETE_RECONCILE_RECONFIRM_GAP=43200');
 putenv('OD_DELETE_RECONCILE_CONFIRMATIONS=2');
+putenv('OD_DELETE_RECONCILE_RETRY_DELAY_MS=1');
+putenv('OD_DELETE_RECONCILE_CONTINUE_SEC=900');
 
 try {
     // --- B1: internal-channel suppression + enrichment ---
@@ -372,14 +379,33 @@ try {
     $adapterB->verdicts = [72001 => 'exists', 72002 => 'network', 72003 => 'exists'];
     $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connB, $adapterB, []);
     $cfgB = IntegrationDeleteReconcile::reconcileConfig(IntegrationManager::findConnection($pdo, $cidB));
-    ok('network failure aborts pass with backoff',
+    ok('persistent network failure aborts pass with backoff',
         $r['aborted'] === true && !empty($cfgB['resume_at']) && !empty($cfgB['last_error']));
     ok('abort did not verify the third mapping',
         !in_array(72003, $adapterB->calls, true));
+    $attempts72002 = count(array_filter($adapterB->calls, fn($n) => $n === 72002));
+    ok('failing request was retried inline before aborting', $attempts72002 === 2, (string)$attempts72002);
     $al = $pdo->query("SELECT * FROM integration_admin_alerts WHERE connection_id={$cidB} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetch(PDO::FETCH_ASSOC);
-    ok('abort raises deduped warning alert', $al && $al['status'] === 'open');
+    ok('individual aborted pass raises NO alert (transient noise tolerated)', !$al);
+    ok('abort increments consecutive_aborts bookkeeping', (int)($cfgB['consecutive_aborts'] ?? 0) === 1);
 
-    // rate_limited honors Retry-After in resume_at
+    // A sporadic single failure recovers inline: the pass continues
+    // without aborting and the mapping verifies on the second attempt.
+    $connB = IntegrationManager::findConnection($pdo, $cidB);
+    $connB['config_json'] = json_encode(['delete_reconcile' => ['cursor' => 0]]);
+    $adapterB->verdicts = [72001 => ['network', 'exists'], 72002 => 'exists', 72003 => 'exists'];
+    $adapterB->calls = [];
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connB, $adapterB, []);
+    ok('sporadic transient recovers inline - pass not aborted',
+        $r['aborted'] === false && $r['verified'] === 3, json_encode($r));
+    $attempts72001 = count(array_filter($adapterB->calls, fn($n) => $n === 72001));
+    ok('recovery used exactly one inline retry', $attempts72001 === 2, (string)$attempts72001);
+    $cfgB = IntegrationDeleteReconcile::reconcileConfig(IntegrationManager::findConnection($pdo, $cidB));
+    ok('successful pass resets consecutive_aborts', (int)($cfgB['consecutive_aborts'] ?? -1) === 0);
+
+    // rate_limited honors Retry-After in resume_at (persistent: inline
+    // retry is also rate-limited, then the pass aborts)
+    $connB = IntegrationManager::findConnection($pdo, $cidB);
     $connB['config_json'] = json_encode(['delete_reconcile' => ['cursor' => 0]]);
     $adapterB->verdicts = [72001 => 'rate_limited'];
     IntegrationDeleteReconcile::reconcileConnection($pdo, $connB, $adapterB, []);
@@ -387,13 +413,13 @@ try {
     $delta = strtotime((string)$cfgB['resume_at']) - time();
     ok('rate limit resume_at honors Retry-After (~60s)', $delta > 30 && $delta < 120);
 
-    // successful pass resolves the failure alert
+    // sweep completion resolves the stall/failure alert (seeded below)
     $connB = IntegrationManager::findConnection($pdo, $cidB);
-    $connB['config_json'] = json_encode(['delete_reconcile' => ['cursor' => 0]]);
+    $connB['config_json'] = json_encode(['delete_reconcile' => ['cursor' => 0, 'resume_at' => null]]);
     $adapterB->verdicts = [72001 => 'exists', 72002 => 'exists', 72003 => 'exists'];
     IntegrationDeleteReconcile::reconcileConnection($pdo, $connB, $adapterB, []);
     $al = $pdo->query("SELECT status FROM integration_admin_alerts WHERE connection_id={$cidB} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "' AND status='open'")->fetchColumn();
-    ok('clean pass resolves the failing alert', !$al);
+    ok('clean completing sweep leaves no failing alert', !$al);
 
     // --- B4: bounded batch + cursor resume ---
     putenv('OD_DELETE_RECONCILE_BATCH=2');
@@ -413,12 +439,45 @@ try {
         $r['sweep_complete'] === true || $r2['sweep_complete'] === true);
     putenv('OD_DELETE_RECONCILE_BATCH=20');
 
-    // --- B5: processDue gating ---
-    // fresh interval -> skipped
-    IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile', ['last_run_at' => gmdate('Y-m-d H:i:s')]);
+    // --- B5: processDue gating (completion-keyed scheduling) ---
+    // A COMPLETED sweep waits out the daily interval...
+    IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile',
+        ['cursor' => 0, 'sweep_active' => 0, 'sweep_started_at' => null, 'resume_at' => null,
+         'last_run_at' => gmdate('Y-m-d H:i:s', time() - 90000),
+         'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 3600)]);
     putenv('OD_DELETE_RECONCILE_INTERVAL_SEC=86400');
     $s = IntegrationDeleteReconcile::processDue($pdo, fn($c) => $adapter, fn($c) => []);
-    ok('interval gating skips fresh connections', $s['skipped_fresh'] >= 1);
+    ok('completed sweep inside the daily interval is skipped', $s['skipped_fresh'] >= 1);
+
+    // ...but an INCOMPLETE sweep continues at the continuation cadence,
+    // never the daily interval - the completion guarantee. A pass 16
+    // minutes ago with a mid-sweep cursor must run now even though the
+    // daily interval is nowhere near elapsed.
+    IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile',
+        ['cursor' => 5, 'sweep_active' => 1, 'resume_at' => null,
+         'last_run_at' => gmdate('Y-m-d H:i:s', time() - 960),
+         'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 90000)]);
+    $s = IntegrationDeleteReconcile::processDue($pdo, fn($c) => $adapter, fn($c) => []);
+    ok('incomplete sweep continues at continuation cadence (completion guarantee)',
+        $s['checked'] >= 1, json_encode($s));
+
+    // An incomplete sweep whose last pass is inside the continuation
+    // cadence still waits.
+    IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile',
+        ['cursor' => 5, 'sweep_active' => 1, 'resume_at' => null,
+         'last_run_at' => gmdate('Y-m-d H:i:s', time() - 120),
+         'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 90000)]);
+    $s = IntegrationDeleteReconcile::processDue($pdo, fn($c) => $adapter, fn($c) => []);
+    ok('incomplete sweep inside continuation cadence is skipped', $s['skipped_fresh'] >= 1);
+
+    // A completed sweep past the daily interval starts a fresh sweep.
+    IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile',
+        ['cursor' => 0, 'sweep_active' => 0, 'sweep_started_at' => null, 'resume_at' => null,
+         'last_run_at' => gmdate('Y-m-d H:i:s', time() - 90000),
+         'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 90000)]);
+    $s = IntegrationDeleteReconcile::processDue($pdo, fn($c) => $adapter, fn($c) => []);
+    ok('completed sweep past the daily interval runs again', $s['checked'] >= 1, json_encode($s));
+    putenv('OD_DELETE_RECONCILE_INTERVAL_SEC=0');
 
     // deferred resume_at -> deferred
     IntegrationManager::updateConfigBlock($pdo, $cidR, 'delete_reconcile',
@@ -465,7 +524,7 @@ try {
     ok('failed positive control aborts before any record check',
         $r['aborted'] === true && $adapterC->calls === [] && (int)$m['upstream_missing_count'] === 0);
     $al = $pdo->query("SELECT * FROM integration_admin_alerts WHERE connection_id={$cidC} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetch(PDO::FETCH_ASSOC);
-    ok('control failure raises deduped warning alert', $al && $al['status'] === 'open');
+    ok('control failure raises NO alert (transient noise tolerated)', !$al);
 
     // List endpoint itself gone (API rework) -> no_positive_control.
     $connC = IntegrationManager::findConnection($pdo, $cidC);
@@ -485,6 +544,86 @@ try {
     $m = mappingRow($pdo, $cidC, '73001');
     ok('healthy control lets missing observations count normally',
         $r['aborted'] === false && (int)$m['upstream_missing_count'] === 1);
+
+    // --- B6b: stall-aware alerting lifecycle ---
+    // Excessive reconciliation age with no recent verified progress is the
+    // only failing-alert condition; transient aborts alone never raise.
+    $cidS = fxConnection($pdo, $practiceId, 'test_reconcile_s', []);
+    $fx['connections'][] = $cidS;
+    fxCase($pdo, $practiceId, $caseS = 'rconS1' . substr(bin2hex(random_bytes(4)), 0, 6));
+    $fx['cases'][] = $caseS;
+    fxMapping($pdo, $cidS, '75001', $caseS);
+    $adapterS = new ReconcileStubAdapter();
+    $adapterS->verdicts = [75001 => 'network'];
+
+    // Aged completion + stale progress + aborting pass -> stall warning.
+    IntegrationManager::updateConfigBlock($pdo, $cidS, 'delete_reconcile', [
+        'cursor' => 0, 'sweep_active' => 1, 'resume_at' => null,
+        'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 180000), // 50h
+        'last_progress_at'  => gmdate('Y-m-d H:i:s', time() - 90000),  // 25h
+        'sweep_started_at'  => gmdate('Y-m-d H:i:s', time() - 20000),
+    ]);
+    $connS = IntegrationManager::findConnection($pdo, $cidS);
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connS, $adapterS, []);
+    $al = $pdo->query("SELECT * FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetch(PDO::FETCH_ASSOC);
+    ok('aged completion + no recent progress raises stall warning',
+        $r['aborted'] === true && $al && $al['status'] === 'open' && $al['severity'] === 'warning');
+    ok('stall alert title is the stable stalled label',
+        $al && $al['title'] === 'Deletion reconciliation stalled', (string)($al['title'] ?? ''));
+    ok('stall message carries no volatile error excerpts',
+        $al && strpos((string)$al['message'], 'network') === false
+            && strpos((string)$al['message'], 'stopped early') === false);
+
+    // Recurrence dedups to one row even though passes keep failing.
+    IntegrationManager::updateConfigBlock($pdo, $cidS, 'delete_reconcile', ['resume_at' => null]);
+    $connS = IntegrationManager::findConnection($pdo, $cidS);
+    IntegrationDeleteReconcile::reconcileConnection($pdo, $connS, $adapterS, []);
+    $n = $pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetchColumn();
+    $occ = $pdo->query("SELECT occurrence_count FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetchColumn();
+    ok('repeated stall evaluation dedups to one row', (int)$n === 1 && (int)$occ >= 2);
+
+    // Recent verified progress suppresses the raise even when completion
+    // is aged - the sweep is completing late, not stalled.
+    $pdo->exec("DELETE FROM integration_admin_alerts WHERE connection_id={$cidS}");
+    IntegrationManager::updateConfigBlock($pdo, $cidS, 'delete_reconcile', [
+        'resume_at' => null,
+        'last_progress_at' => gmdate('Y-m-d H:i:s', time() - 3600), // 1h - recent
+    ]);
+    $connS = IntegrationManager::findConnection($pdo, $cidS);
+    IntegrationDeleteReconcile::reconcileConnection($pdo, $connS, $adapterS, []);
+    $al = $pdo->query("SELECT * FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetch(PDO::FETCH_ASSOC);
+    ok('recent progress suppresses the stall alert', !$al);
+
+    // Fresh completion age never alerts even with zero progress.
+    IntegrationManager::updateConfigBlock($pdo, $cidS, 'delete_reconcile', [
+        'resume_at' => null,
+        'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 3600),
+        'last_progress_at' => null,
+    ]);
+    $connS = IntegrationManager::findConnection($pdo, $cidS);
+    IntegrationDeleteReconcile::reconcileConnection($pdo, $connS, $adapterS, []);
+    $al = $pdo->query("SELECT * FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "'")->fetch(PDO::FETCH_ASSOC);
+    ok('fresh completion age never alerts', !$al);
+
+    // Sweep completion resolves a standing stall alert + recovery record.
+    IntegrationManager::updateConfigBlock($pdo, $cidS, 'delete_reconcile', [
+        'cursor' => 0, 'sweep_active' => 1, 'resume_at' => null,
+        'last_completed_at' => gmdate('Y-m-d H:i:s', time() - 180000),
+        'last_progress_at' => gmdate('Y-m-d H:i:s', time() - 90000),
+    ]);
+    $connS = IntegrationManager::findConnection($pdo, $cidS);
+    IntegrationDeleteReconcile::reconcileConnection($pdo, $connS, $adapterS, []);
+    $openBefore = $pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "' AND status='open'")->fetchColumn();
+    $adapterS->verdicts = [75001 => 'exists'];
+    IntegrationManager::updateConfigBlock($pdo, $cidS, 'delete_reconcile', ['cursor' => 0, 'resume_at' => null]);
+    $connS = IntegrationManager::findConnection($pdo, $cidS);
+    $r = IntegrationDeleteReconcile::reconcileConnection($pdo, $connS, $adapterS, []);
+    $openAfter = $pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='" . IntegrationDeleteReconcile::ALERT_FAILING . "' AND status='open'")->fetchColumn();
+    ok('sweep completion resolves the stall alert',
+        (int)$openBefore === 1 && $r['sweep_complete'] === true && (int)$openAfter === 0,
+        "before={$openBefore} after={$openAfter} complete=" . var_export($r['sweep_complete'], true));
+    $rec = $pdo->query("SELECT COUNT(*) FROM integration_admin_alerts WHERE connection_id={$cidS} AND alert_type='deletion_reconcile_recovered'")->fetchColumn();
+    ok('sweep completion emits a recovery record', (int)$rec >= 1);
 
     // --- B7: mass-missing cap ---
     // More than MAX_MISSING missing records in one pass aborts instead of

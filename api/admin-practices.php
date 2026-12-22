@@ -522,7 +522,14 @@ function buildAdminIntegrationStatus($pdo, int $practiceId, array $connectionRow
         'state' => $state,
         'sync_status' => $subscription['health_status'] ?? 'unknown',
         'subscription_enabled' => !empty($subscription['enabled']) || (($subscription['status'] ?? '') === 'active'),
-        'critical_alert_count' => 0,
+        'critical_alert_count' => is_array($public['subscription']['health']['open_alerts'] ?? null)
+            ? count(array_filter($public['subscription']['health']['open_alerts'], function ($a) {
+                return in_array(strtolower((string)($a['severity'] ?? '')), ['critical', 'error'], true);
+            })) : 0,
+        'actionable_alert_count' => is_array($public['subscription']['health']['open_alerts'] ?? null)
+            ? count(array_filter($public['subscription']['health']['open_alerts'], function ($a) {
+                return strtolower((string)($a['severity'] ?? '')) !== 'info';
+            })) : 0,
         'open_alert_count' => is_array($public['subscription']['health']['open_alerts'] ?? null) ? count($public['subscription']['health']['open_alerts']) : 0,
         'pending_reconciliations' => is_array($public['subscription']['health']['pending_reconciliations'] ?? null) ? count($public['subscription']['health']['pending_reconciliations']) : 0,
         'unresolved_failed_events' => (int)($failureResolution['unresolved_failed_events'] ?? 0),
