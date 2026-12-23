@@ -174,6 +174,8 @@ screenshots/
 !/tests/marketing-reply-test.php
 !/tests/marketing-crm-render-test.php
 !/tests/marketing-mcp-campaign-test.php
+!/tests/marketing-mcp-hunter-test.php
+!/tests/marketing-mcp-server-e2e-test.php
 !/tests/marketing-large-campaign-test.php
 !/tests/marketing-registration-sync-test.php
 !/tests/marketing-generation-test.php

@@ -111,6 +111,72 @@ $TOOLS = [
       'subject'=>['type'=>'string'],'body_html'=>['type'=>'string']],'required'=>['campaign_id','recipient_id']]],
   'get_campaign_readiness' => ['description'=>'Report whether a campaign is ready for admin review/approval: missing drafts, duplicate recipients, live eligibility/suppression re-check, thread resolution, approval-hash integrity, and actionable blockers. Read-only.',
     'inputSchema'=>['type'=>'object','properties'=>['campaign_id'=>['type'=>'string']],'required'=>['campaign_id']]],
+  // --- Hunter.io prospect research (read-only; never creates CRM records, never sends) ---
+  'hunter_get_usage' => ['description'=>'Hunter account status: plan, credit model, and remaining credits/searches/verifications for the current billing period. FREE - call before batches to confirm budget. Includes the credit cost primer (search=1, verification=0.5, enrichment=0.2, discover/count=free).',
+    'inputSchema'=>['type'=>'object','properties'=>new stdClass()]],
+  'hunter_domain_search' => ['description'=>'Find email addresses Hunter knows for ONE domain (or company name), with type (personal/generic), contact name, position, department, seniority, confidence, verification status+date and source URLs. Paginate with limit/offset. Costs ~1 credit; repeats within the billing period are free and recent results are cached (refresh=true to bypass). verified=true ONLY when Hunter status is exactly valid - accept_all/unknown are never verified.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'domain'=>['type'=>'string'],'company'=>['type'=>'string'],
+      'type'=>['type'=>'string','enum'=>['personal','generic']],
+      'seniority'=>['type'=>'string','description'=>'comma-delimited: junior,senior,executive'],
+      'department'=>['type'=>'string','description'=>'comma-delimited: executive,management,sales,support,operations,administrative,health,etc'],
+      'job_titles'=>['type'=>'string'],'required_field'=>['type'=>'string','description'=>'comma-delimited: full_name,position,phone_number'],
+      'verification_status'=>['type'=>'string','description'=>'comma-delimited: valid,accept_all,unknown'],
+      'decision_maker'=>['type'=>'boolean'],'provenance'=>['type'=>'string','enum'=>['found','inferred']],
+      'aggregations'=>['type'=>'boolean'],
+      'limit'=>['type'=>'integer','maximum'=>100],'offset'=>['type'=>'integer'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']]]],
+  'hunter_bulk_domain_search' => ['description'=>'Domain Search for a BATCH of up to 100 domains in one call. Duplicates are removed; each domain is processed in parallel within max_seconds (default 24, hard cap 27 - the platform request ceiling is 30s); results stay associated with each input domain. Per-domain: emails with type/name/position/confidence/verification status+date/sources. Inputs that do not finish in time are returned as unresolved - resubmit ONLY those in a follow-up call (repeats are not recharged). max_credits caps spend: remaining inputs are skipped as unresolved once the cap would be exceeded. Summary reports ok/failed/unresolved counts plus actual credits_used.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'domains'=>['type'=>'array','items'=>['type'=>'string'],'maxItems'=>100],
+      'type'=>['type'=>'string','enum'=>['personal','generic']],
+      'seniority'=>['type'=>'string'],'department'=>['type'=>'string'],'job_titles'=>['type'=>'string'],
+      'required_field'=>['type'=>'string'],'verification_status'=>['type'=>'string'],
+      'decision_maker'=>['type'=>'boolean'],'provenance'=>['type'=>'string'],
+      'limit'=>['type'=>'integer','maximum'=>100,'description'=>'emails per domain, default 10'],'offset'=>['type'=>'integer'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']],'required'=>['domains']]],
+  'hunter_email_finder' => ['description'=>'Find the most likely email address for a person at a company (domain or company name + first/last or full name). Includes confidence score, sources and automatic verification (status+date). No charge when nothing is found. verified=true ONLY when Hunter status is exactly valid.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'domain'=>['type'=>'string'],'company'=>['type'=>'string'],
+      'first_name'=>['type'=>'string'],'last_name'=>['type'=>'string'],'full_name'=>['type'=>'string'],
+      'max_duration'=>['type'=>'integer','minimum'=>3,'maximum'=>20],
+      'verification_status'=>['type'=>'string'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']]]],
+  'hunter_verify_email' => ['description'=>'Verify one email address deliverability. Returns Hunter status exactly: valid|invalid|accept_all|webmail|disposable|unknown, score, verification date, SMTP checks and sources. NEVER treat accept_all or unknown as verified - only status valid means verified=true. Verification can take up to ~25s; if upstream is still processing, the result is unresolved - retry later (no extra charge).',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'email'=>['type'=>'string'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']],'required'=>['email']]],
+  'hunter_bulk_verify_emails' => ['description'=>'Verify a BATCH of up to 100 email addresses in one call. Duplicates removed; parallel processing within max_seconds (default 24, hard cap 27 - the platform request ceiling is 30s); per-email Hunter status exactly (valid|invalid|accept_all|webmail|disposable|unknown) with score, verification date and sources. verified=true ONLY for status valid. Unresolved inputs (slow upstream verification, deadline) can be resubmitted in a follow-up call at no extra charge. max_credits caps spend. Summary reports ok/failed/unresolved plus actual credits_used.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'emails'=>['type'=>'array','items'=>['type'=>'string'],'maxItems'=>100],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']],'required'=>['emails']]],
+  'hunter_email_count' => ['description'=>'FREE: how many email addresses Hunter has for one domain/company, with personal/generic and department/seniority breakdowns. Useful to triage domains before spending search credits.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'domain'=>['type'=>'string'],'company'=>['type'=>'string'],
+      'type'=>['type'=>'string','enum'=>['personal','generic']],'refresh'=>['type'=>'boolean']]]],
+  'hunter_discover' => ['description'=>'FREE: discover companies matching criteria - ideal for finding independent dental practices by US state/city. Either query (natural language, e.g. "dental practices in North Dakota") or structured filters (headquarters_location, industry, headcount, company_type, keywords...). Returns up to 100 companies per call with domain, organization name and emails_count; paginate with offset (use meta.filters for consistent pagination after a natural-language query). Costs no credits. Follow up with hunter_domain_search on interesting domains.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'query'=>['type'=>'string','description'=>'natural language search, e.g. "independent dental practices in North Dakota"'],
+      'organization'=>['type'=>'object'],'similar_to'=>['type'=>'object'],
+      'headquarters_location'=>['type'=>'object','description'=>'e.g. {"include":[{"country":"US","state":"ND"}]}'],
+      'industry'=>['type'=>'object'],'headcount'=>['type'=>'array','items'=>['type'=>'string']],
+      'company_type'=>['type'=>'object'],'year_founded'=>['type'=>'object'],
+      'keywords'=>['type'=>'object','description'=>'e.g. {"include":["dental","dentistry"],"match":"any"}'],
+      'technology'=>['type'=>'object'],'funding'=>['type'=>'object'],'job_openings'=>['type'=>'object'],
+      'company_lists'=>['type'=>'object'],
+      'limit'=>['type'=>'integer','maximum'=>100],'offset'=>['type'=>'integer','maximum'=>10000]]]],
+  'hunter_company_enrichment' => ['description'=>'All information Hunter has about a company by domain: industry, description, headquarters location (city/state/country), headcount, social links, technologies. ~0.2 credits; 404 means unknown company (not an error).',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'domain'=>['type'=>'string'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']],'required'=>['domain']]],
+  'hunter_person_enrichment' => ['description'=>'All information Hunter has about a person by email address or LinkedIn handle: name, job title, location, social handles, employment. ~0.2 credits; 404 means unknown person (not an error); 451 means the person opted out of processing - do not use their data.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'email'=>['type'=>'string'],'linkedin_handle'=>['type'=>'string'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']]]],
+  'hunter_combined_enrichment' => ['description'=>'Combined person+company enrichment for an email address in one call. ~0.2 credits; same 404/451 semantics as person enrichment.',
+    'inputSchema'=>['type'=>'object','properties'=>[
+      'email'=>['type'=>'string'],
+      'max_seconds'=>['type'=>'number'],'max_credits'=>['type'=>'number'],'refresh'=>['type'=>'boolean']],'required'=>['email']]],
 ];
 if ($method==='tools/list') $ok(['tools'=>array_map(function($n,$t){return ['name'=>$n]+$t;},array_keys($TOOLS),array_values($TOOLS))]);
 if ($method!=='tools/call') $fail('unsupported method');
@@ -273,6 +339,32 @@ if ($name==='check_eligibility') {
         'save_campaign_messages' => 'saveCampaignMessages', 'preview_campaign_message' => 'previewCampaignMessage',
         'get_campaign_readiness' => 'getCampaignReadiness',
     ];
+    // Hunter.io prospect research: read-only external lookups, never CRM
+    // writes and never sends - credit consumption is audit-logged on batches.
+    $hunterTools = [
+        'hunter_get_usage' => 'getUsage',
+        'hunter_domain_search' => 'domainSearch', 'hunter_bulk_domain_search' => 'bulkDomainSearch',
+        'hunter_email_finder' => 'emailFinder',
+        'hunter_verify_email' => 'verifyEmail', 'hunter_bulk_verify_emails' => 'bulkVerifyEmails',
+        'hunter_email_count' => 'emailCount',
+        'hunter_discover' => 'discover',
+        'hunter_company_enrichment' => 'companyEnrichment',
+        'hunter_person_enrichment' => 'personEnrichment',
+        'hunter_combined_enrichment' => 'combinedEnrichment',
+    ];
+    if (isset($hunterTools[$name])) {
+        require_once __DIR__ . '/../marketing/McpHunterTools.php';
+        try {
+            $ht = new McpHunterTools($pdo, (string)$tokenRow['email']);
+            $result = $ht->{$hunterTools[$name]}($a);
+            $ok(['content'=>[['type'=>'text','text'=>json_encode($result)]]]);
+        } catch (InvalidArgumentException $e) {
+            $fail($e->getMessage());
+        } catch (Throwable $e) {
+            error_log('[mcp-hunter] ' . $name . ': ' . $e->getMessage());
+            $fail('tool failed: ' . substr($e->getMessage(), 0, 160));
+        }
+    }
     if (isset($campaignTools[$name])) {
         require_once __DIR__ . '/../marketing/McpCampaignTools.php';
         try {
