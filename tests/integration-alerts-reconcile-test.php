@@ -136,14 +136,19 @@ if (!$haveDb) {
 try { $pdo->query('SELECT upstream_missing_count FROM integration_entity_mappings LIMIT 1'); }
 catch (Throwable $e) { require __DIR__ . '/../migrations/2026_12_10_delete_reconcile.php'; }
 
-$practiceId = (int)$pdo->query('SELECT id FROM practices ORDER BY id LIMIT 1')->fetchColumn();
-if ($practiceId <= 0) {
-    skip('DB-backed suite', 'no practices in dev database');
-    echo "\n{$passed} passed, {$failed} failed, {$skipped} skipped\n";
-    exit($failed > 0 ? 1 : 0);
-}
+// Self-provisioned fixtures: never borrow "the first practice" - in scratch
+// databases that row belongs to a concurrently running test whose cleanup
+// deletes it mid-run (practices -> integration_connections is CASCADE).
+$suffix = bin2hex(random_bytes(5));
+$pdo->prepare("INSERT INTO users (email, role, is_active, created_at) VALUES (:e, 'user', 1, NOW())")
+    ->execute(['e' => "fxrecon-{$suffix}@test.invalid"]);
+$fxUserId = (int)$pdo->lastInsertId();
+$pdo->prepare("INSERT INTO practices (practice_id, practice_name, created_by, is_active, created_at)
+               VALUES (:ext, 'Reconcile Fixture', :u, 1, NOW())")
+    ->execute(['ext' => "fx-recon-{$suffix}", 'u' => $fxUserId]);
+$practiceId = (int)$pdo->lastInsertId();
 
-$fx = ['connections' => [], 'cases' => [], 'alerts_conn' => []];
+$fx = ['connections' => [], 'cases' => [], 'alerts_conn' => [], 'practices' => [$practiceId], 'users' => [$fxUserId]];
 
 function fxConnection(PDO $pdo, int $practiceId, string $provider, array $config): int {
     $pdo->prepare("
@@ -720,6 +725,9 @@ try {
     }
     foreach ($fx['practices'] ?? [] as $pid) {
         try { $pdo->exec("DELETE FROM practices WHERE id = {$pid}"); } catch (Throwable $e) {}
+    }
+    foreach ($fx['users'] ?? [] as $uid) {
+        try { $pdo->exec("DELETE FROM users WHERE id = {$uid}"); } catch (Throwable $e) {}
     }
     IntegrationManager::clearAdapterFactories();
     if (isset($logFile) && file_exists($logFile)) { @unlink($logFile); }
