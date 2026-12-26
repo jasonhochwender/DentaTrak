@@ -19,6 +19,7 @@ require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/countries.php';
 require_once __DIR__ . '/country-onboarding.php';
 require_once __DIR__ . '/email-sender.php';
+require_once __DIR__ . '/workflow-stages.php';
 
 header('Content-Type: application/json');
 
@@ -269,7 +270,9 @@ function seedEarlyAccessDemoCases(PDO $pdo, int $practiceId, int $runId, int $us
         ['Robin', 'Illustration'], ['Sam', 'Fictional'], ['Lee', 'Practice'],
     ];
     $types = ['Crown', 'Bridge', 'Implant Crown', 'Veneer', 'Denture', 'Inlay/Onlay'];
-    $statuses = ['pending', 'in_progress', 'in_lab', 'ready', 'delivered'];
+    // The board only renders cases whose status is a real workflow stage id.
+    $activeStages = array_keys(getWorkflowStageOrder());
+    $finalStage = array_pop($activeStages);
     $insert = $pdo->prepare("
         INSERT INTO cases_cache (
             case_id, patient_first_name, patient_last_name, patient_dob,
@@ -284,7 +287,7 @@ function seedEarlyAccessDemoCases(PDO $pdo, int $practiceId, int $runId, int $us
     $total = 12;
     for ($i = 0; $i < $total; $i++) {
         $archived = $i >= 8 ? 1 : 0;
-        $status = $archived ? 'delivered' : $statuses[$i % 4];
+        $status = $archived ? $finalStage : $activeStages[$i % count($activeStages)];
         $due = $now->modify('+' . (2 + $i) . ' days')->format('Y-m-d');
         $created = $now->modify('-' . (10 + $i) . ' days')->format('Y-m-d H:i:s');
         [$first, $last] = $patients[$i];

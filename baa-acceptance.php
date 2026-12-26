@@ -1161,10 +1161,11 @@ unset($_SESSION['analytics_signup_method']);
             // document is correct (Quebec needs the French package; if the
             // owner has not configured it the person must see early access,
             // not the English package). Reload so the server renders the
-            // right panel instead of trusting a client-side swap.
+            // right panel instead of trusting a client-side swap. In every
+            // other country the region never changes the agreement, so the
+            // form must be left exactly as it is.
             regionSelect.addEventListener('change', function () {
                 if (countrySelect.value !== 'CA') {
-                    applyCountry('CA', {});
                     return;
                 }
                 const params = new URLSearchParams(window.location.search);

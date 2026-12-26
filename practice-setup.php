@@ -41,7 +41,7 @@ $csrfToken = generateCsrfToken();
 // accepted must fall through to the practice chooser below instead.
 try {
     $stmt = $pdo->prepare("
-        SELECT p.id, p.baa_accepted, p.is_active, pu.is_owner
+        SELECT p.id, p.baa_accepted, p.is_active, p.is_demo, pu.is_owner
         FROM practices p
         JOIN practice_users pu ON p.id = pu.practice_id
         WHERE pu.user_id = :user_id
@@ -58,8 +58,9 @@ try {
     // Resume BAA acceptance only for a practice this user OWNS and hasn't
     // finished accepting the BAA for - never for a practice they merely
     // belong to as a member/admin of someone else's already-accepted practice.
+    // Sample-data demos have no agreement to finish (see the main.php gate).
     foreach ($allMemberships as $membership) {
-        if (($membership['is_active'] ?? true) && !empty($membership['is_owner']) && empty($membership['baa_accepted'])) {
+        if (($membership['is_active'] ?? true) && !empty($membership['is_owner']) && empty($membership['baa_accepted']) && empty($membership['is_demo'])) {
             $_SESSION['current_practice_id'] = $membership['id'];
             header('Location: baa-acceptance.php');
             exit;

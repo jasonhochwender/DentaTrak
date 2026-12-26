@@ -34,6 +34,7 @@ tests/workflow-remove-isolation-test.php
 
 # --- case workflow ---
 tests/workflow-columns-test.php
+tests/practice-signup-test.php
 tests/workflow-archive-sql-test.php
 tests/case-list-view-test.php
 tests/case-remakes-test.php
